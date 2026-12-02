@@ -95,6 +95,26 @@ on one pin.
 The `//` notes are explanations only — remove them in the real file (JSON has no comments).
 Read once at boot. Schema: `schemas/settings.schema.json`.
 
+### TERM512 kit (AREA512 wiring, 2.8" ILI9341, no touch)
+
+The [TERM512](https://github.com/Prokuon/term512) kit wires the module for the AREA512 firmware, which uses
+**different pins from the table above**: DC on **G6** and RESET on **G3** (CS G5, SCK G40, MOSI G14 as before).
+The module's LED/BLK is tied to its own 3.3 V regulator (no GPIO), and there is no touch and no SDO. With the
+default pins nothing reaches the panel (DC/RESET go to G15/G13, which are not connected) and it stays solid white.
+Tell the firmware where the kit really is, and free G6 from its touch role:
+
+```json
+"display": {
+  "external": "on",
+  "external_controller": "ili9341",
+  "external_mhz": 20,
+  "external_pins": { "cs": 5, "dc": 6, "rst": 3, "t_cs": -1, "t_irq": -1, "bl": -1 }
+}
+```
+
+20 MHz is what AREA512 itself uses for ILI9341. Still white: set `external_mhz` to 10 and read
+`/sd/extdisp-report.txt`.
+
 **Mode** (`external_layout`, live): *duplicate* draws both screens; *cardputer* leaves the panel black and
 ignores its touch (the mirror skips every external write, the large surface is refused); *external* keeps the
 Cardputer's backlight at 0 while the internal panel is still drawn (it stays the source for readbacks and
