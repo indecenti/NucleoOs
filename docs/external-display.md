@@ -115,6 +115,12 @@ Tell the firmware where the kit really is, and free G6 from its touch role:
 20 MHz is what AREA512 itself uses for ILI9341. Still white: set `external_mhz` to 10 and read
 `/sd/extdisp-report.txt`.
 
+The block goes inside the file's top-level `{ ... }`, with a comma after the key before it. If the file already
+has a `"display"` object (the Settings app writes one), add these keys to it: a second `"display"` is ignored,
+only the first is read. A report that still shows `mode auto` and `dc=15 rst=13` means the file was not applied;
+its `settings` line says why. To check the wiring without editing the file, create an empty `/sd/extdisp-on`: it
+forces mode on with the default pins (DC G15, RST G13).
+
 **Mode** (`external_layout`, live): *duplicate* draws both screens; *cardputer* leaves the panel black and
 ignores its touch (the mirror skips every external write, the large surface is refused); *external* keeps the
 Cardputer's backlight at 0 while the internal panel is still drawn (it stays the source for readbacks and
@@ -316,7 +322,9 @@ rows, gauges), which would bring every kit-based app along.
   controller (`?` = assumed), MHz, R/G/B/W swatches, touch yes/no, rotation. With touch input the soft
   keys replace it and the status area keeps controller, MHz and (diag) the R/G/B/W swatches.
 - **`/sd/extdisp-report.txt`** (ADV, mode not off, diag on), rewritten only when its content changes
-  (one SD write, not one per boot): firmware, board, mode, controller (read/assumed/configured), pins, pin
+  (one SD write, not one per boot): firmware, board, settings (whether `settings.json` was read: invalid JSON
+  with the line the parser stopped at, missing, no `display` object, or a second `display` object that is
+  ignored), mode (and whether `/sd/extdisp-on` forced it), controller (read/assumed/configured), pins, pin
   senses, touch TEMP0/TEMP1, raw LCD ID bytes, decision, mirror geometry. Heap before/after goes to the log.
 - The report also says whether touch drives input and whether a calibration is stored.
 - **`GET /api/status` → `display_ext`**: `mode, active, touch, reason, controller, spi_tx, touch_presses,

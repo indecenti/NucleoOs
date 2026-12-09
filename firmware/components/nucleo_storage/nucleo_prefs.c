@@ -11,20 +11,34 @@ static const char *TAG = "prefs";
 
 // Load settings.json into a fresh cJSON tree (caller owns it, or NULL). Same proven sizing as
 // nucleo_i18n: read the whole file by its real size, never a fixed buffer that could truncate.
-static cJSON *settings_load(void)
+// `why` (optional) says why it is NULL: "missing", "empty", "too large (over 16 KB)", "out of memory",
+// "invalid JSON" (then *line is the 1-based line where the parser stopped, else 0).
+static cJSON *settings_load_why(const char **why, int *line)
 {
+    if (why) *why = NULL;
+    if (line) *line = 0;
     FILE *f = fopen(SETTINGS_JSON, "rb");
-    if (!f) return NULL;
+    if (!f) { if (why) *why = "missing"; return NULL; }
     fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET);
-    if (sz <= 0 || sz > 16384) { fclose(f); return NULL; }
+    if (sz <= 0 || sz > 16384) { fclose(f); if (why) *why = sz <= 0 ? "empty" : "too large (over 16 KB)"; return NULL; }
     char *buf = malloc((size_t)sz + 1);
-    if (!buf) { fclose(f); return NULL; }
+    if (!buf) { fclose(f); if (why) *why = "out of memory"; return NULL; }
     size_t n = fread(buf, 1, (size_t)sz, f); fclose(f);
     buf[n] = '\0';
     cJSON *root = cJSON_Parse(buf);
+    if (!root) {
+        if (why) *why = "invalid JSON";
+        const char *at = cJSON_GetErrorPtr();
+        if (line && at && at >= buf && at <= buf + n) {
+            *line = 1;
+            for (const char *c = buf; c < at; c++) if (*c == '\n') (*line)++;
+        }
+    }
     free(buf);
     return root;
 }
+
+static cJSON *settings_load(void) { return settings_load_why(NULL, NULL); }
 
 // Size of settings.json on disk, or -1 if absent. Lets us tell "file missing" (fine, create it) apart
 // from "file present but unparseable" (must NOT clobber — it holds ui.language/theme we can't see).
@@ -112,14 +126,29 @@ void nucleo_prefs_save(int brightness, int volume, bool muted)
     ESP_LOGI(TAG, "saved bri=%d vol=%d mute=%d", brightness, volume, muted);
 }
 
+static const char *s_extdisp_src = "not read";   // how the last nucleo_prefs_load_extdisp found settings.json
+static int s_extdisp_line = 0;
+
+const char *nucleo_prefs_extdisp_source(int *line)
+{
+    if (line) *line = s_extdisp_line;
+    return s_extdisp_src;
+}
+
 bool nucleo_prefs_load_extdisp(char *mode, size_t mode_len, char *ctrl, size_t ctrl_len, int *rotation, int *mhz,
                                bool *mirror, int *invert, int *rgb, bool *diag, int pins[6],
                                bool *touch_input, int touch_cal[7], bool *has_cal, bool *primary, bool *fit,
                                char *layout, size_t layout_len)
 {
-    cJSON *root = settings_load();
-    if (!root) return false;
+    const char *why = NULL;
+    cJSON *root = settings_load_why(&why, &s_extdisp_line);
+    if (!root) { s_extdisp_src = why; return false; }
     cJSON *disp = cJSON_GetObjectItem(root, "display");
+    int n_disp = 0;                                // a pasted second "display" is ignored: cJSON reads the first
+    for (cJSON *c = root->child; c; c = c->next) if (c->string && !strcmp(c->string, "display")) n_disp++;
+    s_extdisp_src = !cJSON_IsObject(disp) ? "read, but it has no \"display\" object"
+                  : n_disp > 1 ? "read, but it has more than one \"display\" object: only the first is used"
+                  : "read";
     if (cJSON_IsObject(disp)) {
         cJSON *m = cJSON_GetObjectItem(disp, "external");
         cJSON *c = cJSON_GetObjectItem(disp, "external_controller");

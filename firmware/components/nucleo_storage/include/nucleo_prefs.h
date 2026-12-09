@@ -40,6 +40,12 @@ bool nucleo_prefs_load_extdisp(char *mode, size_t mode_len, char *ctrl, size_t c
                                bool *touch_input, int touch_cal[7], bool *has_cal, bool *primary, bool *fit,
                                char *layout, size_t layout_len);
 
+// How the last nucleo_prefs_load_extdisp() found settings.json, for the external display report: "read",
+// "read, but ..." (no "display" object, or more than one: only the first is used), or why it could not be
+// read: "missing", "empty", "too large (over 16 KB)", "out of memory", "invalid JSON" (then *line = the
+// 1-based line where the parser stopped, else 0), "not read". Not "read..." = every display.* key at default.
+const char *nucleo_prefs_extdisp_source(int *line);
+
 // Store the touch calibration ([rotation, a, b, c, d, e, f], see extdisp_touch.h) as
 // "display.external_touch_cal", preserving every other key. False if it could not be written.
 bool nucleo_prefs_save_extdisp_cal(const int cal[7]);

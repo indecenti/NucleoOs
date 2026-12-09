@@ -92,6 +92,7 @@ extdisp_cfg_t      s_cfg;
 extdisp_decision_t s_dec = { false, false, "not probed" };
 extdisp_probe_t    s_probe;
 extdisp_ctrl_t     s_ctrl = EXTDISP_CTRL_AUTO;   // controller actually driven
+bool               s_forced_file = false;        // mode "on" came from the /sd/extdisp-on tester file
 bool               s_ctrl_read = false;          // ...and whether it was read back (vs assumed / configured)
 uint8_t            s_id_d3[4], s_id_04[4];
 int                s_t0 = -1, s_t1 = -1;
@@ -998,7 +999,11 @@ void write_report(size_t heap_before, size_t heap_after)
     fprintf(f, "NucleoOS external display report\n");
     fprintf(f, "firmware      %s (%s %s)\n", app->version, app->date, app->time);
     fprintf(f, "board         %s (M5GFX id %d)\n", nucleo_ui_is_adv() ? "Cardputer ADV" : "Cardputer (original)", (int)d.getBoard());
-    fprintf(f, "mode          %s\n", extdisp_mode_str(s_cfg.mode));
+    int src_line = 0;
+    const char *src = nucleo_prefs_extdisp_source(&src_line);
+    if (src_line) fprintf(f, "settings      settings.json %s at line %d: every display setting is at its default\n", src, src_line);
+    else fprintf(f, "settings      settings.json %s%s\n", src, strncmp(src, "read", 4) ? ": every display setting is at its default" : "");
+    fprintf(f, "mode          %s%s\n", extdisp_mode_str(s_cfg.mode), s_forced_file ? " (forced by /sd/extdisp-on)" : "");
     fprintf(f, "controller    setting=%s driven=%s %s\n", extdisp_ctrl_str(s_cfg.controller), extdisp_ctrl_str(s_ctrl),
             s_ctrl_read ? "(read back over SDO)" : s_cfg.controller == EXTDISP_CTRL_AUTO ? "(SDO not answering: assumed)" : "(configured)");
     fprintf(f, "pins          cs=%d dc=%d rst=%d t_cs=%d t_irq=%d bl=%d  (SCK 40 MOSI 14 MISO 39 shared with SD)\n",
@@ -1071,7 +1076,7 @@ extern "C" void nucleo_extdisp_boot(void)
     // Tester shortcut: an empty file /sd/extdisp-on forces mode "on" (a module wired WITHOUT its touch lines,
     // so auto has nothing to fingerprint) without hand-editing settings.json. An explicit "off" still wins.
     if (s_cfg.mode == EXTDISP_AUTO && nucleo_storage_info()->mounted) {
-        if (FILE *m = fopen(NUCLEO_SD_MOUNT "/extdisp-on", "r")) { fclose(m); s_cfg.mode = EXTDISP_ON; }
+        if (FILE *m = fopen(NUCLEO_SD_MOUNT "/extdisp-on", "r")) { fclose(m); s_cfg.mode = EXTDISP_ON; s_forced_file = true; }
     }
 
     // Sense and probe only where the rules allow touching pins at all (ADV, not off, valid pins).
@@ -1086,6 +1091,13 @@ extern "C" void nucleo_extdisp_boot(void)
     s_dec = extdisp_decide(&s_cfg, &s_probe);
     if (s_dec.attach && !attach()) s_dec.attach = false;
     ESP_LOGW(TAG, "mode=%s -> %s: %s", extdisp_mode_str(s_cfg.mode), s_dec.attach ? "ON" : "off", s_dec.reason);
+    int src_line = 0;
+    const char *src = nucleo_prefs_extdisp_source(&src_line);
+    if (strcmp(src, "read")) {    // display.* keys not (all) applied: say so, the defaults would look like a choice
+        bool read = !strncmp(src, "read", 4);
+        if (src_line) ESP_LOGW(TAG, "settings.json %s at line %d: display settings at their defaults", src, src_line);
+        else ESP_LOGW(TAG, "settings.json %s%s", src, read ? "" : ": display settings at their defaults");
+    }
     // Touch only with a panel up AND a touch controller that answered: otherwise no task, no lock, no state.
     if (s_dec.attach && s_dec.touch && (s_touch_input || s_cfg.diag) && touch_prepare(s_dev, s_mirror)) {
         draw_chrome();                              // soft keys replace the test card (input on)
