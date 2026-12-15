@@ -1,0 +1,29 @@
+{
+  "id": "writer",
+  "name": "Nwriter",
+  "version": "1.0.0",
+  "description": "Word processor: tables, images, spell check, DOCX export. Works offline.",
+  "category": "productivity",
+  "runtime": "web",
+  "entry_service": "none",
+  "web_route": "/apps/writer/",
+  "icon": "/apps/writer/icon.svg",
+  "permissions": [
+    "storage.shared"
+  ],
+  "handles": {
+    "role": "none",
+    "extensions": []
+  },
+  "intents": [],
+  "subscribes": [],
+  "publishes": [],
+  "power": {
+    "budget_class": "low",
+    "wants_wakeup": []
+  },
+  "mesh": {
+    "exposes": [],
+    "consumes": []
+  }
+}
