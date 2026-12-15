@@ -441,7 +441,8 @@
       "comunita",
       "server discord",
       "supporto community"
-    ]
+    ],
+        "writer": [ "nwriter", "writer", "word", "word processor", "elaboratore di testi", "scrittura", "scrivere documenti" ]
   },
   "notes": {
     "spreadsheet": "Listed before calculator on purpose: \"foglio di calcolo\" must resolve to the sheet app.",
