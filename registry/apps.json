@@ -538,6 +538,16 @@
         "system.events",
         "storage.shared"
       ]
+    },
+    { 
+      "id": "writer",
+      "version": "1.0.0",
+      "path": "/apps/writer",
+      "enabled": true,
+      "autostart": false,
+      "permissions": [
+        "storage.shared" 
+      ] 
     }
   ]
 }
