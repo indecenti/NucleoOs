@@ -18,6 +18,7 @@ below is a convenience summary of the major dependencies.
 | Microsoft Edge WebView2 SDK | NucleoOS Connect for Windows (`windows-app`, embedded in `NucleoConnect.exe`) | BSD-3-Clause (Microsoft) |
 | **ffmpeg.wasm** | Video Studio (in-browser transcode) | **LGPL-2.1+ / GPL** (build-dependent) |
 | **DOSBox** | in-browser DOS emulator app | **GPL-2.0** |
+| Hunspell en_US word list (SCOWL) | Nwriter offline spell-check dictionary (apps/writer/www/dict-en.json) | SCOWL licence (permissive); see upstream for the authoritative text |
 
 > ⚠️ **Copyleft components.** `ffmpeg.wasm` and `DOSBox` are LGPL/GPL. They run **in the browser**
 > and are shipped as separate, unmodified vendor bundles, but if you redistribute NucleoOS —
