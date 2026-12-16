@@ -95,10 +95,18 @@ ok(/void nucleo_voice_set_bound_only\(bool on\)/.test(VOICE_C) && /void\s+nucleo
   const body = VOICE_C.slice(at, VOICE_C.indexOf('\n}\n', at));
   ok(/for \(int i = 0; i < ntok && !bword; i\+\+\)\s*\n\s*if \(nucleo_voice_binding_get\(tokens\[i\], bapp, sizeof bapp\)\) bword = tokens\[i\];/.test(body),
     'a bound word must also be found among the recognized words of the sentence ("open anima")');
-  const ms = NUCLEO.slice(NUCLEO.indexOf('static bool maybe_solo_launch(int idx)'), NUCLEO.indexOf('static bool maybe_solo_launch(int idx)') + 1400);
+  const msAt = NUCLEO.indexOf('static bool maybe_solo_launch(int idx)');
+  const ms = NUCLEO.slice(msAt, NUCLEO.indexOf('\n}\n', msAt));
   ok(/s_solo_active && s_solo_app == SOLO_APPID && !strcmp\(s_apps\[idx\]\.id, "anima"\)\) \{\s*\n\s*launcher_capture_return\(\);\s*\n\s*nucleo_anima_solo_request\(\);/.test(ms)
      && ms.indexOf('nucleo_anima_solo_request();') < ms.indexOf('if (s_solo_active || idx < 0) return false;'),
     'ANIMA opened from another app\'s Solo boot must reboot into its own Solo profile (it needs a 26 KB task and the radio), before the "already Solo" early return');
+  // issue #20: a bound app opened from the Voice Solo boot ran inline on the voice task, with no radio (Weather crashed)
+  const vs = ms.indexOf('!strcmp(s_solo_id, "voice")');
+  ok(vs > ms.indexOf('nucleo_anima_solo_request();') && vs < ms.indexOf('if (s_solo_active || idx < 0) return false;')
+     && /nucleo_anima_stage_launch\(s_apps\[idx\]\.id\);[^]*?wait_recorder_idle_then_restart\(\);/.test(ms.slice(vs)),
+    'any other app opened from the Voice Solo boot must be staged in the RTC launch slot and opened by the full OS after a reboot, never inline on the voice task (issue #20)');
+  ok(/const char \*aid = nucleo_anima_take_launch\(\)\) \{[^\n]*nucleo_app_launch_id\(aid\)/.test(NUCLEO),
+    'the full OS must open the app staged in the RTC launch slot');
 }
 
 // ---- 2d. the panel is black while the app listens by itself, and always comes back ------------------------------------

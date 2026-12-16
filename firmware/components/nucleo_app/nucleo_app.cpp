@@ -218,6 +218,7 @@ RTC_NOINIT_ATTR static uint32_t s_reopen_req;
 extern "C" void nucleo_app_request_reopen_recorder(void) { s_reopen_req = REOPEN_RECORDER_MAGIC; }
 static bool reopen_recorder_pending(void) { return esp_reset_reason() == ESP_RST_SW && s_reopen_req == REOPEN_RECORDER_MAGIC; }
 extern "C" const char *nucleo_anima_take_launch(void);   // ANIMA "open app" handoff (RTC, one-shot, only after ESP_RST_SW)
+extern "C" void nucleo_anima_stage_launch(const char *id);   // ...and its writer (app_anima.cpp)
 
 // ---- shared display brightness ----------------------------------------------
 static int s_brightness = 100;                 // percent; the Control Center + video share this
@@ -946,6 +947,18 @@ static bool maybe_solo_launch(int idx)
     if (idx >= 0 && s_solo_active && s_solo_app == SOLO_APPID && !strcmp(s_apps[idx].id, "anima")) {
         launcher_capture_return();
         nucleo_anima_solo_request();                       // never returns
+        return true;
+    }
+    // Any other app opened from the Voice Solo boot (a bound word heard after GO was held in the launcher, issue #20):
+    // that boot has no radio and no httpd, and the word is matched on the voice task, so an inline open ran the app
+    // there, on that heap and without Wi-Fi (Weather crashed back to the launcher). Stage it in the RTC launch slot
+    // and reboot into the full OS, whose run loop opens it like a launcher tap — an NX_SOLO app then still gets its
+    // own Solo boot with its Wi-Fi/BLE flags. The slot holds 15 characters; a longer id keeps the inline open.
+    if (idx >= 0 && s_solo_active && s_solo_app == SOLO_APPID && !strcmp(s_solo_id, "voice")
+        && strcmp(s_apps[idx].id, "voice") && strlen(s_apps[idx].id) < 16) {
+        nucleo_anima_stage_launch(s_apps[idx].id);
+        nucleo_native_trace(s_apps[idx].id, "voice solo -> full OS");
+        wait_recorder_idle_then_restart();                 // never returns
         return true;
     }
     if (s_solo_active || idx < 0) return false;
