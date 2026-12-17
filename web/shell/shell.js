@@ -698,13 +698,67 @@ function osKeydown(e) {
 // Clipboard history (Ctrl+Shift+V) — visualises the bounded, persisted history (Win+V style).
 function toggleClipHistory() {
   if (!document.getElementById('ctxmenu').classList.contains('hidden')) { hideCtx(); return; }
-  if (!clip.items.length) { showCtx(window.innerWidth / 2, window.innerHeight / 2, [{ label: t('clipboard_empty'), disabled: true }]); return; }
+  clipMenu((it) => { clipboardWrite(it.kind, it.data); sendToActive('paste', { clip: clipboardLatest() }); });
+}
+// The history as a menu; onPick(entry) for the one clicked. false when there is nothing to show.
+function clipMenu(onPick) {
+  if (!clip.items.length) { showCtx(window.innerWidth / 2, window.innerHeight / 2, [{ label: t('clipboard_empty'), disabled: true }]); return false; }
   const preview = (it) => it.kind === 'files' ? `${it.data.op || 'copy'}: ${(it.data.paths || []).length} item(s)`
     : it.kind === 'image' ? `${it.data.w || '?'}×${it.data.h || '?'}` : String(it.data).slice(0, 40);
   showCtx(window.innerWidth / 2 - 90, 80, clip.items.map((it) => ({
     label: preview(it), glyph: it.kind === 'files' ? '🗂️' : it.kind === 'image' ? '🖼️' : '📋',
-    fn: () => { clipboardWrite(it.kind, it.data); sendToActive('paste', { clip: clipboardLatest() }); },
+    fn: () => onPick(it),
   })));
+  return true;
+}
+// The history as a chooser for an app (broker clipboard.pick, nucleo-shell os.pickClip): the entry the user clicks,
+// or null when the menu closes without a choice. Nothing of the clipboard leaves the shell until that click.
+function pickClipItem() {
+  return new Promise((resolve) => {
+    let done = false, mo = null;
+    const finish = (v) => { if (done) return; done = true; if (mo) mo.disconnect(); resolve(v); };
+    if (!clipMenu((it) => finish(it))) { finish(null); return; }
+    const root = document.getElementById('ctxmenu');
+    // a click on an entry hides the menu first, then runs it: wait a turn before calling it a dismissal
+    mo = new MutationObserver(() => { if (root.classList.contains('hidden')) setTimeout(() => finish(null), 0); });
+    mo.observe(root, { attributes: true, attributeFilter: ['class'] });
+  });
+}
+
+// A File Commander drag over the window of a store app that takes those files (broker file.dropTarget). A frame
+// without an origin cannot read the drag, and must not learn paths, so while the drag is in flight the shell covers
+// that window and, on the drop, hands the files over itself (appbroker offerDrop), each with a handle.
+let dropCovers = [];
+function clearDropCovers() { for (const c of dropCovers) c.remove(); dropCovers = []; }
+function showDropCovers(items) {
+  clearDropCovers();
+  if (!appBroker || !appBroker.dropTypes || !Array.isArray(items)) return;
+  for (const w of WM.list()) {
+    const f = w.el.querySelector('iframe');
+    if (!f || !f.dataset.nb) continue;                 // only frames without an origin: the others read the drag themselves
+    const types = appBroker.dropTypes(w.app.id);
+    if (!types || !items.some((x) => x && !x.isDir && types.includes(fileExt(String(x.name || x.path || ''))))) continue;
+    const r = f.getBoundingClientRect();
+    if (r.width < 40 || r.height < 40) continue;
+    if (document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) !== f) continue;   // behind another window
+    const c = document.createElement('div');
+    c.className = 'drop-cover';
+    c.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:2147483000;`
+      + 'box-sizing:border-box;border:2px dashed var(--accent,#4ea1ff);border-radius:8px;background:rgba(78,161,255,.10)';
+    const over = (e) => { e.preventDefault(); e.stopPropagation(); try { e.dataTransfer.dropEffect = 'copy'; } catch {} };
+    c.addEventListener('dragenter', over);
+    c.addEventListener('dragover', over);
+    c.addEventListener('drop', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const live = fcDrag; fcDrag = null; clearDropCovers();
+      if (!live) return;
+      WM.open(w.app);                                  // an open window: brought to the front, never reloaded
+      appBroker.offerDrop(w.app, live.items, (msg) => { try { f.contentWindow.postMessage(msg, '*'); } catch {} });
+    });
+    document.body.appendChild(c);
+    dropCovers.push(c);
+  }
+  if (dropCovers.length) setTimeout(() => { if (!fcDrag) clearDropCovers(); }, 31000);
 }
 
 // ── Crash surface ─────────────────────────────────────────────────────────────────────────────
@@ -1859,6 +1913,8 @@ function wireMessages() {
     // (/api/fs, the same on every edition) or this computer/phone (file input, download): a sandboxed frame may
     // do none of it itself, and no app has to know which edition it runs on.
     pickOpen: (app, o) => fileSheet().open({ appId: app.id, appName: appName(app), types: o.types, multiple: o.multiple }),
+    // clipboard.pick: the history menu, in the shell; the broker turns the entry into text, image bytes or files.
+    pickClip: () => pickClipItem(),
     pickSave: (app, o) => fileSheet().save({ appId: app.id, appName: appName(app), name: o.name, bytes: o.bytes, mime: o.mime }),
     // file.launch: the file the user opened the app WITH (desktop, File Commander, Recent) — only while the
     // app's frame still shows that file, so an app reopened from Start does not get yesterday's document.
@@ -1958,6 +2014,12 @@ function wireMessages() {
       return;
     }
     if (d.type === 'clipboard-write' && d.kind) { clipboardWrite(d.kind, d.data); return; }
+    // nucleo-shell.js os.pickClip(): the history as a chooser; only the entry the user clicks goes back.
+    if (d.type === 'clipboard-pick' && typeof d.id === 'string') {
+      const src = e.source;
+      pickClipItem().then((item) => { try { src.postMessage({ type: 'clipboard-picked', id: d.id, item }, '*'); } catch {} });
+      return;
+    }
     if (d.type === 'clipboard-read') {
       if (e.source) try { e.source.postMessage({ type: 'clipboard-data', item: clipboardLatest() }, '*'); } catch {}
       return;
@@ -2012,8 +2074,8 @@ function wireMessages() {
     // File Commander announces a drag in flight so the desktop can be a drop target for it. The
     // timestamp lets the desktop ignore a STALE session if fc-drag-end is ever lost (e.g. the File
     // Commander window closes mid-drag), so a later real file-from-PC drop is never misread.
-    if (d.type === 'fc-drag-start') { fcDrag = Array.isArray(d.items) ? { items: d.items, ts: Date.now() } : null; return; }
-    if (d.type === 'fc-drag-end') { fcDrag = null; return; }
+    if (d.type === 'fc-drag-start') { fcDrag = Array.isArray(d.items) ? { items: d.items, ts: Date.now() } : null; if (fcDrag) showDropCovers(fcDrag.items); return; }
+    if (d.type === 'fc-drag-end') { fcDrag = null; clearDropCovers(); return; }
 
     // nucleo-shell.js os.handlers(path): the apps that open a file, default first (for an app's own "Open with")
     if (d.type === 'os-handlers' && typeof d.id === 'string' && typeof d.path === 'string') {

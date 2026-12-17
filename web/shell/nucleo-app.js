@@ -25,6 +25,8 @@
 //     await NucleoApp.files.save('report.pdf', bytes, { handle: s.handle }); // Save again: same file, no sheet
 //     await NucleoApp.files.app.write('cover.png', bytes);                  // the app's own folder (docs/files.md)
 //     const f0 = await NucleoApp.files.launched();                          // the file the app was opened with, or null
+//     NucleoApp.files.onDrop(['docx'], (fs) => …);  // files dropped from File Commander: [{ name, data, where, handle }]
+//     const c = await NucleoApp.clipboard.pick();  // the OS clipboard history: { kind: 'text', text } | { kind, files } | null
 //   </script>
 (function () {
   'use strict';
@@ -45,7 +47,7 @@
   var seq = 0;
   var pending = {};
   var strings = {};
-  var listeners = { lang: [], theme: [] };
+  var listeners = { lang: [], theme: [], drop: [] };
   var api = { lang: 'en', theme: { mode: 'dark', accent: '#4ea1ff', fontSize: '14px' } };
 
   // ── the broker wire ──
@@ -61,6 +63,7 @@
     } else if (d.type === 'nucleo.broker.event') {
       if (d.event === 'lang' && typeof d.lang === 'string' && d.lang !== api.lang) switchLang(d.lang);
       if (d.event === 'theme' && d.theme && typeof d.theme === 'object') setTheme(d.theme);
+      if (d.event === 'files' && Array.isArray(d.files)) listeners.drop.forEach(function (fn) { try { fn(d.files, d.via || 'drop'); } catch (x) {} });
     }
   });
 
@@ -270,6 +273,14 @@
         throw fileErr(r);
       });
     },
+    // Files the user drops on this app's window from File Commander (the shell hands them over, each with a handle
+    // for files.save). Files from the computer arrive as an ordinary drop event, as on any page. types: extensions.
+    onDrop: function (types, fn) {
+      if (typeof fn !== 'function') return Promise.resolve(false);
+      listeners.drop.push(fn);
+      if (!inShell) return Promise.resolve(false);
+      return call('file.dropTarget', { types: Array.isArray(types) ? types : [] }).then(function (r) { return !!(r && r.ok); });
+    },
     launched: function () {
       if (!inShell) return Promise.resolve(null);
       return call('file.launch', {}, 120000).then(function (r) {
@@ -294,6 +305,22 @@
         if (!inShell) return idb('readwrite', function (st) { return st.delete(name); }).then(function () { return true; });
         return call('appfs.remove', { name: name }).then(function (r) { if (r && r.ok) return r.removed; throw fileErr(r); });
       },
+    },
+  };
+  // ── clipboard: the OS clipboard history (appbroker.js clipboard.pick). The shell shows it; only the entry the user
+  // clicks comes back: { kind: 'text', text } | { kind: 'image', files: [{ name, data, mime }] } | { kind: 'files', files }.
+  // null when the user closes it. On its own, the browser's clipboard text (when the page may read it).
+  var clipboard = {
+    pick: function (opts) {
+      if (!inShell) {
+        var nc = navigator.clipboard;
+        return nc && nc.readText ? nc.readText().then(function (t) { return { kind: 'text', text: t }; }, function () { return null; }) : Promise.resolve(null);
+      }
+      return call('clipboard.pick', { types: opts && Array.isArray(opts.types) ? opts.types : [] }, SHEET_MS).then(function (r) {
+        if (r && r.ok) return r.kind === 'text' ? { kind: 'text', text: r.text } : { kind: r.kind, files: r.files || [] };
+        if (r && r.error === 'cancelled') return null;
+        throw fileErr(r);
+      });
     },
   };
   function toBuffer(d) {
@@ -335,6 +362,7 @@
     kv: kv,
     caps: caps,
     files: files,
+    clipboard: clipboard,
     get lang() { return api.lang; },
     get theme() { return api.theme; },
     get sandboxed() { return window.origin === 'null'; },

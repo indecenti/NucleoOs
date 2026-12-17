@@ -53,6 +53,7 @@ export function createOs(env = globalThis) {
     if (!d || typeof d !== 'object') return;
     if (d.type === 'os-ask-result' && pending.has(d.id)) { const r = pending.get(d.id); pending.delete(d.id); r(d.value); return; }
     if (d.type === 'os-handlers-result' && pending.has(d.id)) { const r = pending.get(d.id); pending.delete(d.id); r(Array.isArray(d.list) ? d.list : []); return; }
+    if (d.type === 'clipboard-picked' && pending.has(d.id)) { const r = pending.get(d.id); pending.delete(d.id); r(d.item || null); return; }
     if (d.type === 'clipboard-data' && pending.has('clip')) { const r = pending.get('clip'); pending.delete('clip'); r(d.item || null); return; }
     if (d.type === 'nucleo.broker.event' && d.event === 'theme' && d.theme) { emitTheme(); return; }
     if (d.type === 'set-theme') { emitTheme(); return; }
@@ -190,6 +191,13 @@ export function createOs(env = globalThis) {
       if (!inShell) return (navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject(new Error('no clipboard')))
         .then((t) => ({ kind: 'text', data: t }), () => null);
       return new Promise((resolve) => { pending.set('clip', resolve); toParent({ type: 'clipboard-read' }); setTimeout(() => { if (pending.get('clip') === resolve) { pending.delete('clip'); resolve(null); } }, 3000); });
+    },
+    // The clipboard HISTORY as a chooser the OS draws: the entry the person clicks ({ kind, data }, as paste() gives
+    // it), or null when they close it. Outside the shell, the same as paste().
+    pickClip() {
+      if (!inShell) return os.paste();
+      const id = 'pk' + (++seq);
+      return new Promise((resolve) => { pending.set(id, resolve); toParent({ type: 'clipboard-pick', id }); });
     },
   };
   return os;

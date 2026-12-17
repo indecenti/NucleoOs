@@ -257,13 +257,13 @@
  "budget": {
   "bytes": 75497472,
   "ok": true,
-  "used": 39188113
+  "used": 39205633
  },
- "bytes": 60075230,
+ "bytes": 60092750,
  "caps_row": {
   "after": "0.8.3"
  },
- "commit": "15aa1cf3a9b41ec4d98aeacfba0e511fe3f1bb26",
+ "commit": "fa303a2c6f8cc7bf4a40acb2f801832a3a445431",
  "edition": "cardputer",
  "externals": [
   {
@@ -555,7 +555,7 @@
  "format": 1,
  "generator": "nucleo-webos tools/build.py",
  "gz_twins": 769,
- "hash": "3a055adbf6a40fcdd5cfc5b7928189f5fa2458b71eb6495afda8bb7a05d4b120",
+ "hash": "64e48b92bd5100e51e0a1f91def95dbc85f61bdb69bd386ea98035484b2cf784",
  "left_out": [
   {
    "id": "cast",
@@ -583,29 +583,31 @@
   }
  ],
  "left_out_by_profile": [
-  "pdf-editor"
+  "pdf-editor",
+  "writer"
  ],
  "never_shipped": {
-  "app sources, tests and docs outside www/ (only manifest.json and www/ ship)": 14,
-  "build metadata: decides which apps enter a build, never read at runtime": 51,
+  "app sources, tests and docs outside www/ (only manifest.json and www/ ship)": 15,
+  "build metadata: decides which apps enter a build, never read at runtime": 52,
   "build scripts": 1,
+  "cardputer profile: a Store app (web channel, about 1 MB with the word list): installed from the Store, never built in": 19,
   "cardputer profile: a Store app (web channel, about 2 MB with pdf.js): installed from the Store, never built in": 18,
   "cardputer profile: heavy optional asset, installable in-app (RELEASE_HEAVY)": 10,
-  "channel metadata: read by nucleoos-webapps-store's publishing tool": 2,
+  "channel metadata: read by nucleoos-webapps-store's publishing tool": 3,
   "decoder sources and their build scripts (the built .wasm sits in www/)": 4,
   "git/npm metadata (.gitattributes, .npmignore...)": 2,
   "tests": 6
  },
- "profile_sha256": "f84fc128e9d0121dd7a732107ea112fac273696d36da3aa9fb35ff5d3c8948d8",
+ "profile_sha256": "cb95063d9925c2b0b27117689e8690b8e99ea7303749e3c9974cc98b01eb6e33",
  "shell": {
-  "cache": "nucleo-shell-v166-d148edf28c52",
-  "hash": "d148edf28c52"
+  "cache": "nucleo-shell-v166-4ce632112386",
+  "hash": "4ce632112386"
  },
  "shell_dir": "www/shell",
  "uncommitted_files": 0,
  "webos": {
   "contract": "1",
-  "core": 4,
+  "core": 5,
   "webos": "1.0.0"
  }
 }

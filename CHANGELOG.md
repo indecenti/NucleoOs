@@ -6,6 +6,23 @@ All notable user-facing changes to NucleoOS. Format loosely follows
 
 ## [Unreleased]
 
+## [0.8.9] — 2026-12-17
+
+### Added
+- **Writer, a word processor, in the Store** (web channel): it opens and saves Word documents (.docx), opens ODT,
+  RTF, Markdown, text, HTML and CSV, with tables, pictures, spell checking, zoom and an ANIMA menu. Originally
+  "Nwriter" by davslinker.
+- **Store web apps can use the NucleoOS clipboard and File Commander**: a web app can paste text, a picture or
+  files from the clipboard history, and take files dragged in from File Commander. The OS shows the history and
+  hands over only what you pick or drop; the app never sees a path.
+- **Longer ANIMA answers in web apps**: up to about four times longer than before.
+
+### Fixed
+- **A word bound in the Voice app opens its app properly** (issue #20): it used to start the app inside the voice
+  boot, where Weather crashed back to the launcher; now the device restarts into the full OS and opens it there.
+- **The external display report says why a settings file was not used** (invalid JSON at line N, missing, empty,
+  no display section) and when the force file turned the panel on.
+
 ## [0.8.8] — 2026-11-23
 
 ### Added

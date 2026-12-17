@@ -135,12 +135,14 @@ export function resolveAppPath(appId, permissions, path) {
 // The whole vocabulary. Anything not listed is refused — a deny-list would be a promise we cannot keep.
 export const METHODS = ['fs.read', 'fs.write', 'fs.list', 'notify', 'sys.info', 'sys.status', 'ai.ask', 'ai.complete',
   'app.i18n', 'kv.get', 'kv.set', 'kv.remove', 'kv.all', 'sys.caps', 'file.save', 'file.open', 'file.launch', 'file.write',
-  'appfs.read', 'appfs.write', 'appfs.list', 'appfs.remove', 'app.doc'];
+  'appfs.read', 'appfs.write', 'appfs.list', 'appfs.remove', 'app.doc', 'clipboard.pick', 'file.dropTarget'];
 // file.save bounds: a document the user made in the app, handed to the browser as a download. The
 // type comes from the extension, from a short list of inert formats (nothing a browser would run).
 export const SAVE_MAX_BYTES = 64 * 1024 * 1024;
 export const SAVE_TYPES = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
-  webp: 'image/webp', txt: 'text/plain', csv: 'text/csv', json: 'application/json', md: 'text/markdown' };
+  webp: 'image/webp', txt: 'text/plain', csv: 'text/csv', json: 'application/json', md: 'text/markdown',
+  // Word documents (Writer): a ZIP of XML parts. Only .docx: the macro-enabled .docm stays out.
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
 const SAVE_GAP_MS = 1500;           // one download at a time, never a burst
 export const OPEN_MAX_FILES = 32;
 // appfs.*: an app's own FILES (binary), next to its kv: /data/apps/<id>/files/<name>. What kv is for settings,
@@ -185,8 +187,37 @@ const I18N_MAX_BYTES = 128 * 1024;
 export const kvPath = (appId) => '/data/apps/' + appId + '/kv.json';
 // ai.* bounds. Small on purpose: a sandboxed app asks questions, it does not stream conversations.
 const AI_Q_MAX = 256;            // ai.ask query (chars)
-const AI_PROMPT_MAX = 4096;      // ai.complete prompt (chars)
-const AI_REPLY_MAX = 4000;       // either reply, truncated before it re-enters the sandbox
+const AI_PROMPT_MAX = 8192;      // ai.complete prompt (chars)
+const AI_REPLY_MAX = 8000;       // either reply, truncated before it re-enters the sandbox
+// ai.complete answer length: 256 tokens unless the app asks for more (a page of text is about 700), never above
+// AI_TOKENS_MAX. Older web OS ignore the argument and answer 256: an app learns the ceiling from the reply's maxTokens.
+export const AI_TOKENS_DEFAULT = 256;
+export const AI_TOKENS_MAX = 1024;
+export function aiTokens(n) {
+  const v = Math.floor(Number(n));
+  return Number.isFinite(v) && v > 0 ? Math.min(AI_TOKENS_MAX, Math.max(16, v)) : AI_TOKENS_DEFAULT;
+}
+// What a sandboxed app may receive from the OS clipboard or a drop: files of at most this size each, this much in all.
+export const TRANSFER_MAX_FILE = 64 * 1024 * 1024;
+export const TRANSFER_MAX_TOTAL = 128 * 1024 * 1024;
+export const CLIP_TEXT_MAX = 1024 * 1024;
+// An image on the OS clipboard is handed over only if its bytes are one of these (never SVG: it can run script).
+export function imageType(b) {
+  const u = b instanceof Uint8Array ? b : new Uint8Array(b || []);
+  if (u.length > 8 && u[0] === 0x89 && u[1] === 0x50 && u[2] === 0x4e && u[3] === 0x47) return 'png';
+  if (u.length > 3 && u[0] === 0xff && u[1] === 0xd8 && u[2] === 0xff) return 'jpg';
+  if (u.length > 12 && u[0] === 0x52 && u[1] === 0x49 && u[2] === 0x46 && u[3] === 0x46 && u[8] === 0x57 && u[9] === 0x45 && u[10] === 0x42 && u[11] === 0x50) return 'webp';
+  if (u.length > 6 && u[0] === 0x47 && u[1] === 0x49 && u[2] === 0x46 && u[3] === 0x38) return 'gif';
+  return null;
+}
+// Where the shell may read a clipboard image from on an app's behalf: its own origin's paths, a blob of this
+// page, a data: image. Never another site (the shell's fetch carries the device's session).
+export function clipImageUrl(u) {
+  const s = String(u == null ? '' : u);
+  if (/^\/(?!\/)/.test(s) && !s.includes('..') && !s.includes('\\')) return s;
+  if (/^blob:/.test(s) || /^data:image\/(png|jpeg|webp|gif);base64,/.test(s)) return s;
+  return null;
+}
 export function methodAllowed(method, permissions) {
   const perms = Array.isArray(permissions) ? permissions : [];
   if (!METHODS.includes(method)) return false;
@@ -212,6 +243,10 @@ export function methodAllowed(method, permissions) {
   // the user opened the app with (desktop, File Commander): the user's gesture is the grant, as with a
   // browser's file input. file.write rewrites only such a file, by its handle. The app never names a path.
   if (method === 'file.open' || method === 'file.launch' || method === 'file.write') return true;
+  // clipboard.pick shows the OS clipboard history in the SHELL; only the entry the user picks there goes back, as
+  // file.open hands back only what the user picked. file.dropTarget only says which types the app takes when the
+  // user drops files from File Commander on its window: the drop itself is the grant.
+  if (method === 'clipboard.pick' || method === 'file.dropTarget') return true;
   // appfs.* is kv's binary sibling: the calling app's own folder, nothing else, so no declaration either.
   if (method.startsWith('appfs.')) return true;
   // app.doc: the page of one of the person's own apps, for /local-app.html to write (exec refuses any other app).
@@ -245,13 +280,50 @@ export function brokerEvent(event, payload) {
 }
 
 export function createBroker({ fetchFn, fs: fsIn, findApp, notify, onFsChange, getLang, getTheme, getCaps, aiComplete, download,
-  pickOpen, pickSave, launchFile, aiCooldownMs = 2000 } = {}) {
+  pickOpen, pickSave, launchFile, pickClip, aiCooldownMs = 2000 } = {}) {
   const doFetch = fetchFn || ((...a) => fetch(...a));
   // Every disk access of the broker goes through the core file layer (nucleo-fs.js): atomic replace, space
   // check, one error vocabulary — the same code the shell and the system apps use.
   const fs = fsIn || createFs({ fetchFn: doFetch, caps: getCaps || (async () => ({ caps: [], limits: {} })), onChange: onFsChange || null });
   const handles = new Map();          // handle -> { appId, path, name }
   const grant = (appId, path) => { const h = newHandle(); handles.set(h, { appId, path, name: path.split('/').pop() }); return h; };
+  const dropTypes = new Map();        // appId -> the extensions it takes from a File Commander drop (file.dropTarget)
+  // Device files the USER handed to an app (a clipboard entry, a drop): only launchable paths, files not folders,
+  // of the types the app takes, within the size limits; each with a handle, as file.open gives them.
+  async function grantFiles(app, paths, types) {
+    const out = [];
+    let total = 0;
+    for (const p of (Array.isArray(paths) ? paths : []).slice(0, OPEN_MAX_FILES)) {
+      const abs = launchable(typeof p === 'string' ? p : p && p.path);
+      if (!abs) continue;
+      const name = abs.split('/').pop();
+      const ext = (name.includes('.') ? name.split('.').pop() : '').toLowerCase();
+      if (types && types.length && !types.includes(ext)) continue;
+      let b = null;
+      try { b = await serial(() => fs.read(abs)); } catch { b = null; }   // a folder or a missing file: skipped
+      if (!b || b.byteLength > TRANSFER_MAX_FILE || total + b.byteLength > TRANSFER_MAX_TOTAL) continue;
+      total += b.byteLength;
+      out.push({ name: name.slice(0, 200), data: b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), where: 'device', handle: grant(app.id, abs) });
+    }
+    return out;
+  }
+  async function clipImage(item) {
+    const d = (item && item.data) || {};
+    let b = null;
+    const abs = d.path ? launchable(d.path) : null;
+    if (abs) { try { b = await serial(() => fs.read(abs)); } catch { b = null; } }
+    const url = !b ? clipImageUrl(d.url) : null;
+    if (url) {
+      try {
+        const r = await doFetch(url, timeoutOpts());
+        if (r.ok) b = new Uint8Array(await r.arrayBuffer());
+      } catch { b = null; }
+    }
+    if (!b || b.byteLength > TRANSFER_MAX_FILE) return null;
+    const ext = imageType(b);
+    if (!ext) return null;
+    return { name: 'image.' + ext, data: b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), mime: SAVE_TYPES[ext] || 'image/gif', where: 'clipboard' };
+  }
   // ONE call in flight, ever. See the device-discipline note at the top.
   let chain = Promise.resolve();
   const serial = (fn) => {
@@ -522,6 +594,37 @@ export function createBroker({ fetchFn, fs: fsIn, findApp, notify, onFsChange, g
       } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
     }
 
+    // clipboard.pick {types?}: the OS clipboard history, shown by the shell; the entry the user picks comes back as
+    // {kind:'text', text} | {kind:'image', files:[{name,data,mime}]} | {kind:'files', files:[{name,data,where,handle}]}.
+    if (method === 'clipboard.pick') {
+      if (!pickClip) return { ok: false, error: 'unsupported' };
+      if (sheetBusy) return { ok: false, error: 'busy' };
+      sheetBusy = true;
+      try {
+        const it = await pickClip(app);
+        if (!it) return { ok: false, error: 'cancelled' };
+        if (it.kind === 'text') return { ok: true, kind: 'text', text: String(it.data == null ? '' : it.data).slice(0, CLIP_TEXT_MAX) };
+        if (it.kind === 'image') {
+          const f = await clipImage(it);
+          return f ? { ok: true, kind: 'image', files: [f] } : { ok: false, error: 'unreadable' };
+        }
+        if (it.kind === 'files') {
+          const files = await grantFiles(app, (it.data && it.data.paths) || [], openTypes(args && args.types));
+          return files.length ? { ok: true, kind: 'files', files } : { ok: false, error: 'no-files' };
+        }
+        return { ok: false, error: 'unsupported' };
+      } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+      finally { sheetBusy = false; }
+    }
+
+    // file.dropTarget {types}: the app takes these files when the user drops them from File Commander on its window
+    // (the shell covers the window while such a drag is in flight, see offerDrop). [] stops it.
+    if (method === 'file.dropTarget') {
+      const t = openTypes(args && args.types);
+      if (t.length) dropTypes.set(app.id, t); else dropTypes.delete(app.id);
+      return { ok: true, types: t };
+    }
+
     // file.write {handle, data}: "Save" onto a file the USER chose for this app (Open/Save sheet, or the file the
     // app was opened with). Atomic like every write; a handle of another app, or none, is refused.
     if (method === 'file.write') {
@@ -599,12 +702,15 @@ export function createBroker({ fetchFn, fs: fsIn, findApp, notify, onFsChange, g
       const prompt = String((args && args.prompt) || '').trim();
       if (!prompt) return { ok: false, error: 'empty prompt' };
       if (prompt.length > AI_PROMPT_MAX) return { ok: false, error: 'prompt too long (max ' + AI_PROMPT_MAX + ')' };
+      const maxTokens = aiTokens(args && args.maxTokens);
       aiBusy = true; aiLastAt = now;
       try {
-        const signal = (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(20000) : undefined;
-        const text = await aiComplete(prompt, { maxTokens: 256, signal });
+        // about 20 s for the default answer, more for a longer one (a slow local model writes ~20 tokens a second)
+        const ms = 20000 + Math.max(0, maxTokens - AI_TOKENS_DEFAULT) * 50;
+        const signal = (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(ms) : undefined;
+        const text = await aiComplete(prompt, { maxTokens, signal });
         if (text == null || text === '') return { ok: false, error: 'no-ai' };
-        return { ok: true, text: String(text).slice(0, AI_REPLY_MAX) };
+        return { ok: true, text: String(text).slice(0, AI_REPLY_MAX), maxTokens };
       } catch (e) {
         return { ok: false, error: String((e && e.message) || e) };
       } finally {
@@ -648,5 +754,16 @@ export function createBroker({ fetchFn, fs: fsIn, findApp, notify, onFsChange, g
     reply(await exec(app, d.method, d.args || {}));
   };
   onMessage.kvSeed = kvSeed;          // for the shell only (a property of the handler, not a broker method)
+  // For the shell's drop cover (shell.js): which types an app takes, and the drop itself. `items` are the paths
+  // File Commander announced (fc-drag-start, from a trusted window); `post` delivers the event to that app's frame.
+  onMessage.dropTypes = (appId) => dropTypes.get(appId) || null;
+  onMessage.offerDrop = async (app, items, post) => {
+    const types = app && dropTypes.get(app.id);
+    if (!types) return 0;
+    const paths = (Array.isArray(items) ? items : []).filter((x) => x && !x.isDir).map((x) => x.path);
+    const files = await grantFiles(app, paths, types);
+    if (files.length) post(brokerEvent('files', { via: 'drop', files }));
+    return files.length;
+  };
   return onMessage;
 }
