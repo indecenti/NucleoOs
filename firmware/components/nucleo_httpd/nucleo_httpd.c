@@ -1972,6 +1972,89 @@ static void api_reclaim_if_low(void)
 // the handler sent an EMPTY 200 -> the shell drew a desktop with NO apps ("le app sono sparite"). Here
 // each app is serialized on its own (a ~200-byte object) and flushed as a chunk, so the peak allocation
 // is one small app object regardless of how many are installed -> it works even at a few KB free.
+// The web apps the web OS's Store installed from the browser (capability apps.install): one per folder of
+// NUCLEO_STORE_APPS_DIR that holds the signed package (.package.sig) and its manifest, unless a system app
+// (/apps/<id>, or a registry entry) has the same id. Marked "store": the shell opens them sandboxed, with no
+// origin, and grants only the permissions their signed manifest declares. One app object at a time, like
+// the registry's: the manifest is read into a small buffer and freed before the next one.
+static bool store_id_ok(const char *s)
+{
+    size_t n = strlen(s);
+    if (n < 2 || n > 32 || !islower((unsigned char)s[0])) return false;
+    for (size_t i = 0; i < n; i++)
+        if (!islower((unsigned char)s[i]) && !isdigit((unsigned char)s[i]) && s[i] != '-') return false;
+    return true;
+}
+
+static bool perm_ok(const char *s)
+{
+    size_t n = strlen(s);
+    if (n < 1 || n > 32 || !islower((unsigned char)s[0])) return false;
+    for (size_t i = 0; i < n; i++)
+        if (!islower((unsigned char)s[i]) && !isdigit((unsigned char)s[i]) && !strchr("._-", s[i])) return false;
+    return true;
+}
+
+static esp_err_t store_apps_stream(httpd_req_t *req, const nucleo_app_t *reg, int nreg, bool *first)
+{
+    DIR *d = opendir(NUCLEO_SD_MOUNT NUCLEO_STORE_APPS_DIR);
+    if (!d) return ESP_OK;                               // nothing installed from the browser yet
+    esp_err_t rc = ESP_OK;
+    struct dirent *e;
+    char p[128];
+    struct stat st;
+    while (rc == ESP_OK && (e = readdir(d)) != NULL) {
+        const char *id = e->d_name;
+        if (!store_id_ok(id)) continue;                  // also skips .tmp / .old
+        bool taken = false;
+        for (int i = 0; i < nreg && !taken; i++) taken = !strcmp(reg[i].id, id);
+        snprintf(p, sizeof p, NUCLEO_SD_MOUNT "/apps/%.32s", id);
+        if (taken || stat(p, &st) == 0) continue;        // a system app keeps its id
+        snprintf(p, sizeof p, NUCLEO_SD_MOUNT NUCLEO_STORE_APPS_DIR "/%.32s/.package.sig", id);
+        if (stat(p, &st) != 0) continue;                 // never verified by the Store: not an app
+        snprintf(p, sizeof p, NUCLEO_SD_MOUNT NUCLEO_STORE_APPS_DIR "/%.32s/manifest.json", id);
+        FILE *f = fopen(p, "rb");
+        if (!f) continue;
+        char *buf = malloc(4096);
+        size_t len = buf ? fread(buf, 1, 4095, f) : 0;
+        fclose(f);
+        if (!buf) continue;
+        buf[len] = 0;
+        cJSON *m = cJSON_Parse(buf);
+        free(buf);
+        if (!m) continue;
+        cJSON *a = cJSON_CreateObject();
+        if (a) {
+            const cJSON *nm = cJSON_GetObjectItemCaseSensitive(m, "name");
+            const cJSON *ic = cJSON_GetObjectItemCaseSensitive(m, "icon");
+            char route[48];
+            snprintf(route, sizeof route, "/apps/%.32s/", id);
+            cJSON_AddStringToObject(a, "id", id);
+            cJSON_AddStringToObject(a, "name", cJSON_IsString(nm) && nm->valuestring[0] && strlen(nm->valuestring) < 48 ? nm->valuestring : id);
+            cJSON_AddStringToObject(a, "route", route);
+            cJSON_AddStringToObject(a, "icon", cJSON_IsString(ic) && strlen(ic->valuestring) < 96 ? ic->valuestring : "");
+            cJSON_AddBoolToObject(a, "enabled", true);
+            cJSON_AddBoolToObject(a, "store", true);
+            cJSON *perms = cJSON_AddArrayToObject(a, "permissions");
+            const cJSON *pl = cJSON_GetObjectItemCaseSensitive(m, "permissions"), *it;
+            if (perms && cJSON_IsArray(pl))
+                cJSON_ArrayForEach(it, pl)
+                    if (cJSON_IsString(it) && perm_ok(it->valuestring)) cJSON_AddItemToArray(perms, cJSON_CreateString(it->valuestring));
+        }
+        cJSON_Delete(m);
+        if (!a) continue;
+        char *one = cJSON_PrintUnformatted(a);
+        cJSON_Delete(a);
+        if (!one) continue;
+        if (!*first) rc = httpd_resp_send_chunk(req, ",", 1);
+        if (rc == ESP_OK) rc = httpd_resp_send_chunk(req, one, strlen(one));
+        cJSON_free(one);
+        *first = false;
+    }
+    closedir(d);
+    return rc;
+}
+
 static esp_err_t apps_get(httpd_req_t *req)
 {
     api_reclaim_if_low();          // the shell awaits THIS to draw the desktop — never let it starve
@@ -2003,6 +2086,7 @@ static esp_err_t apps_get(httpd_req_t *req)
         first = false;
     }
 
+    if (store_apps_stream(req, apps, n, &first) != ESP_OK) return ESP_FAIL;
     if (httpd_resp_send_chunk(req, "]}", 2) != ESP_OK) return ESP_FAIL;
     httpd_resp_send_chunk(req, NULL, 0);   // terminate the chunked response
     return ESP_OK;

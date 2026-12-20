@@ -15,6 +15,10 @@
 // SD mount point (FATFS VFS root for OS content)
 #define NUCLEO_SD_MOUNT      "/sd"
 
+// Web apps the web OS's Store installs from the browser (capability apps.install, paths.apps in the
+// file API's namespace): served at /apps/<id>/ from <this>/<id>/www/ and listed in /api/apps as store apps.
+#define NUCLEO_STORE_APPS_DIR "/data/store-apps"
+
 // Power-loss-safe config store: a LittleFS partition on the ESP32 internal flash
 // (label "cfg" in partitions.csv), mounted here. Brick-class OS config lives here
 // instead of on the SD's FAT, which can corrupt on a power cut mid-write.

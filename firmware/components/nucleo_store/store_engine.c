@@ -593,8 +593,10 @@ static void register_web_app(const st_cfg_t *cfg, const st_app_t *a)
     snprintf(add, sizeof add, "%s/apps/.store/reg-add.json", cfg->root);
     FILE *f = fopen(add, "wb");
     if (!f) return;
+    // created_by "store": the web OS opens it sandboxed, with no origin (a registry entry without it is
+    // trusted as a system app: an app from the store must never get the shell's cookie and /api).
     fprintf(f, "{\"installed\":[{\"id\":\"%s\",\"version\":\"%s\",\"path\":\"/apps/%s\",\"enabled\":true,"
-               "\"autostart\":false,\"permissions\":%s}]}\n", a->id, a->version, a->id, perms);
+               "\"autostart\":false,\"created_by\":\"store\",\"permissions\":%s}]}\n", a->id, a->version, a->id, perms);
     fclose(f);
     int added = 0;
     sdc_registry_merge(reg, add, (char *)cfg->buf, cfg->window, &added);

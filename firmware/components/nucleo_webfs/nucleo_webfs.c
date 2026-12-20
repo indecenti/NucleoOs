@@ -185,6 +185,16 @@ static void map_uri(const char *uri, char *out, size_t n)
             rest = "index.html";
         }
         snprintf(out, n, NUCLEO_SD_MOUNT "/apps/%s/www/%s", id, rest);
+        // A web app the web OS's Store installed from the browser (capability apps.install) lives in its own
+        // folder, /data/store-apps/<id>/, outside the protected /apps tree so it can be updated and removed.
+        // A system app of the same id always wins; a folder without the signed package is never served.
+        struct stat st;
+        char probe[96];
+        snprintf(probe, sizeof probe, NUCLEO_SD_MOUNT "/apps/%s", id);
+        if (stat(probe, &st) != 0) {
+            snprintf(probe, sizeof probe, NUCLEO_SD_MOUNT NUCLEO_STORE_APPS_DIR "/%s/.package.sig", id);
+            if (stat(probe, &st) == 0) snprintf(out, n, NUCLEO_SD_MOUNT NUCLEO_STORE_APPS_DIR "/%s/www/%s", id, rest);
+        }
     } else {
         const char *rest = (strcmp(clean, "/") == 0) ? "/index.html" : clean;
         snprintf(out, n, NUCLEO_SD_MOUNT "/www/shell%s", rest);

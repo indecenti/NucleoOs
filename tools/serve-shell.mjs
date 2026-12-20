@@ -6,7 +6,7 @@
 // Usage: node tools/serve-shell.mjs   (http://localhost:5599)
 import { createServer } from 'node:http';
 import { readFile, writeFile, readdir, stat, rm, rmdir, mkdir, rename, appendFile } from 'node:fs/promises';
-import { readFileSync, existsSync, writeFileSync } from 'node:fs';   // sync reads for the ANIMA agenda/capabilities executor
+import { readFileSync, existsSync, writeFileSync, readdirSync } from 'node:fs';   // sync reads for the ANIMA agenda/capabilities executor
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { join, dirname, extname, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -60,6 +60,19 @@ async function apiApps() {
   for (const a of installed) {
     let m = {}; try { m = await jread(`apps/${a.id}/manifest.json`); } catch {}
     apps.push({ id: a.id, name: m.name || a.id, route: m.web_route || '', icon: m.icon || '', enabled: a.enabled });
+  }
+  // Like nucleo_httpd.c store_apps_stream: web apps the web OS's Store installed from the browser (apps.install),
+  // from <SD>/data/store-apps/<id>/ with the signed package, unless a system app has the id.
+  const dir = join(SD, 'data', 'store-apps');
+  let ids = [];
+  try { ids = readdirSync(dir).sort(); } catch {}
+  for (const id of ids) {
+    if (!/^[a-z][a-z0-9-]{1,31}$/.test(id) || apps.some((x) => x.id === id) || existsSync(join(SD, 'apps', id))) continue;
+    if (!existsSync(join(dir, id, '.package.sig'))) continue;
+    let m; try { m = JSON.parse(readFileSync(join(dir, id, 'manifest.json'), 'utf8')); } catch { continue; }
+    const perms = Array.isArray(m.permissions) ? m.permissions.filter((x) => typeof x === 'string' && /^[a-z][a-z0-9._-]{0,31}$/.test(x)) : [];
+    apps.push({ id, name: typeof m.name === 'string' && m.name ? m.name : id, route: `/apps/${id}/`,
+      icon: typeof m.icon === 'string' ? m.icon : '', enabled: true, store: true, permissions: perms });
   }
   for (const x of SIM.extraApps) apps.push(x);   // test-only records injected via POST /api/_sim/apps
   return { apps };
@@ -1319,7 +1332,11 @@ const server = createServer(async (req, res) => {
   if (m) {
     // Like the device's webfs (/apps/<id>/<rest> -> /sd/apps/<id>/www/<rest>): an app the repo does not ship — one
     // the agent published to the card — is served from the simulated SD.
-    const base = existsSync(join(REPO, 'apps', m[1])) ? join(REPO, 'apps') : join(SD, 'apps');
+    // ... and one the web OS's Store installed from the browser, from <SD>/data/store-apps (nucleo_webfs.c map_uri).
+    const storeBase = join(SD, 'data', 'store-apps');
+    const fromStore = !existsSync(join(REPO, 'apps', m[1])) && !existsSync(join(SD, 'apps', m[1])) &&
+      existsSync(join(storeBase, m[1], '.package.sig'));
+    const base = existsSync(join(REPO, 'apps', m[1])) ? join(REPO, 'apps') : fromStore ? storeBase : join(SD, 'apps');
     const abs = normalize(join(base, m[1], 'www', m[2] || 'index.html'));
     if (!abs.startsWith(base)) return send(res, 403, 'text/plain', '403');
     return sendFile(res, abs);
