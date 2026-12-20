@@ -300,7 +300,9 @@ int app_ui_confirm_key(int key, char ch, bool *yes_focus)
 
 bool app_ui_list_key(int key, char ch, int *sel, int count, app_ui_text_fn label, void *ud)
 {
-    if (count <= 0 || !sel || !label) return false;
+    // label may be null: arrows, touch and 1-9 still move the selection, only type-ahead needs it (a list whose
+    // letters are commands — Voice: d/u/r — passes none; the old !label exit froze its arrows, issue #20).
+    if (count <= 0 || !sel) return false;
     if (nucleo_touch_is_row(key, ch)) {                      // a tapped row: pick it, or open it if picked
         int slot = ch - NUCLEO_TOUCH_ROW;
         if (slot >= s_tap_n || s_tap_row[slot] >= count) return true;
@@ -333,6 +335,7 @@ bool app_ui_list_key(int key, char ch, int *sel, int count, app_ui_text_fn label
             return false;
         }
 
+        if (!label) return false;               // no labels: letters stay the caller's
         int64_t now = esp_timer_get_time();
         if (now - s_last > 800000) s_len = 0;   // >0.8s idle -> start a fresh search
         s_last = now;

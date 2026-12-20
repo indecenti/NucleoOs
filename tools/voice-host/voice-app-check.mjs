@@ -109,6 +109,16 @@ ok(/void nucleo_voice_set_bound_only\(bool on\)/.test(VOICE_C) && /void\s+nucleo
     'the full OS must open the app staged in the RTC launch slot');
 }
 
+// ---- 2c-bis. the word list scrolls with the arrows (issue #20: one bound word, the others out of reach) ------------
+{
+  const UI = read('firmware/components/nucleo_app/app_ui.cpp');
+  const lk = UI.slice(UI.indexOf('bool app_ui_list_key('), UI.indexOf('\n}\n', UI.indexOf('bool app_ui_list_key(')));
+  ok(!/if \(count <= 0 \|\| !sel \|\| !label\) return false;/.test(lk) && lk.indexOf('if (!label) return false;') > lk.indexOf('if (key == NK_DOWN)'),
+    'app_ui_list_key must move the selection with the arrows even without labels (only type-ahead needs them)');
+  ok(/app_ui_list_key\(key, ch, &s_sel, s_tpl_count, nullptr, nullptr\)/.test(APP),
+    'the Voice word list passes no labels, so its letters (d/u/r) stay commands');
+}
+
 // ---- 2d. the panel is black while the app listens by itself, and always comes back ------------------------------------
 {
   const al = APP.slice(APP.indexOf('static void al_dark(bool on)'), APP.indexOf('static bool listening_now(void)'));
