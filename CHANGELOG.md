@@ -6,6 +6,12 @@ All notable user-facing changes to NucleoOS. Format loosely follows
 
 ## [Unreleased]
 
+## [0.8.10] — 2026-12-20
+
+### Fixed
+- **The Voice app's word list scrolls with the arrow keys again** (issue #20): it stayed on the first word, so
+  only one word could be bound to an app. Arrows, touch and 1-9 move the selection; d, u and r stay commands.
+
 ## [0.8.9] — 2026-12-17
 
 ### Added
