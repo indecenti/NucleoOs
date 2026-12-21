@@ -6,6 +6,15 @@ All notable user-facing changes to NucleoOS. Format loosely follows
 
 ## [Unreleased]
 
+## [0.8.12] — 2026-12-22
+
+### Fixed
+- **Scoreboard installed from the Store shows up on the desktop**: its files were also in the system content, never
+  registered, and hid the copy installed from the Store. They are gone from the card content, and on cards that still
+  have them the installed app wins.
+- **The Store tells apart the apps the device already has**: Metronome says "Already on the device" and opens,
+  instead of offering a second copy that would never be used.
+
 ## [0.8.11] — 2026-12-21
 
 ### Fixed
