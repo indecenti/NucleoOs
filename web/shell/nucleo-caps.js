@@ -109,7 +109,11 @@ export async function resolveCaps({ fetchFn = (...a) => fetch(...a) } = {}) {
       const table = await getJSON(fetchFn, '/caps-fallback.json');
       const rows = table.json && table.json.editions && table.json.editions[edition];
       const version = (st.json && st.json.version) || '';
-      if (Array.isArray(rows)) return normalise({ edition, version, caps: capsForVersion(rows, version) }, 'fallback');
+      // paths: the folders the table names for this edition (paths.apps for apps.install): only those of a
+      // capability the device's row grants are kept, so old firmware never gets an install folder.
+      const caps = capsForVersion(rows, version);
+      const paths = caps.includes('apps.install') && table.json.paths && table.json.paths[edition] ? table.json.paths[edition] : undefined;
+      if (Array.isArray(rows)) return normalise({ edition, version, caps, paths }, 'fallback');
     }
   } catch {}
   return normalise(null, 'none');

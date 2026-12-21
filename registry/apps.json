@@ -530,7 +530,7 @@
     },
     {
       "id": "store",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "path": "/apps/store",
       "enabled": true,
       "autostart": false,

@@ -167,7 +167,7 @@ function card(src, a) {
   if (src.install !== 'browser') {
     act.appendChild(el('span', 'where', t('install_on_device')));
   } else if (!src.installable) {
-    act.appendChild(el('span', 'where', t('not_installable')));
+    act.appendChild(el('span', 'where', t(src.deviceStore ? 'not_installable_device' : 'not_installable')));
   } else {
     if (a.installed > 0) act.appendChild(el('span', 'inst', t('installed_v', { v: a.version })));
     if (!a.installed || a.update) {

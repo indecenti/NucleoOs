@@ -11,7 +11,7 @@ import { ensureOnboarding } from './onboarding.js';   // first-boot AI setup + i
 import I18N from './nucleo-i18n.js';                  // centralized OS-wide internationalization
 import { makeFetchJSON, makeLoadState } from './boot-fetch.js';   // resilient boot fetch + typed user-state load (shell-boot-fetch.test)
 import { rankApps, rankActions, looksLikeNL, clipAnswer } from './search-rank.js';   // pure search ranking (host-tested)
-import { createBroker, sanitizeApp, brokerEvent, themeInfo, launchable } from './appbroker.js';
+import { createBroker, sanitizeApp, brokerEvent, themeInfo, launchable, registryTrust } from './appbroker.js';
 import { createFileDialog, OPEN_MAX_BYTES } from './filedialog.js';
 import fs from './nucleo-fs.js';                     // the one way to the device's disk (docs/files.md)
 import { createOpenWith } from './open-with.js';     // which app opens a file, and the "Open with" sheet
@@ -1207,7 +1207,11 @@ async function loadAppPermissions() {
   const decided = (a) => a.trust === 'trusted' || a.trust === 'sandbox';
   // Apps the shipped list must decide: the registry is silent about them, or unreadable and they are undecided.
   const askCatalog = (a) => !byIdReg.has(a.id) && a.created_by !== 'agent' && (installed || !decided(a));
-  const builtin = state.apps.some(askCatalog) ? await loadBuiltinIds() : null;
+  // A registry entry that names no author is a system app only if the OS shipped it: a device's own store wrote
+  // its web apps there without saying so (Cardputer up to 0.8.10), and such an app must never get an origin.
+  const unsigned = (e) => e && !e.created_by;
+  const needBuiltin = state.apps.some((a) => askCatalog(a) || (a.store !== true && unsigned(byIdReg.get(a.id))));
+  const builtin = needBuiltin ? await loadBuiltinIds() : null;
   let n = 0, boxed = 0, waiting = 0;
   for (const a of state.apps) {
     const e = byIdReg.get(a.id);
@@ -1219,7 +1223,7 @@ async function loadAppPermissions() {
     } else if (e) {
       a.permissions = Array.isArray(e.permissions) ? e.permissions : [];
       if (e.created_by) a.created_by = e.created_by;
-      a.trust = e.created_by === 'agent' ? 'sandbox' : 'trusted';
+      a.trust = registryTrust(a.id, e, builtin);     // only the OS's own entries are trusted
       n++;
     } else if (a.created_by === 'agent') {
       a.trust = 'sandbox';

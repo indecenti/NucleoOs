@@ -767,3 +767,11 @@ export function createBroker({ fetchFn, fs: fsIn, findApp, notify, onFsChange, g
   };
   return onMessage;
 }
+
+// What a registry entry (/system/registry/apps.json) decides about its app: trusted only for an entry of the OS's own,
+// that is with no author and either shipped with the OS (`builtin`, the ids of app-catalog.json) or, when that list
+// cannot be read (null), as the registry alone always decided. An app written by the agent or installed from a store
+// ("created_by" set, or an id the OS never shipped: a device's own store wrote entries without an author) is sandboxed.
+export function registryTrust(id, entry, builtin) {
+  return entry && !entry.created_by && (!builtin || builtin.has(id)) ? 'trusted' : 'sandbox';
+}

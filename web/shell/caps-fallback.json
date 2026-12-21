@@ -151,7 +151,7 @@
     ]
    },
    {
-    "after": "0.8.3",
+    "since": "0.8.4",
     "caps": [
      "ai.relay",
      "anima.device",
@@ -169,6 +169,75 @@
      "downloads.companion",
      "fs.append",
      "games.native-save",
+     "mail.smtp",
+     "net.proxy",
+     "ota",
+     "ota.firmware",
+     "pairing.sessions",
+     "power",
+     "runtime.service",
+     "seat.single",
+     "settings.boot",
+     "time.set",
+     "time.zone",
+     "wifi.manage"
+    ]
+   },
+   {
+    "since": "0.8.7",
+    "caps": [
+     "ai.relay",
+     "anima.device",
+     "anima.l1",
+     "apps.nap",
+     "device.display",
+     "device.fido",
+     "device.gpio",
+     "device.ir",
+     "device.link",
+     "device.mic",
+     "device.tts",
+     "device.voice",
+     "diag",
+     "downloads.companion",
+     "fs.append",
+     "games.native-save",
+     "games.play",
+     "mail.smtp",
+     "net.proxy",
+     "ota",
+     "ota.firmware",
+     "pairing.sessions",
+     "power",
+     "runtime.service",
+     "seat.single",
+     "settings.boot",
+     "time.set",
+     "time.zone",
+     "wifi.manage"
+    ]
+   },
+   {
+    "after": "0.8.10",
+    "caps": [
+     "ai.relay",
+     "anima.device",
+     "anima.l1",
+     "apps.install",
+     "apps.nap",
+     "device.display",
+     "device.fido",
+     "device.gpio",
+     "device.ir",
+     "device.link",
+     "device.mic",
+     "device.tts",
+     "device.voice",
+     "diag",
+     "downloads.companion",
+     "fs.append",
+     "games.native-save",
+     "games.play",
      "mail.smtp",
      "net.proxy",
      "ota",
@@ -312,6 +381,28 @@
      "vault.sealed",
      "wifi.manage"
     ]
+   },
+   {
+    "after": "1.2.200",
+    "caps": [
+     "ai.relay",
+     "anima.conv",
+     "anima.device",
+     "anima.heartbeat",
+     "anima.memory",
+     "anima.models",
+     "anima.net",
+     "anima.telegram",
+     "anima.wake",
+     "apps.install",
+     "apps.p4",
+     "clipboard.device",
+     "diag",
+     "power",
+     "time.set",
+     "vault.sealed",
+     "wifi.manage"
+    ]
    }
   ],
   "web": [
@@ -328,5 +419,13 @@
     ]
    }
   ]
+ },
+ "paths": {
+  "cardputer": {
+   "apps": "/data/store-apps"
+  },
+  "p4": {
+   "apps": "/data/store-apps"
+  }
  }
 }

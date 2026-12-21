@@ -198,8 +198,8 @@
   },
   {
    "id": "store",
-   "version": "1.0.3",
-   "version_code": 3
+   "version": "1.0.4",
+   "version_code": 4
   },
   {
    "id": "system-monitor",
@@ -257,13 +257,13 @@
  "budget": {
   "bytes": 75497472,
   "ok": true,
-  "used": 39205633
+  "used": 39210756
  },
- "bytes": 60092750,
+ "bytes": 60097873,
  "caps_row": {
-  "after": "0.8.3"
+  "after": "0.8.10"
  },
- "commit": "fa303a2c6f8cc7bf4a40acb2f801832a3a445431",
+ "commit": "7c3518243d31449d17a3c3b706f3e1c2f9dccdb5",
  "edition": "cardputer",
  "externals": [
   {
@@ -555,7 +555,7 @@
  "format": 1,
  "generator": "nucleo-webos tools/build.py",
  "gz_twins": 769,
- "hash": "64e48b92bd5100e51e0a1f91def95dbc85f61bdb69bd386ea98035484b2cf784",
+ "hash": "78258a585cc87ae2a44ebdb584174afc41508db8dadda30e4d9f0fdc7ece33a4",
  "left_out": [
   {
    "id": "cast",
@@ -600,8 +600,8 @@
  },
  "profile_sha256": "cb95063d9925c2b0b27117689e8690b8e99ea7303749e3c9974cc98b01eb6e33",
  "shell": {
-  "cache": "nucleo-shell-v166-4ce632112386",
-  "hash": "4ce632112386"
+  "cache": "nucleo-shell-v166-33a63f1eb61c",
+  "hash": "33a63f1eb61c"
  },
  "shell_dir": "www/shell",
  "uncommitted_files": 0,

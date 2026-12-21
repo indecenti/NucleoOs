@@ -260,7 +260,9 @@ export function makeStore({ fetch = globalThis.fetch, dev, caps = [], appsDir = 
 
   // The sources this device can see.
   function sources() {
-    return sourceList.filter((s) => fits(s.needs, have)).map((s) => ({ ...s, installable: s.install === 'browser' ? canInstall : false }));
+    // deviceStore: where the browser cannot install yet, the device's own store may (the Cardputer's has a Web app tab).
+    return sourceList.filter((s) => fits(s.needs, have))
+      .map((s) => ({ ...s, installable: s.install === 'browser' ? canInstall : false, deviceStore: have.has('apps.nap') }));
   }
 
   async function installedCode(id) {
