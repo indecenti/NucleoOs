@@ -42,6 +42,9 @@ int nucleo_registry_count(void);
 // Installed apps array (length = nucleo_registry_count(); NULL before the first load).
 const nucleo_app_t *nucleo_registry_apps(void);
 
+// Is `id` an installed app of the registry (enabled or not)? httpd task only, like every reader above.
+bool nucleo_registry_has(const char *id);
+
 // The manifest's web_route / icon strings exactly as /api/apps has always reported them ("" when the
 // manifest had none), rebuilt into `buf`. Return `buf`.
 const char *nucleo_registry_route(const nucleo_app_t *a, char *buf, size_t n);

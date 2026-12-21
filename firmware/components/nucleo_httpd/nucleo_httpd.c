@@ -1973,8 +1973,8 @@ static void api_reclaim_if_low(void)
 // each app is serialized on its own (a ~200-byte object) and flushed as a chunk, so the peak allocation
 // is one small app object regardless of how many are installed -> it works even at a few KB free.
 // The web apps the web OS's Store installed from the browser (capability apps.install): one per folder of
-// NUCLEO_STORE_APPS_DIR that holds the signed package (.package.sig) and its manifest, unless a system app
-// (/apps/<id>, or a registry entry) has the same id. Marked "store": the shell opens them sandboxed, with no
+// NUCLEO_STORE_APPS_DIR that holds the signed package (.package.sig) and its manifest, unless a registry entry
+// has the same id. Marked "store": the shell opens them sandboxed, with no
 // origin, and grants only the permissions their signed manifest declares. One app object at a time, like
 // the registry's: the manifest is read into a small buffer and freed before the next one.
 static bool store_id_ok(const char *s)
@@ -2008,8 +2008,7 @@ static esp_err_t store_apps_stream(httpd_req_t *req, const nucleo_app_t *reg, in
         if (!store_id_ok(id)) continue;                  // also skips .tmp / .old
         bool taken = false;
         for (int i = 0; i < nreg && !taken; i++) taken = !strcmp(reg[i].id, id);
-        snprintf(p, sizeof p, NUCLEO_SD_MOUNT "/apps/%.32s", id);
-        if (taken || stat(p, &st) == 0) continue;        // a system app keeps its id
+        if (taken) continue;                             // an app of the registry keeps its id (as in webfs map_uri)
         snprintf(p, sizeof p, NUCLEO_SD_MOUNT NUCLEO_STORE_APPS_DIR "/%.32s/.package.sig", id);
         if (stat(p, &st) != 0) continue;                 // never verified by the Store: not an app
         snprintf(p, sizeof p, NUCLEO_SD_MOUNT NUCLEO_STORE_APPS_DIR "/%.32s/manifest.json", id);

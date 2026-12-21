@@ -1,7 +1,7 @@
 idf_component_register(
     SRCS "nucleo_webfs.c"
     INCLUDE_DIRS "include"
-    REQUIRES nucleo_board esp_http_server
+    REQUIRES nucleo_board nucleo_registry esp_http_server
 )
 
 # Rescue console served from flash when the SD shell is missing (see static_get). Kept as a

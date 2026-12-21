@@ -62,12 +62,12 @@ async function apiApps() {
     apps.push({ id: a.id, name: m.name || a.id, route: m.web_route || '', icon: m.icon || '', enabled: a.enabled });
   }
   // Like nucleo_httpd.c store_apps_stream: web apps the web OS's Store installed from the browser (apps.install),
-  // from <SD>/data/store-apps/<id>/ with the signed package, unless a system app has the id.
+  // from <SD>/data/store-apps/<id>/ with the signed package, unless a registry entry has the id.
   const dir = join(SD, 'data', 'store-apps');
   let ids = [];
   try { ids = readdirSync(dir).sort(); } catch {}
   for (const id of ids) {
-    if (!/^[a-z][a-z0-9-]{1,31}$/.test(id) || apps.some((x) => x.id === id) || existsSync(join(SD, 'apps', id))) continue;
+    if (!/^[a-z][a-z0-9-]{1,31}$/.test(id) || apps.some((x) => x.id === id)) continue;
     if (!existsSync(join(dir, id, '.package.sig'))) continue;
     let m; try { m = JSON.parse(readFileSync(join(dir, id, 'manifest.json'), 'utf8')); } catch { continue; }
     const perms = Array.isArray(m.permissions) ? m.permissions.filter((x) => typeof x === 'string' && /^[a-z][a-z0-9._-]{0,31}$/.test(x)) : [];
@@ -1334,9 +1334,9 @@ const server = createServer(async (req, res) => {
     // the agent published to the card — is served from the simulated SD.
     // ... and one the web OS's Store installed from the browser, from <SD>/data/store-apps (nucleo_webfs.c map_uri).
     const storeBase = join(SD, 'data', 'store-apps');
-    const fromStore = !existsSync(join(REPO, 'apps', m[1])) && !existsSync(join(SD, 'apps', m[1])) &&
-      existsSync(join(storeBase, m[1], '.package.sig'));
-    const base = existsSync(join(REPO, 'apps', m[1])) ? join(REPO, 'apps') : fromStore ? storeBase : join(SD, 'apps');
+    const fromStore = existsSync(join(storeBase, m[1], '.package.sig')) &&
+      !(await jread('registry/apps.json')).installed.some((a) => a.id === m[1]);
+    const base = fromStore ? storeBase : existsSync(join(REPO, 'apps', m[1])) ? join(REPO, 'apps') : join(SD, 'apps');
     const abs = normalize(join(base, m[1], 'www', m[2] || 'index.html'));
     if (!abs.startsWith(base)) return send(res, 403, 'text/plain', '403');
     return sendFile(res, abs);

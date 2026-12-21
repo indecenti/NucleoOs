@@ -43,6 +43,7 @@ int main(int argc, char **argv)
         if (row >= n) { printf("FAIL app %s missing (row %d)\n", f[0], row); fail++; row++; continue; }
         const nucleo_app_t *a = &apps[row];
         char r[64], ic[64];
+        if (!nucleo_registry_has(f[0])) { printf("FAIL [%s] nucleo_registry_has says no\n", f[0]); fail++; }
         nucleo_registry_route(a, r, sizeof r);
         nucleo_registry_icon(a, ic, sizeof ic);
         if (strcmp(a->id, f[0]))    { printf("FAIL [%d] id '%s' != '%s'\n", row, a->id, f[0]); fail++; }
@@ -52,6 +53,7 @@ int main(int argc, char **argv)
         if (a->enabled != (f[4][0] == '1')) { printf("FAIL [%s] enabled\n", f[0]); fail++; }
         row++; checked++;
     }
+    if (nucleo_registry_has("not-installed")) { printf("FAIL nucleo_registry_has says yes to an unknown id\n"); fail++; }
     fclose(ex);
     printf("registry-ctest: %d apps loaded, %d checked, %d failure(s)\n", n, checked, fail);
     return fail ? 1 : 0;

@@ -1,5 +1,6 @@
 #include "nucleo_webfs.h"
 #include "nucleo_board.h"
+#include "nucleo_registry.h"
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -187,11 +188,11 @@ static void map_uri(const char *uri, char *out, size_t n)
         snprintf(out, n, NUCLEO_SD_MOUNT "/apps/%s/www/%s", id, rest);
         // A web app the web OS's Store installed from the browser (capability apps.install) lives in its own
         // folder, /data/store-apps/<id>/, outside the protected /apps tree so it can be updated and removed.
-        // A system app of the same id always wins; a folder without the signed package is never served.
-        struct stat st;
-        char probe[96];
-        snprintf(probe, sizeof probe, NUCLEO_SD_MOUNT "/apps/%s", id);
-        if (stat(probe, &st) != 0) {
+        // An app of the registry always wins (a folder alone does not: cards still hold /apps/scoreboard, which was
+        // shipped but never registered); a folder without the signed package is never served.
+        if (!nucleo_registry_has(id)) {
+            struct stat st;
+            char probe[96];
             snprintf(probe, sizeof probe, NUCLEO_SD_MOUNT NUCLEO_STORE_APPS_DIR "/%s/.package.sig", id);
             if (stat(probe, &st) == 0) snprintf(out, n, NUCLEO_SD_MOUNT NUCLEO_STORE_APPS_DIR "/%s/www/%s", id, rest);
         }

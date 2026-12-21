@@ -212,3 +212,10 @@ esp_err_t nucleo_registry_load(void)
 
 int nucleo_registry_count(void) { return s_count; }
 const nucleo_app_t *nucleo_registry_apps(void) { return s_apps; }
+
+bool nucleo_registry_has(const char *id)
+{
+    const nucleo_app_t *a = nucleo_registry_apps();
+    for (int i = 0, n = nucleo_registry_count(); a && i < n; i++) if (!strcmp(a[i].id, id)) return true;
+    return false;
+}
