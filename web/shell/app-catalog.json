@@ -303,11 +303,6 @@
    "category": "system",
    "description": "View, restore or permanently delete files moved to the trash by File Commander."
   },
-  "scoreboard": {
-   "name": "Scoreboard",
-   "category": "games",
-   "description": "Keep score for card and board games: players, +1/-1/+5/+10, undo, winning score, saved offline."
-  },
   "settings": {
    "name": "Settings",
    "category": "system",

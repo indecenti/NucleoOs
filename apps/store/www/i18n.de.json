@@ -26,6 +26,7 @@
  "kind_port": "Port",
  "kind_rom": "Spiel",
  "installed_v": "Installiert: {v}",
+ "on_device": "Schon auf dem Gerät",
  "install": "Installieren",
  "update_to": "Auf {v} aktualisieren",
  "remove": "Entfernen",

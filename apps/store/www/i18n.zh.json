@@ -26,6 +26,7 @@
   "kind_port": "移植版",
   "kind_rom": "游戏",
   "installed_v": "已安装：{v}",
+  "on_device": "设备上已有",
   "install": "安装",
   "update_to": "更新到 {v}",
   "remove": "移除",

@@ -177,11 +177,6 @@
    "version_code": 3
   },
   {
-   "id": "scoreboard",
-   "version": "1.1.1",
-   "version_code": 6
-  },
-  {
    "id": "settings",
    "version": "0.2.4",
    "version_code": 4
@@ -198,8 +193,8 @@
   },
   {
    "id": "store",
-   "version": "1.0.4",
-   "version_code": 4
+   "version": "1.0.5",
+   "version_code": 5
   },
   {
    "id": "system-monitor",
@@ -257,13 +252,13 @@
  "budget": {
   "bytes": 75497472,
   "ok": true,
-  "used": 39210756
+  "used": 39192186
  },
- "bytes": 60097873,
+ "bytes": 60079303,
  "caps_row": {
   "after": "0.8.10"
  },
- "commit": "7c3518243d31449d17a3c3b706f3e1c2f9dccdb5",
+ "commit": "92804de71a3cb54ebb47849d8f7cf0fe118780a9",
  "edition": "cardputer",
  "externals": [
   {
@@ -551,11 +546,11 @@
    "why": "unRAR license is not free software: out until verified (external-resources.json)"
   }
  ],
- "files": 1692,
+ "files": 1674,
  "format": 1,
  "generator": "nucleo-webos tools/build.py",
- "gz_twins": 769,
- "hash": "78258a585cc87ae2a44ebdb584174afc41508db8dadda30e4d9f0fdc7ece33a4",
+ "gz_twins": 760,
+ "hash": "0440d2e5d801f2420a58da9d4e91b1551620e71d85ad78d38ef7549766b903f2",
  "left_out": [
   {
    "id": "cast",
@@ -584,12 +579,14 @@
  ],
  "left_out_by_profile": [
   "pdf-editor",
+  "scoreboard",
   "writer"
  ],
  "never_shipped": {
   "app sources, tests and docs outside www/ (only manifest.json and www/ ship)": 15,
   "build metadata: decides which apps enter a build, never read at runtime": 52,
   "build scripts": 1,
+  "cardputer profile: a Store app (web channel): installed from the Store, never built in": 9,
   "cardputer profile: a Store app (web channel, about 1 MB with the word list): installed from the Store, never built in": 19,
   "cardputer profile: a Store app (web channel, about 2 MB with pdf.js): installed from the Store, never built in": 18,
   "cardputer profile: heavy optional asset, installable in-app (RELEASE_HEAVY)": 10,
@@ -598,10 +595,10 @@
   "git/npm metadata (.gitattributes, .npmignore...)": 2,
   "tests": 6
  },
- "profile_sha256": "cb95063d9925c2b0b27117689e8690b8e99ea7303749e3c9974cc98b01eb6e33",
+ "profile_sha256": "dbc2ce32734e7ae35b21f5ec27328bf5837ed4dca15853bcaedc906e2769ce3d",
  "shell": {
-  "cache": "nucleo-shell-v166-33a63f1eb61c",
-  "hash": "33a63f1eb61c"
+  "cache": "nucleo-shell-v166-5073622cc816",
+  "hash": "5073622cc816"
  },
  "shell_dir": "www/shell",
  "uncommitted_files": 0,

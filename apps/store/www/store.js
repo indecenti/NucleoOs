@@ -26,6 +26,7 @@ const dev = {
   // fs.mkdirp forgets a folder once it is removed, so .tmp/<id>, re-made on every install, is really made again.
   mkdir: (p) => fs.mkdirp(p).catch(device),
   move: (from, to) => fs.move(from, to).catch(device),
+  apps: () => fetch('/api/apps', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => (d && d.apps) || []),
   remove: (p) => fs.remove(p).then((had) => { if (!had) throw new StoreError('device', '404 ' + p); }, device),
 };
 
@@ -121,8 +122,8 @@ function render() {
   if (!cat || cat.error) { grid.appendChild(el('div', 'empty', cat ? why(cat.error) : t('loading'))); return; }
   const needle = $('q').value.trim().toLowerCase();
   let apps = cat.apps.filter((a) => !needle || (a.names[lang()] + ' ' + a.descriptions[lang()] + ' ' + a.id).toLowerCase().includes(needle));
-  if (filter === 'installed') apps = apps.filter((a) => a.installed > 0);
-  if (filter === 'updates') apps = apps.filter((a) => a.update);
+  if (filter === 'installed') apps = apps.filter((a) => a.installed > 0 || a.onDevice);
+  if (filter === 'updates') apps = apps.filter((a) => a.update && !a.onDevice);
   renderCats(apps);
   if (category) apps = apps.filter((a) => catOf(a) === category);
   if (!apps.length) { grid.appendChild(el('div', 'empty', t('empty'))); return; }
@@ -169,18 +170,23 @@ function card(src, a) {
   } else if (!src.installable) {
     act.appendChild(el('span', 'where', t(src.deviceStore ? 'not_installable_device' : 'not_installable')));
   } else {
-    if (a.installed > 0) act.appendChild(el('span', 'inst', t('installed_v', { v: a.version })));
-    if (!a.installed || a.update) {
+    // already the device's own (shipped with the OS, or from its native store): that one opens, whatever is installed here
+    if (a.onDevice) act.appendChild(el('span', 'inst', t('on_device')));
+    else if (a.installed > 0) act.appendChild(el('span', 'inst', t('installed_v', { v: a.version })));
+    if (!a.onDevice && (!a.installed || a.update)) {
       const b = el('button', 'pri', a.installed ? t('update_to', { v: a.version }) : t('install'));
       b.addEventListener('click', () => doInstall(src, a));
       act.appendChild(b);
     }
-    if (a.installed > 0) {
+    if (a.installed > 0 || a.onDevice) {
       const o = el('button', '', t('open'));
       o.addEventListener('click', () => os.openApp(a.id));
+      act.appendChild(o);
+    }
+    if (a.installed > 0) {
       const r = el('button', 'danger', t('remove'));
       r.addEventListener('click', () => doRemove(a));
-      act.append(o, r);
+      act.appendChild(r);
     }
   }
   c.appendChild(act);

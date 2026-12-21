@@ -26,6 +26,7 @@
  "kind_port": "Port",
  "kind_rom": "Juego",
  "installed_v": "Instalada: {v}",
+ "on_device": "Ya está en el dispositivo",
  "install": "Instalar",
  "update_to": "Actualizar a {v}",
  "remove": "Quitar",
