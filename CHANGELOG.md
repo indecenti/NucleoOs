@@ -6,6 +6,18 @@ All notable user-facing changes to NucleoOS. Format loosely follows
 
 ## [Unreleased]
 
+## [0.8.11] — 2026-12-21
+
+### Fixed
+- **Store web apps install from the browser again**: the Store in the desktop said "This device does not install
+  store apps yet: it needs an update" even with everything up to date. Now it verifies the app and writes it to
+  `/data/store-apps` on the card, and the device serves it and shows it on the desktop. On older firmware the Store
+  says what to do: update the firmware, or install the app from the Store on the device (Web app tab).
+
+### Security
+- **A web app installed from the device's own Store always opens sandboxed**: it used to open with the desktop's
+  origin, like a system app. Apps the OS did not ship never get the shell's session or its `/api`.
+
 ## [0.8.10] — 2026-12-20
 
 ### Fixed
