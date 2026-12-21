@@ -173,7 +173,7 @@ static void map_uri(const char *uri, char *out, size_t n)
     if (strncmp(clean, "/apps/", 6) == 0) {
         const char *p = clean + 6;
         const char *slash = strchr(p, '/');
-        char id[24];
+        char id[33];                      // a store app id is up to 32 characters (store_id_ok)
         const char *rest;
         if (slash) {
             size_t l = (size_t)(slash - p);
