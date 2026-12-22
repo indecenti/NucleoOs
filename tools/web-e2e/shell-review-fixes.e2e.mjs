@@ -319,7 +319,8 @@ test('registry AND built-in list unreadable at boot: apps wait, are never sandbo
 });
 
 test('shell review fixes (v151)', { skip }, async (t) => {
-  // A user-installed (not agent-written, not built-in) app: only the registry vouches for it.
+  // A user-installed (not agent-written, not built-in) app: the registry alone does not vouch for it (a device's own
+  // store writes entries without an author), so it opens sandboxed. The OS's own app is the trusted one.
   const reg = { ...SD_REG, installed: [...SD_REG.installed, { id: 'userapp', version: '0.1.0', path: '/apps/userapp', enabled: true, autostart: false, permissions: [] }] };
   const sim = await startSdRegistrySim({ seed: { '/system/registry/apps.json': reg, '/system/config/session.json': { windows: [], geom: {} },
     '/data/Documents/keep.txt': 'hello' } });
@@ -331,14 +332,18 @@ test('shell review fixes (v151)', { skip }, async (t) => {
   assert.ok(await bootShell(page, sim, { lang: 'en' }), 'desktop never came up');
 
   await t.test('an app refresh with the registry unreadable keeps an open trusted window trusted, and its messages accepted', async () => {
+    const calc = { src: '/apps/calculator/' };
     await page.eval(openApp('userapp'));
-    assert.ok(await page.waitFor(`${frameState({ name: 'User App' })} === 'trusted'`, { timeout: 10000 }), 'the registry-vouched app did not open trusted');
-    assert.ok(await page.waitFor(frameReady({ name: 'User App' }), { timeout: 10000 }));
+    assert.ok(await page.waitFor(`${frameState({ name: 'User App' })} === 'sandboxed'`, { timeout: 10000 }), 'an app the OS did not ship got the shell origin from a registry entry');
+    await closeAllWindows(page);
+    await page.eval(openApp('calculator'));
+    assert.ok(await page.waitFor(`${frameState(calc)} === 'trusted'`, { timeout: 10000 }), 'the built-in app did not open trusted');
+    assert.ok(await page.waitFor(frameReady(calc), { timeout: 10000 }));
     const { writeFile } = await import('node:fs/promises');
     await writeFile(join(sim.sd, 'system', 'registry', 'apps.json'), '{ this is not json');
     await sim.control('/api/_sim/publish', { t: 'apps.changed', d: {} });   // → refreshApps → the registry re-read fails
     await sleep(4000);
-    assert.equal(await page.eval(inFrame({ name: 'User App' }, `parent.postMessage({ type: 'set-window-title', title: 'Still mine' }, location.origin)`)), 'ok');
+    assert.equal(await page.eval(inFrame(calc, `parent.postMessage({ type: 'set-window-title', title: 'Still mine' }, location.origin)`)), 'ok');
     const accepted = await page.waitFor(`[...document.querySelectorAll('.win .bar .t')].some((x) => x.textContent.includes('Still mine'))`, { timeout: 4000 });
     await writeFile(join(sim.sd, 'system', 'registry', 'apps.json'), J(reg));
     assert.ok(accepted, 'after a failed registry re-read the open, trusted window was demoted: the shell now drops its messages');
