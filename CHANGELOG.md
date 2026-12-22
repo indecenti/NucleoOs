@@ -6,6 +6,8 @@ All notable user-facing changes to NucleoOS. Format loosely follows
 
 ## [Unreleased]
 
+## [0.8.13] — 2026-12-22
+
 ### Fixed
 - **The Store notices that the device was updated**: after the SD content update, the browser tab left open kept saying
   "It cannot be installed from here", even after a reload, until it was closed. Every load of the desktop now asks the
