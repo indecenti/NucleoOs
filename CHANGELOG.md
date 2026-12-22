@@ -6,6 +6,14 @@ All notable user-facing changes to NucleoOS. Format loosely follows
 
 ## [Unreleased]
 
+### Fixed
+- **The Store notices that the device was updated**: after the SD content update, the browser tab left open kept saying
+  "It cannot be installed from here", even after a reload, until it was closed. Every load of the desktop now asks the
+  device again, and when the SD content changes under an open page the desktop offers to reload.
+- **Updates shows the SD card content**: the version on the card, the one the firmware wants and a button to
+  Settings ▸ Updates. A firmware update alone leaves the old Store on the card: the Store says so too.
+- **A Store app that loses a file while it opens recovers by itself**: its window reloads once, as the system's apps do.
+
 ## [0.8.12] — 2026-12-22
 
 ### Fixed

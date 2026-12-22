@@ -162,6 +162,8 @@ const RESOURCE_RETRY_MS = 800;
 function flagLoaded(w) {
   const gen = w.loadGen = (w.loadGen || 0) + 1;
   const set = () => { if (w.loadGen === gen) w.frameLoaded = true; };
+  // A sandboxed frame may live in another process: its report and its 'load' reach the shell by two roads, in any order.
+  if (isSandboxed(w.app)) { setTimeout(set, 300); return; }
   try {
     const ch = new MessageChannel();
     ch.port1.onmessage = () => { set(); ch.port1.close(); };
@@ -171,13 +173,22 @@ function flagLoaded(w) {
 // A new document is about to load in this window's frame (a fresh materialisation, a navigation the caller
 // asked for): it gets its own one retry, accepted only while it loads.
 function frameLoading(w) { w.loadGen = (w.loadGen || 0) + 1; w.frameLoaded = false; w.resourceRetried = false; }
+// A sandboxed frame has no origin: the shell cannot call its reload(), and assigning the same src is no reload either
+// (nucleo-app.js took the broker token out of the address, so the two differ only by the fragment: the browser just
+// scrolls). It gets a new frame, with a new token; the window keeps the retry it has used.
+function reloadFrame(w, f) {
+  if (!f.dataset.nb) { try { f.contentWindow.location.reload(); } catch { f.src = f.src; } return; }
+  const src = f.getAttribute('src').replace(/[#&]nucleo-broker=[0-9a-f]{32}$/, '');
+  w.loadGen = (w.loadGen || 0) + 1; w.frameLoaded = false;
+  mountFrame(w, src);
+}
 export function retryFrame(source) {
   for (const w of windows.values()) {
     const f = w.el.querySelector('iframe');
     if (!f || f.contentWindow !== source) continue;
     if (w.resourceRetried || w.frameLoaded) return false;
     w.resourceRetried = true;
-    setTimeout(() => { try { f.contentWindow.location.reload(); } catch { f.src = f.src; } }, RESOURCE_RETRY_MS);
+    setTimeout(() => { if (windows.get(w.app.id) === w && f.isConnected) reloadFrame(w, f); }, RESOURCE_RETRY_MS);
     return true;
   }
   return false;
@@ -192,6 +203,9 @@ function materialise(w) {
   const src = w.pending;
   w.pending = null;
   frameLoading(w);                                                         // a new frame gets its own one retry, while it loads
+  mountFrame(w, src);
+}
+function mountFrame(w, src) {
   const host = w.el.querySelector('.body');
   if (!host) return;
   host.innerHTML = frameHtml(w.app, src);

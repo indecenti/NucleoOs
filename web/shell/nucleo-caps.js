@@ -9,7 +9,7 @@
 //   if (await Caps.has('device.mic')) showDeviceMicButton();
 //
 // and the answer comes from, in order:
-//   1. GET /api/system/caps — the device says it (contract/api.yaml). Cached for the browser session.
+//   1. GET /api/system/caps — the device says it (contract/api.yaml). Cached for this page load of the desktop.
 //   2. a device that predates that route: recognise the edition from /api/status, then read the row of
 //      /caps-fallback.json for the version it reports. The table is generated from every released version of
 //      the backends (tools/contract/versions.py): exact for any shipped firmware, however old.
@@ -23,9 +23,21 @@
 // device's capabilities and never appear in its list; a device that claims one is ignored.
 import { CORE } from './nucleo-version.js';
 
-const CACHE_KEY = 'nucleo.caps.v1';
+// v2: the answer lives as long as ONE page load of the desktop. Before (v1) it lived as long as the tab, so a device
+// whose SD content was updated under an open tab (same firmware version, a newer fallback table) kept its old answer
+// through every reload: the Store said "cannot be installed from here" on a device that could.
+const CACHE_KEY = 'nucleo.caps.v2';
 const EDITIONS = ['cardputer', 'handheld', 'p4', 'web'];
 let pending = null;
+
+// A top-level page (the desktop, or an app opened on its own) asks the device again; the app windows it opens share
+// that answer through sessionStorage, so they add no request.
+function freshPage() {
+  try {
+    if (typeof window === 'undefined' || window.parent !== window) return;
+    sessionStorage.removeItem(CACHE_KEY); sessionStorage.removeItem('nucleo.caps.v1');
+  } catch {}
+}
 
 // Which edition answered /api/status, for devices without /api/system/caps. The fields are each backend's
 // own (see contract/routes.json for where they come from); anything else is "unknown".
@@ -129,6 +141,8 @@ function readCache() {
 function writeCache(c) {
   try { if (c.source !== 'none') sessionStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch {}
 }
+
+freshPage();
 
 const Caps = {
   // { source: 'device'|'fallback'|'none', edition, version, caps: [...], limits: {...} }

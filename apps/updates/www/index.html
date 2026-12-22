@@ -89,6 +89,17 @@
     <p class="note" data-i18n="keep_powered">⚠ Keep the device powered during the update. It reboots automatically when done.</p>
   </div>
 
+  <!-- The web OS and the apps on the SD card, on a device that updates them by itself (/api/status .sdc).
+       It is started from Settings ▸ Updates, the one place that follows the restart and the download. -->
+  <div class="card" id="sd-card" hidden>
+    <h2 data-i18n="sd_title">SD card content: web OS and apps</h2>
+    <div class="row"><span class="k" data-i18n="sd_on_card">On the card</span><span class="v" id="sd-on">…</span></div>
+    <div class="row"><span class="k" data-i18n="sd_for_fw">For this firmware</span><span class="v" id="sd-for">…</span></div>
+    <div class="row"><span class="k" data-i18n="sd_state">State</span><span class="v" id="sd-state">…</span></div>
+    <p class="note" data-i18n="sd_desc">After a firmware update the card needs its update too: the web OS, the Store and the apps live there.</p>
+    <button id="sd-open" data-i18n="sd_open">Open Settings ▸ Updates</button>
+  </div>
+
   <div class="card" id="app-card">
     <h2 data-i18n="app_shell_title">App &amp; shell updates</h2>
     <p class="note" data-i18n-html="app_shell_desc">The shell and apps live on the SD card, so they update independently of the firmware — either by
@@ -144,11 +155,30 @@
     const cls = stateClass[ota.state] || 'muted';
     $('state').innerHTML = '<span class="pill ' + cls + '">' + (ota.state ? stateLabel(ota.state) : t('unknown')) + '</span>' +
       (ota.rollback_enabled ? ' <span class="pill ok">' + t('rollback_on') + '</span>' : '');
+    renderSd(s);
     $('heap').textContent = t('amount_free', { amount: fmtSize(s.free_heap) });
     const st = s.storage || {};
     $('storage').textContent = st.mounted ? (st.fs + ' · ' + t('amount_free', { amount: fmtSize(st.free_bytes) })) : t('not_mounted');
     const n = s.network || {};
     $('net').textContent = n.mode === 'sta' ? ('Wi-Fi ' + (n.ssid || '') + (n.ip ? ' · ' + n.ip : '')) : ('AP ' + (n.ssid || ''));
+  }
+
+  // .sdc.status (nucleo_sdcontent.h): 1 no web OS on the card, 2 interrupted, 3 from another release, 4 put off by the
+  // user, 5 complete, 6 copied by hand from the right release. Anything else is said as "unknown", never as a fault.
+  const SD_STATE = { 1: 'sd_missing', 2: 'sd_partial', 3: 'sd_outdated', 4: 'sd_missing', 5: 'sd_ok', 6: 'sd_ok' };
+  let sdOffers = false;
+  function renderSd(s) {
+    const c = s.sdc;
+    sdOffers = !!(c && typeof c === 'object' && typeof c.status === 'number');
+    $('sd-card').hidden = !sdOffers;
+    $('app-card').hidden = sdOffers || window.__updatesInstaller === true;
+    if (!sdOffers) return;
+    const tag = (v) => (v ? 'v' + String(v).replace(/^v/, '') : '—');
+    $('sd-on').textContent = tag(c.card); $('sd-for').textContent = tag(c.fw);
+    const key = SD_STATE[c.status] || 'unknown';
+    const cls = key === 'sd_ok' ? 'ok' : key === 'unknown' ? 'muted' : 'warn';
+    $('sd-state').innerHTML = '<span class="pill ' + cls + '">' + t(key) + '</span>';
+    $('sd-open').classList.toggle('primary', cls === 'warn');
   }
 
   let file = null;
@@ -297,7 +327,7 @@
       if (!j || typeof j !== 'object') return;          // no installer on this device: nothing to show
       installer = true;
       for (const id of ['row-webos', 'row-last', 'row-installer', 'pkg-card', 'bk-card']) $(id).hidden = false;
-      $('app-card').hidden = true;                      // SD/PC sync instructions belong to the other path
+      window.__updatesInstaller = true; $('app-card').hidden = true;   // SD/PC sync instructions belong to the other path
       I18N.onChange(renderUpd);
     }
     st = j;
@@ -401,6 +431,10 @@
   if (window.__updatesRepaint) window.__updatesRepaint();
   $('no-ota').hidden = fwCap || pkgCap;
   $('refresh').addEventListener('click', () => { if (installer) loadUpd(); });
+  $('sd-open').addEventListener('click', () => {
+    try { localStorage.setItem('nucleo.settings.tab', 'updates'); } catch {}   // the tab Settings opens on (or moves to)
+    os.openApp('settings');
+  });
   if (pkgCap) loadUpd();
 </script>
 </body>

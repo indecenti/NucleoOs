@@ -193,8 +193,8 @@
   },
   {
    "id": "store",
-   "version": "1.0.5",
-   "version_code": 5
+   "version": "1.0.6",
+   "version_code": 6
   },
   {
    "id": "system-monitor",
@@ -218,8 +218,8 @@
   },
   {
    "id": "updates",
-   "version": "1.0.2",
-   "version_code": 2
+   "version": "1.0.3",
+   "version_code": 3
   },
   {
    "id": "video-player",
@@ -252,13 +252,13 @@
  "budget": {
   "bytes": 75497472,
   "ok": true,
-  "used": 39192186
+  "used": 39206513
  },
- "bytes": 60079303,
+ "bytes": 60093630,
  "caps_row": {
-  "after": "0.8.10"
+  "since": "0.8.11"
  },
- "commit": "92804de71a3cb54ebb47849d8f7cf0fe118780a9",
+ "commit": "7d20df793726d1aa0a878569ee2139af96a3a200",
  "edition": "cardputer",
  "externals": [
   {
@@ -550,7 +550,7 @@
  "format": 1,
  "generator": "nucleo-webos tools/build.py",
  "gz_twins": 760,
- "hash": "0440d2e5d801f2420a58da9d4e91b1551620e71d85ad78d38ef7549766b903f2",
+ "hash": "fd78a95fc84b1e3a074050c2243e26753f9a78ffb3a507a58a2a5784081f1b15",
  "left_out": [
   {
    "id": "cast",
@@ -597,8 +597,8 @@
  },
  "profile_sha256": "dbc2ce32734e7ae35b21f5ec27328bf5837ed4dca15853bcaedc906e2769ce3d",
  "shell": {
-  "cache": "nucleo-shell-v166-5073622cc816",
-  "hash": "5073622cc816"
+  "cache": "nucleo-shell-v166-ceee804cc67b",
+  "hash": "ceee804cc67b"
  },
  "shell_dir": "www/shell",
  "uncommitted_files": 0,

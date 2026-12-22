@@ -218,7 +218,7 @@
     ]
    },
    {
-    "after": "0.8.10",
+    "since": "0.8.11",
     "caps": [
      "ai.relay",
      "anima.device",
@@ -383,7 +383,7 @@
     ]
    },
    {
-    "after": "1.2.200",
+    "since": "1.2.201",
     "caps": [
      "ai.relay",
      "anima.conv",

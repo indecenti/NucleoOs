@@ -26,7 +26,7 @@
     "zh": 100
   },
   "surfaces": 51,
-  "totalKeys": 4912,
+  "totalKeys": 4926,
   "namespaces": {
     "agent": 161,
     "anima": 193,
@@ -65,7 +65,7 @@
     "recorder": 107,
     "recycle-bin": 20,
     "settings": 583,
-    "shell": 456,
+    "shell": 460,
     "spreadsheet": 303,
     "ssh": 70,
     "store": 60,
@@ -73,7 +73,7 @@
     "tasks": 18,
     "terminal": 32,
     "unit-converter": 21,
-    "updates": 65,
+    "updates": 75,
     "video-player": 117,
     "video-studio": 36,
     "voice-manager": 79,

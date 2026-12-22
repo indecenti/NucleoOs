@@ -1379,6 +1379,20 @@ function openUpdatesTab() {
   } catch {}
 }
 
+// The SD content (this web OS, its apps, the capability table) was updated under this page, by the device itself: the
+// firmware version did not move, but the page still runs the old code. Forget what the old card said and offer to
+// reload; never by itself, the user may have unsaved work in a window.
+let sdCardSeen = '';
+async function sdContentChanged(sdc) {
+  const card = sdc && typeof sdc.card === 'string' && sdc.status === 5 ? sdc.card : '';   // 5 = complete
+  if (!card) { if (!sdCardSeen && sdc && typeof sdc.card === 'string') sdCardSeen = sdc.card || '-'; return; }
+  const before = sdCardSeen;
+  sdCardSeen = card;
+  if (!before || before === card) return;
+  Caps.reset();
+  if (await osModal({ title: t('sd_updated_title'), bodyHTML: '<p>' + escapeHtml(t('sd_updated_body', { v: card })) + '</p>', okText: t('sd_updated_go'), cancelText: t('sd_updated_later') }) === true) location.reload();
+}
+
 async function openWhatsNew() {
   const st = upState; if (!st || !st.available) return;
   const sec = st.level === 'warn';
@@ -1968,6 +1982,10 @@ function wireMessages() {
     // shown inside the Browser app has a foreign origin. Without this gate either could read the OS
     // clipboard, launch apps with arbitrary queries (e.g. add an Authenticator account), change the
     // language/wallpaper on the device or put up the blocking install scrim.
+    // One message passes for a sandboxed window too: "I lost one of my files while loading". It can only reload the
+    // window it comes from, once, while it loads (wm.js retryFrame). Without it a Store app went on without a file
+    // when the device reset one of its connections (seen on a real one: PDF Editor, nine files over four sockets).
+    if (d.type === 'app-resource-failed') { WM.retryFrame(e.source); return; }
     if (!trustedSender(e)) return;
     if (d.type === 'set-theme') {
       if (d.theme) currentThemeState.theme = d.theme;
@@ -2051,11 +2069,8 @@ function wireMessages() {
       return;
     }
 
-    // An app window lost one of its own scripts/stylesheets while loading (the device reset the connection):
-    // the window manager reloads it once. Trusted senders only — a sandboxed app never gets here.
-    if (d.type === 'app-resource-failed') { WM.retryFrame(e.source); return; }
     // The Store (or the agent) installed, updated or removed an app: the same refresh the device's own
-    // apps.changed event triggers. Trusted senders only, like the line above.
+    // apps.changed event triggers. Trusted senders only.
     if (d.type === 'apps-changed') {
       refreshApps();
       try { navigator.serviceWorker?.controller?.postMessage({ type: 'flush-app-cache' }); } catch {}
@@ -4688,6 +4703,7 @@ async function doRefreshStatus() {
     renderBattery(s.battery);                // hidden when the edition reports no battery reading
     // The device was updated under this tab (an OTA): what it can do may have changed, ask again.
     if (s.version) Caps.info().then((c) => { if (c.version && c.version !== s.version) Caps.reset(); }).catch(() => {});
+    sdContentChanged(s.sdc);
     // Push browser clock to device once if it hasn't synced with NTP yet. Runs from the post-pairing
     // status loop, so the same-origin pairing cookie rides along automatically (the route is paired-only);
     // costs zero device heap — just sets the RTC. Harmless if it 401s on a degraded/unpaired session.
