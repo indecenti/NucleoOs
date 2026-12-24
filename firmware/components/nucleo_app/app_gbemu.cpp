@@ -1804,9 +1804,11 @@ static void play_session(const char *name)
     band_grow();
     geom_apply();
 
-    snprintf(st->resume, sizeof st->resume, "%s", name);
+    // By its file name, as the shelf lists it: the Games gallery opens a cartridge by its whole path.
+    const char *base = strrchr(name, '/');
+    snprintf(st->resume, sizeof st->resume, "%s", base ? base + 1 : name);
     st->have_resume = true;
-    state_save(name);
+    state_save(st->resume);
     st->state_ok = false;          // looked up when the menu first opens
 
     nucleo_gb_stats_t stt; SYS->get_stats(&stt);
