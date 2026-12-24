@@ -794,14 +794,14 @@ static void shot_start(void)
         struct stat sb;
         if (stat(p, &sb) != 0) f = fopen(p, "wb");
     }
-    if (!f) { toast("screenshot: SD?"); return; }
+    if (!f) { toast(TR5("errore scheda SD", "SD card error", "error de la SD", "erreur carte SD", "SD-Kartenfehler")); return; }
     const uint32_t w = (uint32_t)s_src_w, h = (uint32_t)s_src_h, img = w * h * 2, off = 14 + 40 + 12;
     uint8_t hd[66] = { 'B', 'M' };
     auto le32 = [&](int at, uint32_t v) { hd[at] = (uint8_t)v; hd[at + 1] = (uint8_t)(v >> 8); hd[at + 2] = (uint8_t)(v >> 16); hd[at + 3] = (uint8_t)(v >> 24); };
     le32(2, off + img); le32(10, off); le32(14, 40); le32(18, w); le32(22, (uint32_t)-(int32_t)h);   // negative: top-down
     hd[26] = 1; hd[28] = 16; le32(30, 3); le32(34, img);                                              // BI_BITFIELDS
     le32(54, 0xF800); le32(58, 0x07E0); le32(62, 0x001F);
-    if (fwrite(hd, 1, sizeof hd, f) != sizeof hd) { fclose(f); toast("screenshot: SD?"); return; }
+    if (fwrite(hd, 1, sizeof hd, f) != sizeof hd) { fclose(f); toast(TR5("errore scheda SD", "SD card error", "error de la SD", "erreur carte SD", "SD-Kartenfehler")); return; }
     st->shot = f;
     st->shot_next = -1;
 }
@@ -822,7 +822,7 @@ static void shot_line(const uint16_t *px16, const uint8_t *px8, int line)
         ok = fclose(st->shot) == 0 && ok;
         st->shot = nullptr;
         toast(ok ? TR5("screenshot salvato", "screenshot saved", "captura guardada", "capture enregistree", "Screenshot gespeichert")
-                 : "screenshot: SD?");
+                 : TR5("errore scheda SD", "SD card error", "error de la SD", "erreur carte SD", "SD-Kartenfehler"));
     }
 }
 
