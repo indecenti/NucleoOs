@@ -649,13 +649,18 @@ static void panel_paint(void *)
     }
 }
 
-// One rectangle of the panel, composed and pushed once; false when there is no canvas (the caller repaints all).
-static bool panel_rect(int x, int y, int w, int h)
+// One rectangle of the panel, composed and pushed once. Without memory even for a strip it is drawn in place, clipped:
+// never a reason to repaint the whole panel (that was a full clear and redraw up to three times a second).
+static void panel_rect(int x, int y, int w, int h)
 {
     s_ox = x; s_wx0 = x; s_wy0 = y; s_wx1 = x + w; s_wy1 = y + h;
-    const bool ok = lg::frame_rect(panel_paint, nullptr, x, y, w, h);
+    if (!lg::frame_rect(panel_paint, nullptr, x, y, w, h)) {
+        s_ox = 0;
+        d.setClipRect(x, y, w, h);
+        panel_paint(nullptr);
+        d.clearClipRect();
+    }
     s_ox = 0; s_wx0 = 0; s_wy0 = 0; s_wx1 = 320; s_wy1 = 240;
-    return ok;
 }
 
 static struct { bool ok; unsigned gen; int key, sec; bool colon; char sig[96]; } pn;
@@ -678,11 +683,11 @@ static void panel_update(void)
         return;
     }
     if (ss != pn.sec) {
-        if (!panel_rect(PN_RAIL_X, PN_RAIL_Y, PN_RAIL_W, PN_RAIL_H)) { pn.ok = false; return; }
+        panel_rect(PN_RAIL_X, PN_RAIL_Y, PN_RAIL_W, PN_RAIL_H);
         pn.sec = ss;
     }
     if (colon != pn.colon) {
-        if (!panel_rect(pl.xc - 4, pl.dy - 4, pl.cw + 8, pl.dh + 8)) { pn.ok = false; return; }
+        panel_rect(pl.xc - 4, pl.dy - 4, pl.cw + 8, pl.dh + 8);
         pn.colon = colon;
     }
 }

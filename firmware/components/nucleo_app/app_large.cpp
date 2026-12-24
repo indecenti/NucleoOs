@@ -1,12 +1,14 @@
 // Two-screen kit (app_large.h): the shared look of on_draw_large on the 320x240 touch panel and of the Cardputer
 // companion. Draws straight to `d`; every helper repaints its own box.
 #include "app_large.h"
+#include "esp_heap_caps.h" // strip_open(): the largest free block
 #include "esp_timer.h"     // capture(): a request that never meets a whole frame times out
 #include "nucleo_app.h"
 #include "nucleo_kbd.h"
 #include "nucleo_touch.h"
 #include "nucleo_i18n.h"
 #include <M5GFX.h>
+#include <new>
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -588,12 +590,30 @@ static bool cap_rows(const uint8_t *buf, int w, int rows, bool exact)
 static M5Canvas s_win;                                       // a window onto the canvas: panel rows [oy, oy+rows)
 static M5Canvas s_out;                                       // the canvas bytes seen at the window's depth (push)
 
+// The shared canvas needs ~28 KB in one block. When the heap has no such block (Wi-Fi up, fragmented: 23.5 KB was the
+// largest on an ADV) a frame is still composed off-screen, in small strips of a canvas that lives for this frame only:
+// painting straight to the panel clears it before redrawing, which is the flicker.
+static M5Canvas *s_strip = nullptr;
+static M5Canvas *strip_open(int w)
+{
+    if (w <= 0) return nullptr;
+    if (!s_strip && !(s_strip = new (std::nothrow) M5Canvas(&d))) return nullptr;
+    s_strip->setPsram(false);
+    s_strip->setColorDepth(8);
+    const size_t big = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT | MALLOC_CAP_DMA);
+    for (int rows = 24; rows >= 8; rows -= 8)            // 7.7, 5.1 or 2.6 KB at 320 wide, held for a few ms; 4 KB stay free
+        if (big >= (size_t)w * rows + 4096 && s_strip->createSprite(w, rows)) return s_strip;
+    return nullptr;
+}
+static void strip_close(M5Canvas *c) { if (c && c == s_strip) s_strip->deleteSprite(); }
+
 bool frame(void (*paint)(void *ud), void *ud, int y0, int h, bool exact)
 {
     const int W = d.width();
     if (h <= 0) h = d.height() - y0;
     M5Canvas *c = nucleo_screen_wide(W);
-    if (!c || c->height() < 8) { paint(ud); return false; }
+    if (!c || c->height() < 8) c = strip_open(W);
+    if (!c) { paint(ud); return false; }
     LovyanGFX *panel = &d;
     uint8_t *buf = (uint8_t *)c->getBuffer();
     // 8-bit: the canvas as it is (~100 rows of 320). exact: the same bytes as RGB565 (~50 rows), so theme
@@ -625,13 +645,17 @@ bool frame(void (*paint)(void *ud), void *ud, int y0, int h, bool exact)
         }
     }
     if (s_cap_f) { const bool ok = fclose(s_cap_f) == 0 && cap; s_cap_f = nullptr; s_cap = ok ? 2 : 3; if (!ok) remove(s_cap_path); }
+    panel->waitDMA();
+    strip_close(c);
     return true;
 }
 
 bool frame_rect(void (*paint)(void *ud), void *ud, int x0, int y0, int w, int h, bool exact)
 {
+    if (w <= 0 || h <= 0) return false;
     M5Canvas *c = nucleo_screen_wide(w);
-    if (!c || c->height() < 8 || w <= 0 || h <= 0) return false;
+    if (!c || c->height() < 8) c = strip_open(w);
+    if (!c) return false;
     LovyanGFX *panel = &d;
     uint8_t *buf = (uint8_t *)c->getBuffer();
     const int bpp = exact ? 2 : 1, rows = c->height() / bpp;
@@ -650,6 +674,8 @@ bool frame_rect(void (*paint)(void *ud), void *ud, int x0, int y0, int w, int h,
         out->pushSprite(panel, x0, oy);
         panel->clearClipRect();
     }
+    panel->waitDMA();
+    strip_close(c);
     return true;
 }
 
