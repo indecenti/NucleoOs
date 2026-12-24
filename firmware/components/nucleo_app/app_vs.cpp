@@ -327,6 +327,7 @@ static bool on_back(int key)
         case GS_SETTINGS: tile_cfg_save(&s_cfg, ORDE_CFG); break;
         case GS_PLAY: case GS_LVLANIM: case GS_LEVELUP:
             if (s_gs != GS_PLAY && s_w->pending_up <= 0) s_w->pending_up = 1;   // the chooser comes back on resume
+            if (s_gs == GS_LVLANIM) roll_ups(s_w);                               // its cards were not dealt yet
             sfx(SFX_SELECT); go(GS_PAUSE); return true;                      // the run is paused, not lost
         default: break;                                // hero select / pause / game over -> title
     }
