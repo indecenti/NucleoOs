@@ -51,6 +51,7 @@ static const unsigned short
     ACC2   = 0xFD20,   // orange for active states
     PANEL  = 0x10A2,   // result card
     C_RED  = 0xF800,   // status red
+    ON_RED = 0xFFFF,   // glyph on a C_RED button
     REC_BG = 0x2000,   // capture box (live recording)
     OK_BG  = 0x03E0,   // success box (saved)
     ERR_BG = 0x5800,   // audio-error box
@@ -303,7 +304,7 @@ static void enter(void)
     nucleo_app_set_tab_handler(on_tab);
     nucleo_app_set_back_handler(on_back);
     nucleo_app_set_hint(TR5("TAB schede  Invio apri con  R addestra", "TAB tabs  Enter open with  R train",
-                            "TAB pestanas  Intro abrir con  R entrena", "TAB onglets  Entree ouvrir  R entrainer",
+                            "TAB pestana  Intro abrir con  R entrena", "TAB onglets  Entree ouvrir  R entrainer",
                             "TAB Reiter  Enter oeffne mit  R lernen"));
     s_tab = TAB_CMD; s_sel = 0; s_confirm_del = false; s_pick = false;
     s_live = false; clear_bench();
@@ -803,7 +804,7 @@ static void lg_tab_cmds(int yb, int Wd, int Hd)
     // bottom row: re-train mic, unbind, delete (registered first: they win over the card)
     const int by = py + ph - 40;
     d.fillRoundRect(px + pw - 40, by, 32, 32, 8, C_RED);
-    d.fillRect(px + pw - 31, by + 12, 14, 13, 0xFFFF); d.fillRect(px + pw - 33, by + 8, 18, 3, 0xFFFF); d.fillRect(px + pw - 27, by + 5, 6, 3, 0xFFFF);
+    d.fillRect(px + pw - 31, by + 12, 14, 13, ON_RED); d.fillRect(px + pw - 33, by + 8, 18, 3, ON_RED); d.fillRect(px + pw - 27, by + 5, 6, 3, ON_RED);
     nucleo_touch_add(px + pw - 46, by - 6, 44, 44, NK_DEL, 0);
     lg_mic(px + 24, by + 16, 16, ACC, BG);
     nucleo_touch_add(px + 4, by - 6, 44, 44, NK_CHAR, 'r');

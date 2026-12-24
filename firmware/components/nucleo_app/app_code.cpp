@@ -311,7 +311,7 @@ static void draw_output(int y)
     char st[96];
     if (S->res.ok) snprintf(st, sizeof st, "ok %ums  live %uB  arena %uK  heap %uK", (unsigned)S->res.ms, (unsigned)S->res.live_max, S->arena / 1024, S->heap_after / 1024);
     else snprintf(st, sizeof st, "%s %s", S->res.where, S->res.error);
-    d.setTextColor(S->res.ok ? 0x07E0 : 0xF800, C_BG); d.drawString(st, 2, y); y += 10;
+    d.setTextColor(S->res.ok ? C_GREEN : C_RED, C_BG); d.drawString(st, 2, y); y += 10;
     d.setTextColor(C_INK, C_BG);
     int line = 0; const char *p = S->out;
     while (*p && y + 8 <= bottom) {
@@ -325,7 +325,7 @@ static void draw_output(int y)
 // ---- two screens (CLAUDE.md "never a mirror"): the 320x240 panel holds the files (tap = pick, tap again = run)
 // and the run: result, time, memory, output; the Cardputer becomes the companion (the pick, the verdict, keys).
 static const char *row_right_lg(int i, void *) { return (S->ran[0] && !strcmp(S->files[i], S->ran)) ? (S->res.ok ? "ok" : "!") : ""; }
-static unsigned short row_color_lg(int i, void *) { return (S->ran[0] && !strcmp(S->files[i], S->ran) && !S->res.ok) ? 0xF800 : C_INK; }
+static unsigned short row_color_lg(int i, void *) { return (S->ran[0] && !strcmp(S->files[i], S->ran) && !S->res.ok) ? C_RED : C_INK; }
 static int s_lg_scroll;
 
 static void draw_large(void)
@@ -346,7 +346,7 @@ static void draw_large(void)
     lg::font(1);
     d.setTextDatum(top_left);
     char st[64];
-    d.setTextColor(S->res.ok ? 0x07E0 : 0xF800, lg::card());
+    d.setTextColor(S->res.ok ? C_GREEN : C_RED, lg::card());
     if (S->res.ok) snprintf(st, sizeof st, "%s  ok  %u ms", S->ran, (unsigned)S->res.ms);
     else snprintf(st, sizeof st, "%s  %s", S->ran, S->res.timeout ? "timeout" : S->res.oom ? "memory" : "error");
     d.drawString(st, x + 6, y + 8);
@@ -356,7 +356,7 @@ static void draw_large(void)
     d.drawString(st, x + 6, y + 26);
     int yy = y + 38;
     if (!S->res.ok) {
-        d.setTextColor(0xF800, lg::card());
+        d.setTextColor(C_RED, lg::card());
         char er[200]; snprintf(er, sizeof er, "%s %s", S->res.where, S->res.error);
         yy += 10 * lg::wrap(er, x + 6, yy, w - 12, 10, 3);
     }
@@ -382,7 +382,7 @@ static void draw_companion(void)
     if (S->ran[0]) {
         char st[64];
         snprintf(st, sizeof st, "%s: %s %ums", S->ran, S->res.ok ? "ok" : (S->res.where[0] ? S->res.where : "error"), (unsigned)S->res.ms);
-        d.setTextColor(S->res.ok ? 0x07E0 : 0xF800, C_BG);
+        d.setTextColor(S->res.ok ? C_GREEN : C_RED, C_BG);
         d.drawString(st, 8, y + 28);
     }
     lg::comp_keys(L("invio esegui  b banco  su/giu", "enter run  b bench  up/dn", "intro ejecuta  b banco", "entree lancer  b banc", "enter starten  b Bench"));

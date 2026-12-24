@@ -42,6 +42,7 @@ void nucleo_native_forget(const char *id);     // native_apps.cpp: unload it if 
 }
 
 static const unsigned short ACC = 0x4D1F;
+static const unsigned short QR_WHITE = 0xFFFF;   // a QR quiet zone is white whatever the theme (scanners need it)
 #define MAX_ROWS 96
 
 enum { TAB_NEW, TAB_GAMES, TAB_CATS, TAB_MINE, NTABS };
@@ -790,7 +791,7 @@ static void draw_qr(int top, int h)
     char url[96];
     snprintf(url, sizeof url, "http://%s/apps/%s/", nucleo_setup_ip() ? nucleo_setup_ip() : "", M->app.id);
     int q = h - 4;
-    d.fillRect(2, top + 2, q, q, 0xFFFF);
+    d.fillRect(2, top + 2, q, q, QR_WHITE);
     d.qrcode(url, 2, top + 2, q, 1, true);
     int x = q + 10, w = 240 - x - 4;
     txt_fit(&fonts::Font2, x, top + 6, w, M->app.name[lang_idx()], FG);
@@ -992,7 +993,7 @@ static void lg_qr(void)
     d.fillRect(0, y, W, H - y, BG);
     char url[96]; snprintf(url, sizeof url, "http://%s/apps/%s/", nucleo_setup_ip() ? nucleo_setup_ip() : "", M->app.id);
     int q = H - y - 20; if (q > 184) q = 184;
-    d.fillRect(14, y + 10, q, q, 0xFFFF);
+    d.fillRect(14, y + 10, q, q, QR_WHITE);
     d.qrcode(url, 14, y + 10, q, 1, true);
     const int tx = 14 + q + 16, tw = W - tx - 10;
     lg::font(1); d.setTextColor(FG, BG); char t[48]; lg::fit(t, sizeof t, M->app.name[lang_idx()], tw); d.drawString(t, tx, y + 14);
