@@ -837,6 +837,7 @@ static const char *example(int i)
                       "Ecris notes.txt avec une liste de courses", "Schreib notes.txt mit einer Einkaufsliste");
     }
 }
+static void fit_dots(char *t, int w);
 static void draw_welcome(int x, int y, int w, int h, bool big)
 {
     G.fillRect(x, y, w, h, C_BG);
@@ -844,15 +845,25 @@ static void draw_welcome(int x, int y, int w, int h, bool big)
     G.setTextColor(ACCENT, C_BG); G.setCursor(x + 6, y + 4);
     G.print(L("Cosa costruiamo?", "What shall we build?", "Que construimos?", "On construit quoi ?", "Was bauen wir?"));
     G.setFont(big ? (const lgfx::IFont *)&fonts::Font2 : (const lgfx::IFont *)&fonts::Font0);
-    const int lh = big ? 22 : 15, y0 = y + (big ? 30 : 24);
-    for (int i = 0; i < 3 && y0 + i * lh + lh <= y + h; i++) {
-        const int yy = y0 + i * lh;
+    const int lh = big ? 17 : 15, y0 = y + (big ? 30 : 24), tx = x + (big ? 30 : 22), tw = w - (big ? 36 : 26);
+    int yy = y0;
+    for (int i = 0; i < 3; i++) {
+        char t[96]; snprintf(t, sizeof t, "%s", example(i));
+        char l1[96] = "", l2[96] = "";
+        if (big && (int)G.textWidth(t) > tw) {                 // two lines, broken at a space
+            int cut = (int)strlen(t);
+            while (cut > 0) { while (cut > 0 && t[cut] != ' ') cut--; char b[96]; snprintf(b, sizeof b, "%.*s", cut, t); if ((int)G.textWidth(b) <= tw) break; cut--; }
+            snprintf(l1, sizeof l1, "%.*s", cut, t); snprintf(l2, sizeof l2, "%s", t + cut + (t[cut] == ' '));
+            fit_dots(l2, tw);
+        } else { snprintf(l1, sizeof l1, "%s", t); fit_dots(l1, tw); }
+        const int rh = (l2[0] ? 2 : 1) * lh + (big ? 8 : 0);
+        if (yy + lh > y + h) break;
         G.fillRoundRect(x + 6, yy, big ? 18 : 12, big ? 18 : 11, 3, lg::card());
-        G.setTextColor(ACCENT, lg::card()); G.setCursor(x + (big ? 11 : 9), yy + (big ? 2 : 2)); char k[2] = { (char)('1' + i), 0 }; G.print(k);
-        char t[80]; snprintf(t, sizeof t, "%s", example(i));
-        while ((int)G.textWidth(t) > w - (big ? 34 : 26) && strlen(t) > 4) { size_t n = strlen(t); t[n - 4] = '.'; t[n - 3] = '.'; t[n - 2] = 0; }
-        G.setTextColor(C_INK, C_BG); G.setCursor(x + (big ? 30 : 22), yy + (big ? 2 : 2)); G.print(t);
-        if (big) nucleo_touch_add(x, yy - 2, w, lh, NK_CHAR, (char)('1' + i));   // on the panel: tap the example
+        G.setTextColor(ACCENT, lg::card()); G.setCursor(x + (big ? 11 : 9), yy + 2); char k[2] = { (char)('1' + i), 0 }; G.print(k);
+        G.setTextColor(C_INK, C_BG); G.setCursor(tx, yy + 2); G.print(l1);
+        if (l2[0]) { G.setCursor(tx, yy + 2 + lh); G.print(l2); }
+        if (big) nucleo_touch_add(x, yy - 3, w, rh, NK_CHAR, (char)('1' + i));   // on the panel: tap the example
+        yy += rh;
     }
 }
 
@@ -908,71 +919,115 @@ static int last_steps(const char **lines, int max)          // the newest step r
     for (int k = 0; k < n; k++) lines[k] = found[n - 1 - k];
     return n;
 }
-static void dash_row(int y, int h, const char *label, const char *val, unsigned short vcol)
+// "a long text" cut to w pixels with "..", never inside a letter
+static void fit_dots(char *t, int w)
 {
-    G.setFont(&fonts::Font0);
-    box_text(0, y, 62, h, 6, y + (h - 8) / 2, label, C_DIM, C_BG);
+    if ((int)G.textWidth(t) <= w) return;
+    size_t n = strlen(t);
+    while (n > 2) {
+        n--; while (n && ((unsigned char)t[n] & 0xC0) == 0x80) n--;
+        t[n] = 0;
+        char b[96]; snprintf(b, sizeof b, "%s..", t);
+        if ((int)G.textWidth(b) <= w) { snprintf(t, 96, "%s", b); return; }
+    }
+}
+// a row of the dashboard: a dim label, the value in the 16 px face
+static void dash_row(int y, const char *label, const char *val, unsigned short vcol)
+{
     G.setFont(&fonts::Font2);
-    char t[64]; snprintf(t, sizeof t, "%s", val);
-    while ((int)G.textWidth(t) > 172 && strlen(t) > 4) { size_t n = strlen(t); t[n - 4] = '.'; t[n - 3] = '.'; t[n - 2] = 0; }
-    box_text(62, y, 178, h, 62, y + (h - 15) / 2 + 1, t, vcol, C_BG);
+    const int lw = 6 + (int)G.textWidth(label) + 8;
+    box_text(0, y, lw, 17, 6, y + 1, label, C_DIM, C_BG);
+    char t[96]; snprintf(t, sizeof t, "%s", val); fit_dots(t, 234 - lw);
+    box_text(lw, y, 240 - lw, 17, lw, y + 1, t, vcol, C_BG);
+}
+// one step row: its mark, its text in the 16 px face
+static void dash_step(int y, char role, const char *t, int n)
+{
+    char raw[96], b[96]; if (n > 90) n = 90; memcpy(raw, t, (size_t)n); raw[n] = 0;
+    code_md_plain(raw, b, sizeof b);                          // the plan is the model's text: its accents, folded
+    G.setFont(&fonts::Font2); fit_dots(b, 216);
+    G.fillRect(0, y, 20, 17, C_BG);
+    if (role == RM_META) G.drawCircle(11, y + 8, 3, C_DIM); else mark(6, y + 3, 10, role);
+    box_text(20, y, 220, 17, 22, y + 1, b, role == RM_FAIL ? C_BAD : role == RM_TOOL ? C_INK : C_DIM, C_BG);
 }
 static void draw_dashboard(int top, int H)
 {
-    draw_header(0, top, 240, 18, false);
     const agent_stats_t *st = S->ag ? agent_stats(S->ag) : nullptr;
-    char m[48], v[80]; int y = top + 20;
+    char m[48], v[96];
+    // the header: Code, and what it is doing now (the step and its seconds) or that it is ready
+    G.fillRect(0, top, 240, 18, lg::card());
+    G.setFont(&fonts::Font2); G.setTextColor(ACCENT, lg::card()); G.setCursor(6, top + 1); G.print("Code");
+    int done = 0, all = 0;
+    for (const char *p = S->todo; *p; ) { const char *e = strchr(p, '\n'); if (!e) e = p + strlen(p); if (e - p > 2) { all++; if (p[1] == 'x') done++; } p = *e ? e + 1 : e; }
+    if (agent_running()) {
+        const int sec = (int)((now_ms() - S->phase_t0) / 1000);
+        snprintf(v, sizeof v, "%s  %ds", S->phase[0] ? S->phase : S->thinking ? L("pensa", "thinking", "piensa", "reflechit", "denkt")
+                                                                              : L("lavora", "working", "trabaja", "travaille", "arbeitet"), sec < 0 ? 0 : sec);
+    } else if (all) snprintf(v, sizeof v, "%s %d/%d", L("piano", "plan", "plan", "plan", "Plan"), done, all);
+    else snprintf(v, sizeof v, "%s", L("pronto", "ready", "listo", "pret", "bereit"));
+    fit_dots(v, 180);
+    const int tw = (int)G.textWidth(v);
+    box_text(48, top, 192, 17, 234 - tw, top + 1, v, agent_running() ? ACCENT : C_DIM, lg::card());
+    if (agent_running()) {                                     // the pulse while it works
+        const int t = (int)((now_ms() / 40) % 280) - 40;
+        G.fillRect(0, top + 17, 240, 1, lg::card());
+        G.fillRect(t < 0 ? 0 : t, top + 17, 40 + (t < 0 ? t : 0), 1, ACCENT);
+    } else G.fillRect(0, top + 17, 240, 1, lg::card());
+    // the model, how hard it thinks, Auto / Ask; the context, the cost, the calls
+    int y = top + 19;
     const char *mm = S->model[0] ? S->model : "-"; if (!strncmp(mm, "claude-", 7)) mm += 7;
     snprintf(m, sizeof m, "%s", mm);
     { bool num = false; for (char *c = m; *c; c++) if (*c == '-' && c[1] >= '0' && c[1] <= '9') { *c = num ? '.' : ' '; num = true; } }
+    if (m[0] >= 'a' && m[0] <= 'z') m[0] = (char)(m[0] - 32);
     snprintf(v, sizeof v, "%s  %s  %s", m, S->effort[0] ? S->effort : "-", S->ask ? "Ask" : "Auto");
-    dash_row(y, 17, L("modello", "model", "modelo", "modele", "Modell"), v, C_INK); y += 17;
+    dash_row(y, L("modello", "model", "modelo", "modele", "Modell"), v, C_INK); y += 17;
     snprintf(v, sizeof v, "%uk  $%.3f  %u %s", st ? (unsigned)(st->last_context / 1000) : 0u, st ? st->usd : 0.0, st ? (unsigned)st->calls : 0u,
              L("chiamate", "calls", "llamadas", "appels", "Aufrufe"));
-    dash_row(y, 17, L("contesto", "context", "contexto", "contexte", "Kontext"), v, C_INK); y += 17;
-    // the plan when the agent keeps one, else the last steps, each with its mark
-    const int bottom = top + H, rows_end = bottom - 18;
-    G.fillRect(0, y, 240, 2, C_BG); y += 2;
-    G.fillRect(6, y, 228, 1, lg::card()); y += 2;
-    if (S->todo[0]) {
-        int done = 0, all = 0;
-        for (const char *p = S->todo; *p; ) { const char *e = strchr(p, '\n'); if (!e) e = p + strlen(p); if (e - p > 2) { all++; if (p[1] == 'x') done++; } p = *e ? e + 1 : e; }
-        snprintf(v, sizeof v, "%s %d/%d", L("piano", "plan", "plan", "plan", "Plan"), done, all);
-        G.setFont(&fonts::Font0); box_text(0, y, 240, 10, 6, y + 1, v, ACCENT, C_BG); y += 10;
-        for (const char *p = S->todo; *p && y + 11 <= rows_end; ) {
+    dash_row(y, L("contesto", "context", "contexto", "contexte", "Kontext"), v, C_INK); y += 17;
+    G.fillRect(0, y, 240, 3, C_BG); G.fillRect(6, y + 1, 228, 1, lg::card()); y += 3;
+    // the plan when the agent keeps one (the rows around the one at work), else the newest steps
+    const int rows_end = top + H - 18, nrows = (rows_end - y) / 17;
+    if (all) {
+        int cur = 0, k = 0;
+        for (const char *p = S->todo; *p; ) { const char *e = strchr(p, '\n'); if (!e) e = p + strlen(p); if (e - p > 2) { if (p[1] != 'x') { cur = k; break; } k++; } p = *e ? e + 1 : e; }
+        int first = cur - 1; if (first > all - nrows) first = all - nrows; if (first < 0) first = 0;
+        k = 0;
+        for (const char *p = S->todo; *p && y + 17 <= rows_end; ) {
             const char *e = strchr(p, '\n'); if (!e) e = p + strlen(p);
             if (e - p > 4) {
-                char t[64]; size_t n = (size_t)(e - p - 4) < 40 ? (size_t)(e - p - 4) : 40; memcpy(t, p + 4, n); t[n] = 0;
-                const char role = p[1] == 'x' ? RM_OK : p[1] == '>' ? RM_TOOL : RM_META;
-                G.fillRect(0, y, 16, 11, C_BG);
-                if (role != RM_META) mark(6, y + 1, 8, role); else G.drawCircle(10, y + 5, 3, C_DIM);
-                box_text(16, y, 224, 11, 18, y + 2, t, role == RM_OK ? C_DIM : role == RM_TOOL ? C_INK : C_DIM, C_BG);
-                y += 11;
+                if (k++ >= first) { dash_step(y, p[1] == 'x' ? RM_OK : p[1] == '>' ? RM_TOOL : RM_META, p + 4, (int)(e - p - 4)); y += 17; }
             }
             p = *e ? e + 1 : e;
         }
     } else {
-        const char *ls[4]; const int n = last_steps(ls, (rows_end - y) / 11 > 4 ? 4 : (rows_end - y) / 11);
-        if (!n) { G.setFont(&fonts::Font0); box_text(0, y, 240, 11, 6, y + 2, L("i passi compariranno qui", "the steps show up here", "los pasos apareceran aqui",
-                                                                                   "les etapes s'affichent ici", "die Schritte erscheinen hier"), C_DIM, C_BG); y += 11; }
+        const char *ls[4]; const int n = last_steps(ls, nrows > 4 ? 4 : nrows);
+        if (!n) {
+            G.setFont(&fonts::Font2);
+            box_text(0, y, 240, 17, 6, y + 1, L("I passi di Code appaiono qui.", "Code's steps show up here.", "Los pasos de Code salen aqui.",
+                                                "Les etapes de Code s'affichent ici.", "Codes Schritte erscheinen hier."), C_DIM, C_BG); y += 17;
+            if (y + 17 <= rows_end) { box_text(0, y, 240, 17, 6, y + 1, L("/files: i file   /new: da capo", "/files: files   /new: start over", "/files   /new",
+                                                                         "/files   /new", "/files   /new"), C_DIM, C_BG); y += 17; }
+        }
         for (int k = 0; k < n; k++) {
-            const char role = ls[k][0];
-            const char *e = strchr(ls[k], '\n'); size_t len = e ? (size_t)(e - ls[k] - 1) : strlen(ls[k] + 1);
-            char t[64]; if (len > 40) len = 40; memcpy(t, ls[k] + 1, len); t[len] = 0;
-            G.setFont(&fonts::Font0); G.fillRect(0, y, 16, 11, C_BG); mark(6, y + 1, 8, role);
-            box_text(16, y, 224, 11, 18, y + 2, t, role == RM_FAIL ? C_BAD : C_DIM, C_BG);
-            y += 11;
+            const char *e = strchr(ls[k], '\n');
+            dash_step(y, ls[k][0], ls[k] + 1, e ? (int)(e - ls[k] - 1) : (int)strlen(ls[k] + 1)); y += 17;
         }
     }
     if (y < rows_end) G.fillRect(0, y, 240, rows_end - y, C_BG);
-    // the bottom line: the file it wrote and what Enter does, or that you type on the keyboard and read on the panel
+    // the foot: what Enter does now
     G.fillRect(0, rows_end, 240, 18, lg::card());
     G.setFont(&fonts::Font2);
+    const char *q = S->ag ? agent_question(S->ag) : nullptr;
     const bool run_it = S->last_js[0] && !agent_running() && !S->inlen;   // typing: Enter sends the task instead
-    if (run_it) snprintf(v, sizeof v, "%s %s", L("Invio: esegui", "Enter: run", "Intro: ejecuta", "Entree : lance", "Enter: startet"), S->last_js);
-    else if (S->inlen) snprintf(v, sizeof v, "%s %d %s", L("scrivi:", "typing:", "escribes:", "saisie :", "Eingabe:"), S->inlen, L("caratteri", "chars", "caracteres", "car.", "Zeichen"));
-    else snprintf(v, sizeof v, "%s", L("scrivi: lo vedi sul pannello", "type: it shows on the panel", "escribe: se ve en el panel", "ecris : visible sur le panneau", "tippen: auf dem Panel"));
-    G.setTextColor(run_it ? ACCENT : C_DIM, lg::card()); G.setCursor(6, rows_end + 2); G.print(v);
+    unsigned short col = C_DIM;
+    if (q) { snprintf(v, sizeof v, "%s", L("y: si'   n: no   (sul pannello)", "y: yes   n: no   (on the panel)", "y: si   n: no", "y : oui   n : non", "y: ja   n: nein")); col = C_ASK; }
+    else if (agent_running()) snprintf(v, sizeof v, "%s", L("Canc: ferma   su/giu: scorri", "Del: stop   up/down: scroll", "Supr: para", "Suppr : arreter", "Entf: stopp"));
+    else if (run_it) { snprintf(v, sizeof v, "%s %s", L("Invio: esegui", "Enter: run", "Intro: ejecuta", "Entree : lance", "Enter: startet"), S->last_js); col = ACCENT; }
+    else if (S->inlen) { snprintf(v, sizeof v, "%s  (%d)", L("Invio: invia a Code", "Enter: send to Code", "Intro: enviar", "Entree : envoyer", "Enter: senden"), S->inlen); col = C_INK; }
+    else snprintf(v, sizeof v, "%s", L("Scrivi: il testo e' sul pannello", "Type: the text is on the panel", "Escribe: el texto esta en el panel",
+                                       "Ecris : le texte est sur le panneau", "Tippen: der Text ist auf dem Panel"));
+    fit_dots(v, 228);
+    G.setTextColor(col, lg::card()); G.setCursor(6, rows_end + 1); G.print(v);
 }
 
 static void agent_draw(void)
@@ -1057,7 +1112,7 @@ extern "C" void ui_host_scene(int n)
     ui_tool(nullptr, "str_replace_based_edit_tool", "create snake.js");
     if (n == 2) {
         snprintf(S->phase, sizeof S->phase, "create snake.js");
-        snprintf(S->todo, sizeof S->todo, "[x] Scrivere snake.js\n[>] Provarlo con le frecce\n[ ] Provarlo sul pannello\n");
+        snprintf(S->todo, sizeof S->todo, "[x] Scrivere snake.js\n[>] Provarlo con le frecce\n[ ] Provarlo sul pannello: \xC3\xA8 pi\xC3\xB9 grande\n");
         return;
     }
     S->todo[0] = 0;
