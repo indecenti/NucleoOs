@@ -424,6 +424,7 @@ static void sav_load(nes_session_t *s)
     uint8_t *r = prg_ram(s);
     if (!r || !s->battery) return;
     char p[320]; snprintf(p, sizeof p, "%s.sav", s->save_base);
+    emu_file_recover(p, 8192);
     FILE *f = fopen(p, "rb");
     if (f) { if (fread(r, 1, 8192, f) != 8192) ESP_LOGW(TAG, "short save %s", p); fclose(f); }
     s->sav_sum = sum8k(r);
@@ -439,13 +440,14 @@ void nucleo_nes_save(void)
     if (h == s->sav_sum) return;
     char p[320], t[330];
     snprintf(p, sizeof p, "%s.sav", s->save_base);
-    snprintf(t, sizeof t, "%s.tmp", p);
+    emu_file_tmp(t, sizeof t, p);
+    emu_file_recover(p, 8192);                    // an earlier swap that failed: that .tmp is the only save, not scratch
     FILE *f = fopen(t, "wb");
     if (!f) return;
     bool ok = fwrite(r, 1, 8192, f) == 8192;
     ok = fclose(f) == 0 && ok;
-    if (ok) { remove(p); ok = rename(t, p) == 0; }
-    if (ok) s->sav_sum = h; else remove(t);
+    if (!ok) { remove(t); return; }
+    if (emu_file_swap(t, p)) s->sav_sum = h;      // (else the .tmp stays: the next save or the next run puts it in place)
 }
 // Every ~2 s while the game runs: cheap (one pass over 8 KB), and only a change reaches the card.
 bool nucleo_nes_autosave(void)
