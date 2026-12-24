@@ -661,11 +661,12 @@ static void evaluate(void)
 // Leaving mid-spin (Esc, closing the app): the drawn result is shown at once and paid — never swallowed.
 static void settle_spin(void)
 {
+    s_auto = false; s_auto_ms = 0;
     if (s_pp != PP_SPIN) { s_pp = PP_IDLE; return; }
     for (int r = 0; r < NREEL; r++) { r_phase[r] = 0; r_pos[r] = (float)r_top[r]; }
     bool j; int win = line_wins(&j);
     g_balance += win; if (win > g_best_win) g_best_win = win;
-    s_pp = PP_IDLE; s_auto = false;
+    s_pp = PP_IDLE;
     cfg_write();
 }
 
