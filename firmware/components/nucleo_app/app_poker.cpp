@@ -868,6 +868,7 @@ static void tab_handler(void)
 static void bet_step(int dir) { g_bet += dir; if (g_bet < 1) g_bet = 5; if (g_bet > 5) g_bet = 1; sfx(SFX_BET); }
 static void settings_change(int dir)
 {
+    if (s_setm.sel < 2 && s_pp != PP_READY && s_pp != PP_RESULT) { sfx(SFX_BACK); return; }   // a hand is on the table: its stake stands
     switch (s_setm.sel) {
         case 0: bet_step(dir); break;
         case 1: g_draws = g_draws == 2 ? 3 : 2; sfx(SFX_SEL); break;
