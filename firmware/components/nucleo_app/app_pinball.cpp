@@ -450,6 +450,7 @@ static void ball_to_lane(void)             // park the ball at the bottom of the
 {
     bx = CHX; by = BWALL - 7; vx = 0; vy = 0; s_plunge = 0; s_inchute = false; s_charging = false; s_atmax = 0; s_bp = BP_READY;
     s_targets_hit = 0;  // reset target counter for new ball
+    s_tilt = 0; s_tilt_warn = 0; s_warn_ms = 0;  // a tilt costs one ball, not the next
     s_fl.hits = 0; s_fr.hits = 0;  // reset flipper consecutive hits
 }
 
