@@ -1560,6 +1560,7 @@ static void quick_save(void)
 static void quick_load(void)
 {
     esp_err_t e = SYS->state_load(0);
+    if (e == ESP_OK) st->crash_told = false;      // the console from before the crash: a new one is told again
     toast(e == ESP_OK ? TR5("caricato", "loaded", "cargado", "charge", "geladen")
                       : e == ESP_ERR_NOT_FOUND ? TR5("nessuno stato", "no state", "sin estado", "sans etat", "kein zustand")
                                                : TR5("stato non valido", "bad state", "estado malo", "etat mauvais", "Bad Zustand"));
