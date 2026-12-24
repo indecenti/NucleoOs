@@ -15,6 +15,7 @@
 #include <stdint.h>
 #include <time.h>
 #include "nucleo_gbc.h"
+#include "save_model.h"
 /* The cartridge from internal flash (firmware nucleo_romstore, ABI 8): not on the host, so the cores keep their
  * RAM / page-cache paths, which is what these tests measure. */
 const uint8_t *nucleo_rom_map(const char *p, uint32_t *s, void (*f)(uint32_t, uint32_t, void *), void *u)
@@ -246,7 +247,8 @@ int main(int argc, char **argv)
         hm_init();
         band0 = nucleo_hm_malloc(GB_BAND); band1 = nucleo_hm_malloc(GB_BAND);
         if (nucleo_gbc_open(rom, on_line, NULL) == ESP_OK) {
-            int bad = state_roundtrip();
+            int bad = state_roundtrip() || state_survives(rom, nucleo_gbc_state_save, nucleo_gbc_state_load, nucleo_gbc_state_exists);
+            { char sp[700]; save_file(sp, sizeof sp, rom, ".st0"); remove(sp); }
             nucleo_gbc_close();
             if (bad) { failures++; nucleo_hm_free(band0); nucleo_hm_free(band1); continue; }
         }

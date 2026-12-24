@@ -27,6 +27,7 @@
 bool nucleo_cowork_run(void (*fn)(void *arg), void *arg);
 void nucleo_cowork_wait(void);
 void nucleo_cowork_stop(void);
+#include "emu_file.h"
 #include "emu_audio.h"
 #include "emu_romstore.h"     // the cartridge from internal flash (ABI level 8)
 #include "esp_log.h"
@@ -705,6 +706,7 @@ bool nucleo_nes_state_exists(int slot)
 {
     if (!S) return false;
     char p[320]; state_path(p, sizeof p, slot);
+    emu_file_recover(p, state_bytes());
     struct stat sb;
     return stat(p, &sb) == 0 && sb.st_size == state_bytes();
 }
@@ -713,8 +715,9 @@ esp_err_t nucleo_nes_state_save(int slot)
 {
     if (!S) return ESP_ERR_INVALID_STATE;
     lines_settle(S);
-    char p[320]; state_path(p, sizeof p, slot);
-    FILE *f = fopen(p, "wb");
+    char p[320], tmp[330]; state_path(p, sizeof p, slot);
+    emu_file_tmp(tmp, sizeof tmp, p);
+    FILE *f = fopen(tmp, "wb");                  // the slot's old state stays until the new one is whole
     if (!f) return ESP_FAIL;
     uint32_t magic = STATE_MAGIC;
     bool ok = fwrite(&magic, 1, 4, f) == 4 && fwrite(S->a, 1, sizeof(agnes_t), f) == sizeof(agnes_t)
@@ -724,8 +727,8 @@ esp_err_t nucleo_nes_state_save(int slot)
     if (ok && chr && *chr) ok = fwrite(*chr, 1, 8192, f) == 8192;
     if (ok && prg && *prg) ok = fwrite(*prg, 1, 8192, f) == 8192;
     ok = fclose(f) == 0 && ok;
-    if (!ok) { remove(p); return ESP_FAIL; }
-    return ESP_OK;
+    if (!ok) { remove(tmp); return ESP_FAIL; }
+    return emu_file_swap(tmp, p) ? ESP_OK : ESP_FAIL;
 }
 
 // Straight into the live console (no second 23 KB block exists), then every pointer comes back from this

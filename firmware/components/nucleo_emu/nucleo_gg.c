@@ -18,6 +18,7 @@
 //   EEPROM       the 128-byte 93C46 of the Sega sports cartridges, inside the machine struct
 #include "nucleo_gg.h"
 #include "nucleo_audio.h"
+#include "emu_file.h"
 #include "emu_audio.h"      // the speaker stage: low-pass and soft knee (the PSG centres itself, see psg_run)
 #include "emu_romstore.h"   // the cartridge from internal flash (ABI level 8)
 #include "esp_log.h"
@@ -1643,11 +1644,17 @@ static void state_path(char *out, size_t n, int slot)
     snprintf(out, n, "%s.st%d", S->save_base, slot < 0 ? 0 : (slot > 9 ? 9 : slot));
 }
 
+static bool state_header(const char *p, uint32_t *sram);
 bool nucleo_gg_state_exists(int slot)
 {
     if (!S) return false;
     char p[320]; state_path(p, sizeof p, slot);
     struct stat sb;
+    if (stat(p, &sb) != 0) {                    // a swap a power cut left half done: the .tmp, if it is a whole state
+        char tmp[330]; uint32_t sram;
+        emu_file_tmp(tmp, sizeof tmp, p);
+        if (state_header(tmp, &sram)) rename(tmp, p);
+    }
     return stat(p, &sb) == 0 && (size_t)sb.st_size >= 12 + sizeof(gg_machine_t);
 }
 
@@ -1670,8 +1677,10 @@ static esp_err_t state_write(const char *p)
 esp_err_t nucleo_gg_state_save(int slot)
 {
     if (!S) return ESP_ERR_INVALID_STATE;
-    char p[320]; state_path(p, sizeof p, slot);
-    return state_write(p);
+    char p[320], tmp[330]; state_path(p, sizeof p, slot);
+    emu_file_tmp(tmp, sizeof tmp, p);
+    esp_err_t e = state_write(tmp);             // the slot's old state stays until the new one is whole
+    return e != ESP_OK ? e : emu_file_swap(tmp, p) ? ESP_OK : ESP_FAIL;
 }
 
 // Header checks: right magic, a machine of THIS build's size, a length that adds up.
@@ -1711,6 +1720,7 @@ esp_err_t nucleo_gg_state_load(int slot)
     if (!S) return ESP_ERR_INVALID_STATE;
     char p[320]; state_path(p, sizeof p, slot);
     struct stat sb;
+    nucleo_gg_state_exists(slot);               // (finishes a swap a power cut left half done)
     if (stat(p, &sb) != 0) return ESP_ERR_NOT_FOUND;
     uint32_t sram = 0;
     if (!state_header(p, &sram)) { ESP_LOGW(TAG, "state %d: rejected", slot); return ESP_ERR_INVALID_CRC; }

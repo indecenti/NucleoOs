@@ -12,6 +12,7 @@
 #include "nucleo_gb.h"
 #include "nucleo_board.h"
 #include "nucleo_audio.h"   // raw PCM sink: the APU produces its own samples, we hand them to I2S
+#include "emu_file.h"
 #include "emu_audio.h"
 #include "emu_romstore.h"     // the cartridge from internal flash (ABI level 8)      // ...through the speaker stage (DC block, low-pass, soft knee)
 #include "esp_log.h"
@@ -1052,6 +1053,7 @@ bool nucleo_gb_state_exists(int slot)
 {
     if (!S) return false;
     char p[320]; state_path(p, sizeof p, slot);
+    emu_file_recover(p, (long)(8 + sizeof(struct gb_s) + STATE_EXTRA + S->cart_ram_bytes));
     struct stat sb;
     return stat(p, &sb) == 0 && sb.st_size > (long)sizeof(struct gb_s);
 }
@@ -1077,8 +1079,10 @@ static esp_err_t state_write(const char *p)
 esp_err_t nucleo_gb_state_save(int slot)
 {
     if (!S) return ESP_ERR_INVALID_STATE;
-    char p[320]; state_path(p, sizeof p, slot);
-    esp_err_t e = state_write(p);
+    char p[320], tmp[330]; state_path(p, sizeof p, slot);
+    emu_file_tmp(tmp, sizeof tmp, p);
+    esp_err_t e = state_write(tmp);              // the slot's old state stays until the new one is whole
+    if (e == ESP_OK && !emu_file_swap(tmp, p)) e = ESP_FAIL;
     if (e == ESP_OK) ESP_LOGI(TAG, "state %d saved (%u B)", slot, (unsigned)(sizeof S->gb + S->cart_ram_bytes));
     return e;
 }
@@ -1145,8 +1149,10 @@ esp_err_t nucleo_gb_state_load(int slot)
 {
     if (!S) return ESP_ERR_INVALID_STATE;
     char p[320]; state_path(p, sizeof p, slot);
-    struct stat sb;
-    if (stat(p, &sb) != 0) return ESP_ERR_NOT_FOUND;
+    if (!nucleo_gb_state_exists(slot)) {         // (finishes a swap a power cut left half done)
+        struct stat sb;
+        return stat(p, &sb) != 0 ? ESP_ERR_NOT_FOUND : ESP_ERR_INVALID_CRC;
+    }
     if (!state_valid(p)) { ESP_LOGW(TAG, "state %d: rejected", slot); return ESP_ERR_INVALID_CRC; }
 
     // Loading overwrites the live console in place, so a read that failed half way would leave half

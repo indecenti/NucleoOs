@@ -29,6 +29,7 @@ void nucleo_cowork_wait(void);
 void nucleo_cowork_stop(void);
 #include "emu_romstore.h"                            // the cartridge from internal flash (ABI level 8)
 #include <stdint.h>
+#include "emu_file.h"
 #include "emu_audio.h"
 #include "esp_log.h"
 #include "esp_heap_caps.h"
@@ -1421,14 +1422,16 @@ bool nucleo_pce_state_exists(int slot)
 {
     if (!PCE) return false;
     char p[320]; state_path(p, sizeof p, slot);
+    emu_file_recover(p, state_bytes());
     struct stat sb;
     return stat(p, &sb) == 0 && sb.st_size == state_bytes();
 }
 esp_err_t nucleo_pce_state_save(int slot)
 {
     if (!PCE) return ESP_ERR_INVALID_STATE;
-    char p[320]; state_path(p, sizeof p, slot);
-    FILE *f = fopen(p, "wb");
+    char p[320], tmp[330]; state_path(p, sizeof p, slot);
+    emu_file_tmp(tmp, sizeof tmp, p);
+    FILE *f = fopen(tmp, "wb");                  // the slot's old state stays until the new one is whole
     if (!f) return ESP_FAIL;
     cpu_state_t c; cpu_get(&c);
     const uint32_t magic = STATE_MAGIC;
@@ -1436,8 +1439,8 @@ esp_err_t nucleo_pce_state_save(int slot)
            && fwrite(&PCE->m, 1, sizeof PCE->m, f) == sizeof PCE->m
            && vram_io(f, true);
     ok = fclose(f) == 0 && ok;
-    if (!ok) { remove(p); return ESP_FAIL; }
-    return ESP_OK;
+    if (!ok) { remove(tmp); return ESP_FAIL; }
+    return emu_file_swap(tmp, p) ? ESP_OK : ESP_FAIL;
 }
 esp_err_t nucleo_pce_state_load(int slot)
 {
