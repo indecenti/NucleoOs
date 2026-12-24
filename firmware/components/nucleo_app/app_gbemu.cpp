@@ -1486,6 +1486,11 @@ static void menu_close(void)
     frame_clear();
     hud_draw();
     chrome_draw();
+    // The seconds spent paused are not slow frames: without a fresh window the first count after a menu read as a
+    // slow second, and two short pauses in a row switched the automatic frame-skip on for good.
+    st->fps_frames = 0; st->fps_t0 = esp_timer_get_time();
+    st->us_blit = 0; st->us_fe = 0;
+    SYS->reset_counters();
     // The volume the player just set is an OS-wide setting, so it is saved where every other surface
     // reads it — once, on the way out of the menu, never per keypress (that would be an SD write per
     // press). The view options go in the emulator's own one-line state file.
