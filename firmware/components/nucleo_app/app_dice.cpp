@@ -470,7 +470,7 @@ static bool lg_key(int key, char ch)
             if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= rr * rr) hit = i;
         }
         if (hit < 0) throw_dice(0.5f);
-        else { bool &h = s_d[hit].held; h = !h; nucleo_audio_tone(h ? 1175 : 660, 25, 40); }
+        else { bool &h = s_d[hit].held; h = !h; if (h) rest(s_d[hit]); nucleo_audio_tone(h ? 1175 : 660, 25, 40); }
     }
     view(false);
     nucleo_app_request_draw();
