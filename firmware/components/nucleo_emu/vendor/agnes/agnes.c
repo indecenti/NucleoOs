@@ -3147,11 +3147,14 @@ static void mapper1_write_control(mapper1_t *mapper, uint8_t val) {
     mapper->chr_mode = (val >> 4) & 0x1;
 }
 
+/* NUCLEO PATCH (A11): the 8 KB CHR and 32 KB PRG modes count in the same units as the others (4 KB and 16 KB, the low
+ * bit ignored): upstream doubled the offset, so every bank but the first showed the wrong tiles or code. A bank past
+ * the end of the ROM wraps, as on a board without those address lines. */
 static void mapper1_set_offsets(mapper1_t *mapper) {
     switch (mapper->chr_mode) {
         case 0: {
-            mapper->chr_bank_offsets[0] = (mapper->chr_banks[0] & 0xfe) * (8 * 1024);
-            mapper->chr_bank_offsets[1] = (mapper->chr_banks[0] & 0xfe) * (8 * 1024) + (4 * 1024);
+            mapper->chr_bank_offsets[0] = (mapper->chr_banks[0] & 0xfe) * (4 * 1024);
+            mapper->chr_bank_offsets[1] = (mapper->chr_banks[0] & 0xfe) * (4 * 1024) + (4 * 1024);
             break;
         }
         case 1: {
@@ -3163,8 +3166,8 @@ static void mapper1_set_offsets(mapper1_t *mapper) {
 
     switch (mapper->prg_mode) {
         case 0: case 1: {
-            mapper->prg_bank_offsets[0] = (mapper->prg_bank & 0xe) * (32 * 1024);
-            mapper->prg_bank_offsets[1] = (mapper->prg_bank & 0xe) * (32 * 1024) + (16 * 1024);
+            mapper->prg_bank_offsets[0] = (mapper->prg_bank & 0xe) * (16 * 1024);
+            mapper->prg_bank_offsets[1] = (mapper->prg_bank & 0xe) * (16 * 1024) + (16 * 1024);
             break;
         }
         case 2: {
@@ -3177,6 +3180,12 @@ static void mapper1_set_offsets(mapper1_t *mapper) {
             mapper->prg_bank_offsets[1] = (mapper->agnes->gamepack.prg_rom_banks_count - 1) * (16 * 1024);
             break;
         }
+    }
+    const unsigned prg = mapper->agnes->gamepack.prg_rom_banks_count * (16 * 1024);
+    const unsigned chr = mapper->agnes->gamepack.chr_rom_banks_count * (8 * 1024);
+    for (int i = 0; i < 2; i++) {
+        if (prg) mapper->prg_bank_offsets[i] %= prg;
+        if (chr) mapper->chr_bank_offsets[i] %= chr;
     }
 }
 //FILE_END
@@ -3372,5 +3381,8 @@ static void mapper4_set_offsets(mapper4_t *mapper) {
             break;
         }
     }
+    /* NUCLEO PATCH (A11): R6 and R7 have six bits, and a bank past the end wraps. */
+    const unsigned prg = mapper->agnes->gamepack.prg_rom_banks_count * (16 * 1024);
+    for (int i = 0; i < 4 && prg; i++) mapper->prg_bank_offsets[i] %= prg;
 }
 //FILE_END
