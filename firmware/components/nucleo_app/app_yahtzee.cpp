@@ -543,7 +543,7 @@ static void draw_roll(void)
     if (tnow < s_cele_us || tnow < s_toast_us) s_bgdirty = true;          // overlays repaint cleanly over the felt
 
     // ---- static felt + UI: painted ONLY when it changed ----
-    if (s_bgdirty) {
+    if (s_bgdirty || nucleo_app_is_buffered()) {        // (a canvas arrives here already cleared)
         topbar();
         gui::vgradient(0, TOPH, W, y0 - TOPH, RGB(0, 36, 0), RGB(0, 109, 36));
         d.fillRect(0, y0, W, H - y0, TRAY);
