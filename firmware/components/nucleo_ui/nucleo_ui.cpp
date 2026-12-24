@@ -71,6 +71,9 @@ static bool     s_screen_failed = false;   // last acquire failed -> don't thras
 static int64_t  s_last_try_us = 0;         // when we last attempted a (re)acquire
 static int      s_screen_held = 0;         // lent to network jobs (a count): nothing takes it back until they end
 
+static int64_t  s_warned_us = 0;           // when the current shortage was last logged (0 = not yet)
+static bool screen_up(void) { s_screen_alive = true; s_screen_failed = false; s_warned_us = 0; return true; }
+
 // Explicit (re)allocation — ALWAYS attempts, e.g. from close_app() right after a decoder freed its
 // RAM. On success clears the "failed" latch so the lazy getter buffers again.
 bool nucleo_screen_acquire(void)
@@ -84,7 +87,11 @@ bool nucleo_screen_acquire(void)
     // byte-identical buffer, no false OOM, on every path (boot + each media-app re-acquire). Idempotent.
     s_screen.setPsram(false);
     s_screen.setColorDepth(8);
-    if (s_screen.createSprite(SCREEN_W, SCREEN_H)) { s_screen_alive = true; s_screen_failed = false; return true; }
+    // Ask the heap first: a createSprite that cannot succeed fires the global OOM hook (/api/diag) every time, and
+    // with a fragmented heap this runs ~2.5 times a second for as long as the shortage lasts. Reading the largest
+    // block costs microseconds, so the retry stays quick and the canvas is back as soon as the memory is.
+    const size_t largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT | MALLOC_CAP_DMA);
+    if (largest >= (size_t)SCREEN_W * SCREEN_H + 4 && s_screen.createSprite(SCREEN_W, SCREEN_H)) return screen_up();
     // Full height did not fit. MEASURED on the ADV (2026-08-20 boot console): the largest contiguous
     // block at ui-init is 31,744 B — structurally, every boot — while 240x135@8bpp needs 32,400 B.
     // The full-size canvas has therefore NEVER allocated on that board: the ADV has been silently
@@ -93,22 +100,23 @@ bool nucleo_screen_acquire(void)
     // blitter clamps, hash spans the real buffer), the app content area (H-HINT rows) stays fully
     // covered, and only a fullscreen app loses the last few rows — cleared once by set_fullscreen
     // so they can never hold stale pixels. A short canvas that exists beats a tall one that never does.
-    {
-        size_t largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT | MALLOC_CAP_DMA);
-        int fit = largest > 512 ? (int)((largest - 512) / SCREEN_W) : 0;   // allocator-header margin
-        if (fit > SCREEN_H) fit = SCREEN_H;
-        if (fit >= SCREEN_H - 16 && s_screen.createSprite(SCREEN_W, fit)) {  // never below the content area
-            ESP_LOGW("ui", "canvas fitted to %dx%d (%d B) - largest block %u B could not hold the full %d rows",
-                     SCREEN_W, fit, SCREEN_W * fit, (unsigned)largest, SCREEN_H);
-            s_screen_alive = true; s_screen_failed = false; return true;
-        }
+    int fit = largest > 512 ? (int)((largest - 512) / SCREEN_W) : 0;   // allocator-header margin
+    if (fit > SCREEN_H) fit = SCREEN_H;
+    if (fit >= SCREEN_H - 16 && s_screen.createSprite(SCREEN_W, fit)) {  // never below the content area
+        ESP_LOGW("ui", "canvas fitted to %dx%d (%d B) - largest block %u B could not hold the full %d rows",
+                 SCREEN_W, fit, SCREEN_W * fit, (unsigned)largest, SCREEN_H);
+        return screen_up();
     }
     s_screen_failed = true;                               // remember: the heap can't fit it right now
     // Say WHY on the console: "the UI flickers" is undiagnosable, "the 32 KB canvas can't fit in a
-    // 21 KB largest block" is a fact. Fires at most every ~400 ms (the lazy getter's retry spacing).
-    ESP_LOGW("ui", "canvas %dx%d (%d B) alloc FAILED - largest free block %u B (UI falls back to DIRECT draw)",
-             SCREEN_W, SCREEN_H, SCREEN_W * SCREEN_H,
-             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+    // 21 KB largest block" is a fact. Once per shortage, then a reminder a minute: a line per retry pushed
+    // everything else out of the log ring.
+    const int64_t now = esp_timer_get_time();
+    if (!s_warned_us || now - s_warned_us > 60000000) {
+        s_warned_us = now;
+        ESP_LOGW("ui", "canvas %dx%d (%d B) does not fit - largest free block %u B (UI falls back to DIRECT draw)",
+                 SCREEN_W, SCREEN_H, SCREEN_W * SCREEN_H, (unsigned)largest);
+    }
     return false;
 }
 // Free the canvas so an audio app can give the contiguous block to the Helix MP3 decoder (~17 KB
