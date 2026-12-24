@@ -26,6 +26,7 @@
 #include "nucleo_kbd.h"
 #include "launcher_theme.h"
 #include "app_gfx.h"
+#include "nucleo_touch.h"
 extern "C" {
 #include "esp_err.h"
 #include "nucleo_audio.h"
@@ -113,6 +114,7 @@ static bool (*nh_back)(int);
 static void (*nh_tab)(void);
 static bool (*nh_poll)(void);
 static void (*nh_ptt)(bool);
+static bool (*nh_typing)(void);
 static bool nh_dirty, nh_full, nh_exit, nh_direct;
 static char nh_hint[200];
 void nucleo_app_register(const nucleo_app_def_t *a) { nh_app = a; }
@@ -120,6 +122,7 @@ void nucleo_app_set_back_handler(bool (*fn)(int)) { nh_back = fn; }
 void nucleo_app_set_tab_handler(void (*fn)(void)) { nh_tab = fn; }
 void nucleo_app_set_poll_handler(bool (*fn)(void)) { nh_poll = fn; }
 void nucleo_app_set_ptt_handler(void (*fn)(bool)) { nh_ptt = fn; }
+void nucleo_app_set_typing_handler(bool (*fn)(void)) { nh_typing = fn; }
 void nucleo_app_request_draw(void) { nh_dirty = true; }
 void nucleo_app_set_fullscreen(bool on) { nh_full = on; }
 void nucleo_app_set_hint(const char *h) { snprintf(nh_hint, sizeof nh_hint, "%s", h ? h : ""); }
@@ -131,6 +134,22 @@ void nucleo_app_set_direct_draw(bool on) { nh_direct = on; }
 void nucleo_app_set_keep_awake(bool) {}
 void nucleo_app_request_full_redraw(void) { nh_dirty = true; }
 bool nucleo_ui_is_adv(void) { return g_nh.adv; }
+
+// ---- second screen: not attached ------------------------------------------------------------------------
+// The games link the real two-screen kit (app_large.cpp), but these scenarios play the Cardputer alone: no panel,
+// no touch. The 320x240 views are rendered and checked by the gallery (tools/ui-host/apps.mjs).
+bool nucleo_app_two_screens(void) { return false; }
+M5Canvas *nucleo_screen_wide(int) { return nullptr; }
+extern "C" {
+void nucleo_touch_clear(void) {}
+void nucleo_touch_commit(void) {}
+void nucleo_touch_add(int, int, int, int, int, char) {}
+void nucleo_touch_add_scroll(int, int, int, int, int, int, char, int, char) {}
+void nucleo_touch_add_pad(int, int, int, int, int) {}
+void nucleo_touch_add_slider(int, int, int, int) {}
+bool nucleo_touch_last(int *, int *) { return false; }
+size_t heap_caps_get_largest_free_block(unsigned) { return 28 * 1024; }
+}
 
 // ---- system language (nucleo_i18n) ------------------------------------------------------------------------
 #include "nucleo_i18n.h"
@@ -229,7 +248,11 @@ static int nh_nk(char ch) {
                   case '\n': return NK_ENTER; case '`': return NK_BACK; case '\t': return NK_TAB; case '\b': return NK_DEL; }
     return NK_CHAR;
 }
+static nucleo_key_t nh_inj[4]; static int nh_inj_n;          // injected keys, delivered on the next loop pass
+bool nucleo_kbd_inject(nucleo_key_t k) { if (k.key == NK_NONE || nh_inj_n >= 4) return false; nh_inj[nh_inj_n++] = k; return true; }
 static void nh_route(int nk, char ch) {                // nucleo_app.cpp's routing for a foreground app
+    // a focused text field: the bare ; . , / are typed, not arrows (Fn/Ctrl + the key stays the arrow)
+    if (ch && strchr(";.,/", ch) && !(nh_mods & (NK_MOD_FN | NK_MOD_CTRL)) && nh_typing && nh_typing()) nk = NK_CHAR;
     if (nk == NK_TAB) { if (nh_tab) nh_tab(); return; }
     if (nk == NK_LEFT || nk == NK_BACK) { if (nh_back && nh_back(nk)) return; if (nk == NK_BACK) { nh_exit = true; return; } }
     if (nh_app->on_key) nh_app->on_key(nk, ch);
@@ -266,6 +289,7 @@ static int nh_tick_n;
 static void nh_tick(int ms) {
     nh_us += (int64_t)ms * 1000;
     if (nh_held && nh_repeats(nh_held) && nh_us >= nh_rep_us) { nh_rep_us = nh_us + 90000; nh_route(nh_held_nk, nh_held); }
+    for (int n = nh_inj_n; n > 0; n--) { nucleo_key_t k = nh_inj[0]; nh_inj_n--; memmove(nh_inj, nh_inj + 1, sizeof nh_inj[0] * nh_inj_n); nh_route(k.key, k.ch); }
     bool want = nh_poll && nh_poll();
     if (nh_app->on_tick && (++nh_tick_n % 10) == 0) nh_app->on_tick();     // ~5 Hz like the run loop
     if (want || nh_dirty) { nh_dirty = false; nh_frames++; if ((nh_frames % nh_draw_every) == 0) nh_draw_frame(); }
@@ -312,7 +336,7 @@ static void nh_open_app(uint32_t seed) {
     nh_heap_reset();                                   // the game's heap is measured from here (APP_RAM included)
     nh_rng = seed ? seed : 1; nh_jit_rng = seed * 7 + 1;
     for (const nucleo_app_ram_t *r = nh_app->ram; r && r->ptr; r++) *r->ptr = calloc(1, r->bytes);
-    nh_back = nullptr; nh_tab = nullptr; nh_poll = nullptr; nh_ptt = nullptr; nh_exit = false; nh_full = false; nh_direct = false;
+    nh_back = nullptr; nh_tab = nullptr; nh_poll = nullptr; nh_ptt = nullptr; nh_typing = nullptr; nh_inj_n = 0; nh_exit = false; nh_full = false; nh_direct = false;
     memset(nh_down, 0, sizeof nh_down); nh_held = 0; nh_mods = 0; nh_hint[0] = 0;
     nh_canvas.fillScreen(0);
     if (nh_app->on_enter) nh_app->on_enter();

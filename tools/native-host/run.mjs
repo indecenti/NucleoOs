@@ -11,10 +11,11 @@
 // Bounds/null/return UB traps are compiled in (-fsanitize=...-trap-on-error): an out-of-range index on a
 // fixed-size array crashes the run instead of silently corrupting memory as it would on the device.
 //   node tools/native-host/run.mjs [id|all] [scenario] [seed]
-import { spawnSync, execFileSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync, cpSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cpus } from 'node:os';
 import zlib from 'node:zlib';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -94,30 +95,55 @@ function png(rgb, W = 240, H = 135, S = 3) {
 
 mkdirSync(join(OUT, 'obj'), { recursive: true });
 const shotsOut = join(OUT, 'shots'); mkdirSync(shotsOut, { recursive: true });
-let failed = 0;
-const summary = [];
-for (const id of ids) {
+// Run a command to its end: { status, signal, stdout, stderr, timedOut }.
+function exec(cmd, args, { cwd, timeout = 0 } = {}) {
+  return new Promise((resolve) => {
+    const p = spawn(cmd, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '', stderr = '', timedOut = false;
+    const timer = timeout ? setTimeout(() => { timedOut = true; p.kill(); }, timeout) : null;
+    p.stdout.on('data', (b) => { stdout += b; });
+    p.stderr.on('data', (b) => { stderr += b; });
+    p.on('error', (e) => { clearTimeout(timer); resolve({ status: null, signal: e.code, stdout, stderr: String(e), timedOut }); });
+    p.on('close', (status, signal) => { clearTimeout(timer); resolve({ status, signal, stdout, stderr, timedOut }); });
+  });
+}
+async function build(args, cc = GPP) {
+  const r = await exec(cc, args);
+  if (r.status === 0) return;
+  const lines = r.stderr.split('\n').filter((l) => /error|undefined reference/.test(l)).slice(0, 12);
+  throw new Error(lines.join('\n') || r.stderr.slice(0, 2000) || `exit ${r.status}`);
+}
+// At most JOBS compilers / games at a time: half the cores, the rest of the PC stays usable.
+const JOBS = Math.max(2, Math.min(6, Math.floor(cpus().length / 2)));
+async function pool(items, fn) {
+  let i = 0;
+  await Promise.all(Array.from({ length: JOBS }, async () => { while (i < items.length) { const n = i++; await fn(items[n], n); } }));
+}
+const object = (src, obj) => build([...(src.endsWith('.c') ? CC : CXX), '-c', src, '-o', obj], src.endsWith('.c') ? GCC : GPP);
+
+// What every game links, compiled once per run: the theme palette (THEME_* globals), the game text and console
+// kits, the two-screen kit (app_large.cpp) and the shared list/tab widgets.
+const kitSrc = [join(FW, 'nucleo_ui', 'nucleo_theme.cpp'), join(CJSON, 'cJSON.c'), ...['game_text.cpp', 'game_ui.cpp', 'app_ui.cpp', 'app_large.cpp'].map((f) => join(APPS, f))];
+const kitObjs = kitSrc.map((src) => join(OUT, 'obj', `kit_${src.split(/[\\/]/).pop()}.o`));
+try { await pool(kitSrc, (src, i) => object(src, kitObjs[i])); }
+catch (e) { console.error(`native-host: the shared game kit does not build\n${e.message}`); process.exit(1); }
+
+// Build and play one game; returns { ok, summary, log }.
+async function play(id) {
   const g = GAMES[id];
   const custom = join(here, 'games', `${id}.cpp`);
   const tu = existsSync(custom) ? custom : join(OUT, `smoke_${id}.cpp`);
   if (!existsSync(custom)) writeFileSync(tu, smoke(id, g));
-  const objs = [];
   try {
+    const objs = [];
     for (const x of g.extra || []) {
-      const src = join(APPS, x), obj = join(OUT, 'obj', `${id}_${x}.o`);
-      execFileSync(x.endsWith('.c') ? GCC : GPP, [...(x.endsWith('.c') ? CC : CXX), '-c', src, '-o', obj], { env, stdio: 'pipe' });
+      const obj = join(OUT, 'obj', `${id}_${x}.o`);
+      await object(join(APPS, x), obj);
       objs.push(obj);
     }
-    // the theme palette (THEME_* globals) every game links; the shared list/tab widgets for the games that use them
-    for (const src of [join(FW, 'nucleo_ui', 'nucleo_theme.cpp'), join(CJSON, 'cJSON.c'), join(APPS, 'game_text.cpp'), join(APPS, 'game_ui.cpp'), ...(g.ui ? [join(APPS, 'app_ui.cpp')] : [])]) {
-      const obj = join(OUT, 'obj', `${id}_ui_${src.split(/[\\/]/).pop()}.o`);
-      execFileSync(src.endsWith('.c') ? GCC : GPP, [...(src.endsWith('.c') ? CC : CXX), '-c', src, '-o', obj], { env, stdio: 'pipe' });
-      objs.push(obj);
-    }
-    execFileSync(GPP, [...CXX, '-DNH_GAME_ID="' + id + '"', tu, ...objs, ...lgfxObjs, '-Wl,--wrap=malloc,--wrap=free,--wrap=calloc,--wrap=realloc', '-o', join(OUT, `${id}.exe`)], { env, stdio: 'pipe' });
+    await build([...CXX, '-DNH_GAME_ID="' + id + '"', tu, ...objs, ...kitObjs, ...lgfxObjs, '-Wl,--wrap=malloc,--wrap=free,--wrap=calloc,--wrap=realloc', '-o', join(OUT, `${id}.exe`)]);
   } catch (e) {
-    const msg = String(e.stderr || e.message).split('\n').filter((l) => /error|undefined reference/.test(l)).slice(0, 12).join('\n');
-    console.log(`FAIL ${id}: build\n${msg}`); failed++; summary.push(`${id}: BUILD FAILED`); continue;
+    return { ok: false, summary: `${id}: BUILD FAILED`, log: `FAIL ${id}: build\n${e.message}\n` };
   }
   const box = join(OUT, 'box', id);
   rmSync(box, { recursive: true, force: true }); mkdirSync(join(box, 'sd', 'data'), { recursive: true });
@@ -125,18 +151,21 @@ for (const id of ids) {
   const packs = join(root, 'tools', 'sd-sim', 'system', 'i18n');
   if (existsSync(packs)) cpSync(packs, join(box, 'sd', 'system', 'i18n'), { recursive: true });
   for (const d of g.data || []) { const s = [join(root, 'tools', 'sd-sim', 'data', d), join(root, 'deploy', 'sd', 'data', d)].find((x) => existsSync(x)); if (s) cpSync(s, join(box, 'sd', 'data', d), { recursive: true }); }
-  const run = spawnSync(join(OUT, `${id}.exe`), [scenario, seed], { cwd: box, env, encoding: 'utf8', timeout: 600000 });
-  process.stdout.write(`[${id}]\n${run.stdout || ''}`);
-  if (run.error || run.status === null || (run.status !== 0 && run.status !== 1)) {
-    const why = run.error?.code === 'ETIMEDOUT' ? 'HUNG (10 min timeout)' : `CRASHED (status ${run.status ?? run.signal}${run.status === 3221225477 ? ' = access violation' : run.status === 3221225501 ? ' = illegal instruction / UB trap' : ''})`;
-    console.log(`FAIL ${id}: ${why}`); failed++; summary.push(`${id}: ${why}`); continue;
+  const t0 = Date.now();
+  const run = await exec(join(OUT, `${id}.exe`), [scenario, seed], { cwd: box, timeout: 600000 });
+  let log = `[${id}] ${((Date.now() - t0) / 1000).toFixed(1)}s\n${run.stdout}`;
+  if (run.status !== 0 && run.status !== 1) {
+    const why = run.timedOut ? 'HUNG (10 min timeout)' : `CRASHED (status ${run.status ?? run.signal}${run.status === 3221225477 ? ' = access violation' : run.status === 3221225501 ? ' = illegal instruction / UB trap' : ''})`;
+    return { ok: false, summary: `${id}: ${why}`, log: `${log}FAIL ${id}: ${why}\n` };
   }
-  if (run.status !== 0) failed++;
-  summary.push((run.stdout.match(new RegExp(`${id}: \\d+ checks[^\\n]*`)) || [`${id}: exit ${run.status}`])[0]);
   const shots = join(box, 'shots');
   if (existsSync(shots)) for (const f of readdirSync(shots).filter((f) => f.endsWith('.rgb')))
     writeFileSync(join(shotsOut, f.replace(/\.rgb$/, '.png')), png(readFileSync(join(shots, f))));
+  return { ok: run.status === 0, summary: (run.stdout.match(new RegExp(`${id}: \\d+ checks[^\\n]*`)) || [`${id}: exit ${run.status}`])[0], log };
 }
-console.log(`native-host: ${ids.length - failed}/${ids.length} games green — ${summary.join(' | ')}`);
+const results = [];
+await pool(ids, async (id, i) => { results[i] = await play(id); process.stdout.write(results[i].log); });
+const failed = results.filter((r) => !r.ok).length;
+console.log(`native-host: ${ids.length - failed}/${ids.length} games green — ${results.map((r) => r.summary).join(' | ')}`);
 console.log('native-host: frames in build/native-host/shots/');
 process.exit(failed ? 1 : 0);
