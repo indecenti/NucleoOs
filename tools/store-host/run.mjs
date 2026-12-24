@@ -2,7 +2,7 @@
 // Host gate for the app-store client (npm run store:test).
 //
 // Builds a throw-away store with the store repository's OWN tools (tools/store.py from
-// indecenti/nucleoos-cardputer-store: NUCLEO_CARDPUTER_STORE_REPO, default ../nucleoos-cardputer-store) and
+// indecenti/nucleoos-cardputer-store: NUCLEO_CARDPUTER_STORE_REPO, default ../nucleoos-cardputer-store beside this checkout or its main one) and
 // throw-away keys, compiles the REAL firmware engine (nucleo_store/store_engine.c + store_verify.c, the
 // SD-content SHA-256 and registry code) against mbedTLS built from ESP-IDF's sources, and runs every
 // scenario the device must survive: install, update, remove, tampering, foreign keys, rollback, expiry,
@@ -12,10 +12,11 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { storeRepo } from '../lib/checkout.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
-const STORE_REPO = process.env.NUCLEO_CARDPUTER_STORE_REPO || join(root, '..', 'nucleoos-cardputer-store');
+const STORE_REPO = storeRepo(root);
 const STORE_TOOL = join(STORE_REPO, 'tools', 'store.py');
 const MBED = 'C:/esp/esp-idf/components/mbedtls/mbedtls';
 const MINGW = 'C:/msys64/mingw64/bin';
