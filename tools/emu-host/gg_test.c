@@ -4,9 +4,14 @@
  * allocation it makes answers from a MODEL of the Solo-boot heap (largest block 32 KB) — an open that
  * could not succeed on the device cannot succeed here. Two modes:
  *
- *   gg_test <rom>...                       the GATE: per cartridge, frames really render, the page cache
- *                                          stays under the SD budget, open/close returns every byte,
- *                                          and a save state replays bit-exactly.
+ *   gg_test --flash <rom>...               the GATE as the device plays: a cartridge over 64 KB is mapped
+ *                                          from internal flash (no SD reads at all), a smaller one goes
+ *                                          through the page pool, under the SD budget. Per cartridge:
+ *                                          frames really render, open/close returns every byte, and a
+ *                                          save state replays bit-exactly.
+ *   gg_test --pool <rom>...                the same with no flash to map (under M5Launcher, or an update
+ *                                          still to be confirmed): every cartridge through the pool. Its
+ *                                          SD reads are reported; the pool must keep POOL_FLOOR pages.
  *   gg_test --sweep <out-dir> <rom>...     the LIBRARY run: every cartridge for 30 s of demo input,
  *                                          one line of verdict each, and contact sheets (PNG, 5x5
  *                                          screenshots) so a human can SEE what "renders" means.
@@ -85,9 +90,24 @@ esp_err_t nucleo_audio_pcm_write(const int16_t *pcm, size_t bytes)
     return ESP_OK;
 }
 void nucleo_audio_pcm_close(void) { nucleo_hm_free(g_dma); g_dma = NULL; }
-// the cartridge from internal flash: not on the host (the pool path is what this tests)
-const uint8_t *nucleo_rom_map(const char *p, uint32_t *sz, void (*f)(uint32_t, uint32_t, void *), void *u) { (void)p; (void)sz; (void)f; (void)u; return NULL; }
-void nucleo_rom_unmap(void) {}
+// The cartridge from internal flash (firmware nucleo_romstore.c): the file's bytes in memory the heap model does
+// not count, as flash is not RAM. Off = the device without a spare slot, where the core falls back to its pool.
+static bool g_flash;
+static uint8_t *g_rom_flash;
+void nucleo_rom_unmap(void) { free(g_rom_flash); g_rom_flash = NULL; }
+const uint8_t *nucleo_rom_map(const char *p, uint32_t *sz, void (*f)(uint32_t, uint32_t, void *), void *u)
+{
+    (void)f; (void)u;
+    nucleo_rom_unmap();
+    if (sz) *sz = 0;
+    FILE *fp = g_flash ? fopen(p, "rb") : NULL;
+    if (!fp) return NULL;
+    fseek(fp, 0, SEEK_END); long n = ftell(fp); fseek(fp, 0, SEEK_SET);
+    if (n > 0 && (g_rom_flash = malloc((size_t)n)) && fread(g_rom_flash, 1, (size_t)n, fp) != (size_t)n) nucleo_rom_unmap();
+    fclose(fp);
+    if (g_rom_flash && sz) *sz = (uint32_t)n;
+    return g_rom_flash;
+}
 void (*emu_rom_progress)(uint32_t, uint32_t, void *);
 
 static long g_lines;
@@ -215,9 +235,15 @@ static void remove_state(const char *rom)
     remove(p);
 }
 
+/* Pages the pool holds on the modelled heap since the speaker's 3-frame queue took two of the 55 it had. The
+ * miss curve is steep just below (Chicago Syndicate: 55 pages 1.27 reads a frame, 53 1.95, 51 2.94): fewer
+ * pages means something new is eating the emulator's RAM. */
+#define POOL_FLOOR 53
+#define SD_BUDGET  1.4
+
 static int gate(int argc, char **argv)
 {
-    int failures = 0;
+    int failures = 0, slow = 0;
     for (int i = 0; i < argc; i++) {
         const char *rom = argv[i];
         printf("  %s\n", base_name(rom));
@@ -235,12 +261,15 @@ static int gate(int argc, char **argv)
         nucleo_gb_stats_t s0; nucleo_gg_get_stats(&s0);
         enum { FRAMES = 1800 };
         int colourful = 0;
+        g_hash = 1469598103u;
         for (int f = 0; f < FRAMES; f++) {
             nucleo_gg_set_buttons(demo_buttons(f));
             nucleo_gg_run_frame();
             if (f % 60 == 59 && frame_colours() >= 4) colourful++;
         }
         nucleo_gb_stats_t s1; nucleo_gg_get_stats(&s1);
+        const bool mapped = g_rom_flash != NULL;
+        const unsigned long picture = g_hash & 0xFFFFFFFFul;      // every pixel of the 30 s: the two gates must agree
         char title[48]; snprintf(title, sizeof title, "%s", nucleo_gg_title());
         nucleo_gg_close();
         nucleo_hm_free(band0); nucleo_hm_free(band1);
@@ -250,13 +279,21 @@ static int gate(int argc, char **argv)
         }
         double per_frame = (double)s1.bank_misses / FRAMES;
         printf("    '%s' rom=%uKB pages=%d%s heap=%uB | device heap %uB free, largest %uB -> %uB left while playing\n",
-               title, (unsigned)(s1.rom_bytes / 1024), s1.rom_pages, s1.rom_resident ? " (all of it)" : "",
+               title, (unsigned)(s1.rom_bytes / 1024), s1.rom_pages, mapped ? " (mapped from flash)" : s1.rom_resident ? " (all of it)" : "",
                (unsigned)s0.heap_bytes, (unsigned)pre_free, (unsigned)pre_big, (unsigned)run_free);
-        printf("    lines=%ld colourful=%d/%d s  misses=%u (%.2f/frame)  audio frames=%ld (%ld audible)\n",
-               g_lines, colourful, FRAMES / 60, (unsigned)s1.bank_misses, per_frame, g_pcm_writes, g_pcm_loud);
+        printf("    lines=%ld colourful=%d/%d s  misses=%u (%.2f/frame)  audio frames=%ld (%ld audible)  picture=%08lx\n",
+               g_lines, colourful, FRAMES / 60, (unsigned)s1.bank_misses, per_frame, g_pcm_writes, g_pcm_loud, picture);
         if (g_lines != (long)FRAMES * g_h) { printf("    FAIL: expected %d lines\n", FRAMES * g_h); failures++; continue; }
         if (colourful < FRAMES / 60 / 3)          { printf("    FAIL: mostly blank pictures\n"); failures++; continue; }
-        if (!s1.rom_resident && per_frame > 1.4)   { printf("    FAIL: page cache thrashes\n"); failures++; continue; }
+        if (g_flash && s1.rom_bytes > 65536u + 512u && !mapped) { printf("    FAIL: not mapped from flash\n"); failures++; continue; }
+        if (mapped && s1.bank_misses)              { printf("    FAIL: SD reads while mapped from flash\n"); failures++; continue; }
+        if (!mapped && !s0.rom_resident && s0.rom_pages < POOL_FLOOR) { printf("    FAIL: the pool opens with %d pages, it had %d\n", s0.rom_pages, POOL_FLOOR); failures++; continue; }
+        if (!s1.rom_resident && per_frame > SD_BUDGET) {
+            // The device reads this cartridge from the SD only when it cannot map it: slow there, not broken.
+            if (g_flash) { printf("    FAIL: page cache thrashes\n"); failures++; continue; }
+            printf("    SLOW: over the SD budget (%.1f reads a frame) when there is no flash to map\n", SD_BUDGET);
+            slow++;
+        }
         // at least one write a frame (two when the speaker's queue is short: emu_aclock_size)
         if (g_pcm_writes < FRAMES)                 { printf("    FAIL: audio not produced every frame\n"); failures++; continue; }
         hm_init();
@@ -270,6 +307,7 @@ static int gate(int argc, char **argv)
         nucleo_hm_free(band0); nucleo_hm_free(band1);
         printf("    PASS\n");
     }
+    if (!g_flash) printf("  without flash: %d of %d cartridges over the SD budget\n", slow, argc);
     return failures;
 }
 
@@ -347,6 +385,8 @@ int main(int argc, char **argv)
         for (int y = 0; y < g_h; y++) memcpy(out + (size_t)y * g_w * 3, g_frame[y], (size_t)g_w * 3);
         return png_write(argv[2], out, g_w, g_h);
     }
-    if (argc < 2) { fprintf(stderr, "usage: gg_test <rom>... | --sweep <dir> <rom>... | --shot <png> <frames> <rom>\n"); return 2; }
+    if (argc >= 3 && !strcmp(argv[1], "--flash")) { g_flash = true; return gate(argc - 2, argv + 2) ? 1 : 0; }
+    if (argc >= 3 && !strcmp(argv[1], "--pool")) return gate(argc - 2, argv + 2) ? 1 : 0;
+    if (argc < 2) { fprintf(stderr, "usage: gg_test --flash|--pool <rom>... | --sweep <dir> <rom>... | --shot <png> <frames> <rom>\n"); return 2; }
     return gate(argc - 1, argv + 1) ? 1 : 0;
 }
