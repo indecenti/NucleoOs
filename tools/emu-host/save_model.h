@@ -18,6 +18,8 @@ size_t nucleo_hd_fwrite(const void *p, size_t sz, size_t n, FILE *f)
     }
     return fwrite(p, sz, n, f);
 }
+static int nucleo_hd_no_rename;                        /* 1 = the card refuses the swap's rename */
+int nucleo_hd_rename(const char *from, const char *to) { return nucleo_hd_no_rename ? -1 : rename(from, to); }
 
 /* Where the cores keep a game's saves: "<x>/data/Saves/<sys>/<name><ext>" for "<x>/data/ROMs/<sys>/<name>.<e>",
  * "<dir>/saves/<name><ext>" for a ROM anywhere else. */
@@ -33,6 +35,7 @@ static void save_file(char *out, size_t n, const char *rom, const char *ext)
 }
 
 /* Slot 0 already holds a good state. Returns 0 if it survives; leaves it in place. */
+__attribute__((unused))
 static int state_survives(const char *rom, esp_err_t (*save)(int), esp_err_t (*load)(int), bool (*exists)(int))
 {
     char p[700], tmp[710];

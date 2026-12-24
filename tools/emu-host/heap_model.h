@@ -25,3 +25,5 @@ void  nucleo_hm_free(void *p);
 /* The card, which can fill up (save_model.h). */
 size_t nucleo_hd_fwrite(const void *p, size_t sz, size_t n, FILE *f);
 #define fwrite(p, s, n, f) nucleo_hd_fwrite(p, s, n, f)
+int nucleo_hd_rename(const char *from, const char *to);
+#define rename(a, b) nucleo_hd_rename(a, b)
