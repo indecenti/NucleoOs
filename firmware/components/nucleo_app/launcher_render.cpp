@@ -693,10 +693,17 @@ static void ui_icon(lgfx::v1::LGFXBase *g, int cx, int cy, int r, const char *id
                 if (bm[row * 4 + cl / 8] & (0x80 >> (cl % 8)))
                     P_box(g, ox + cl * px, oy + row * px, px + 0.9f, px + 0.9f, col);
     } else {
-        g->setTextSize(r >= 12 ? 3 : (r >= 6 ? 2 : 1)); g->setTextColor(col);   // fallback: a bold letter
-        int cw = (r >= 12 ? 18 : (r >= 6 ? 12 : 6)), ch = (r >= 12 ? 24 : (r >= 6 ? 16 : 8));
-        g->setCursor(cx - cw / 2 + 1, cy - ch / 2); g->print(letter);
-        g->setTextSize(1);                                                      // MUST reset: else it leaks into the title (Font4 x3 = huge)
+        // Fallback: the app's letter, bold, centred in the badge and sized to it. The caller's font and datum are kept
+        // (the letter used to take the caller's font, so on the panel's grid it fell out of the badge).
+        const lgfx::IFont *f0 = g->getFont();
+        const textdatum_t dt0 = g->getTextDatum();
+        g->setTextSize(1); g->setTextColor(col);
+        g->setFont(r >= 20 ? (const lgfx::IFont *)&fonts::FreeSansBold18pt7b : r >= 12 ? (const lgfx::IFont *)&fonts::FreeSansBold12pt7b
+                 : r >= 7 ? (const lgfx::IFont *)&fonts::FreeSansBold9pt7b : (const lgfx::IFont *)&fonts::Font0);
+        g->setTextDatum(middle_center);
+        const char t[2] = { letter, 0 };
+        g->drawString(t, cx, cy + 1);
+        g->setFont(f0); g->setTextDatum(dt0);
     }
     #undef IBX
     #undef IFC

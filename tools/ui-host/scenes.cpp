@@ -161,6 +161,7 @@ static const Scene SCENES[] = {
     { "cat-games",   [] { go_category("Games", 2); draw_launcher(); } },
     { "cat-games-end", [] { go_category("Games", 0); launcher_set_sel(launcher_visible_count() - 1); draw_launcher(); } },
     { "cat-security",[] { go_category("Security", 0); draw_launcher(); } },
+    { "cat-connect", [] { go_category("Connect", 0); launcher_set_sel(2); draw_launcher(); } },   // KeyDeck focused
     { "search-set",  [] { type("set"); draw_launcher(); } },
     { "search-rank", [] { type("ca"); draw_launcher(); } },
     { "search-long", [] { type("scorribanda notturna infinita"); draw_launcher(); } },   // as long as a query gets
@@ -540,7 +541,7 @@ static const Scene *find_scene(const char *surface, const char *scene)
     return nullptr;
 }
 
-static const char *const LARGE_SCENES[] = { "home", "home-row3", "home-end", "home-minute", "games-drag", "cat-office", "cat-media", "cat-games", "cat-games-end", "search-set", "search-none",
+static const char *const LARGE_SCENES[] = { "home", "home-row3", "home-end", "home-minute", "games-drag", "cat-office", "cat-media", "cat-games", "cat-games-end", "cat-connect", "search-set", "search-none",
                                               "menu", "menu-store", "menu-info", "menu-confirm",
                                               "cc", "cc-drag", "cc-xbright", "cc-volume", "cc-web", "cc-restart" };
 
