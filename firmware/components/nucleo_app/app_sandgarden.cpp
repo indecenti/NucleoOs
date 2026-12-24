@@ -179,6 +179,7 @@ static bool can_move(void)
     for (int y = 0; y < NB; y++) for (int x = 0; x < NB; x++) {
         int t = G->b[y * NB + x];
         if (!t) return true;
+        if (t >= MAXT) continue;                                     // the last plant merges with nothing
         if (x + 1 < NB && G->b[y * NB + x + 1] == t) return true;
         if (y + 1 < NB && G->b[(y + 1) * NB + x] == t) return true;
     }
@@ -218,7 +219,7 @@ static bool slide(int dx, int dy)
             int c = idx[k], t = G->b[c];
             if (!t) continue;
             int dst;
-            if (out >= 0 && nb[idx[out]] == t && !merged[idx[out]]) {
+            if (out >= 0 && nb[idx[out]] == t && t < MAXT && !merged[idx[out]]) {
                 dst = idx[out]; nb[dst] = (uint8_t)(t + 1); merged[dst] = 1;
                 gained += 1u << (t + 1); if (t + 1 > top) top = t + 1;
             } else {
