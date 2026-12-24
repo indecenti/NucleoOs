@@ -37,6 +37,7 @@ static int enemy_hp(VS *w, uint8_t ty)
     return 2 + ty + bonus;
 }
 
+static long sqd(vfix ax, vfix ay, vfix bx, vfix by);
 static void spawn_gem(VS *w, vfix x, vfix y, int val)
 {
     for (int i = 0; i < VS_MAX_GEM; i++) if (!w->galive[i]) {
@@ -44,6 +45,10 @@ static void spawn_gem(VS *w, vfix x, vfix y, int val)
         w->gval[i] = (uint8_t)(val < 1 ? 1 : (val > 250 ? 250 : val));
         w->gem_count++; return;
     }
+    int far = 0; long fd = -1;                    // all in use: the farthest gem moves here, worth both
+    for (int i = 0; i < VS_MAX_GEM; i++) { long g = sqd(w->gx[i], w->gy[i], w->ppx, w->ppy); if (g > fd) { fd = g; far = i; } }
+    val += w->gval[far];
+    w->gx[far] = x; w->gy[far] = y; w->gval[far] = (uint8_t)(val > 250 ? 250 : val);
 }
 
 static void spawn_pickup(VS *w, vfix x, vfix y, int type)
