@@ -986,6 +986,7 @@ static void mq_free(void)
 static int wheel_offset(void);
 static int64_t s_wheel_t0_peek(void);
 static void play(const char *name);
+static void facts_forget(void);
 static bool shelf_poll(void)
 {
     // Opened from the Games gallery on one cartridge: start it here, once the run loop has set the surface up
@@ -2058,6 +2059,7 @@ static void play_session(const char *name)
     }
 
     nucleo_power_perf_end();
+    facts_forget();                        // the game may have saved: the gallery looks its card up again
     // One SD write per SESSION, on the way out: the in-game hotkeys change these live but must never
     // touch the card mid-frame (an SD write inside the 16.7 ms budget is a visible stutter).
     state_save(st->resume);
@@ -2461,6 +2463,7 @@ static void draw_large(void)
 // up once per selection (a few stat()s on the card), never per repaint.
 struct GameFacts { char key[PATHMAX]; uint32_t kb; bool sav, state; };
 static GameFacts s_facts;
+static void facts_forget(void) { s_facts.key[0] = '\0'; }
 static const GameFacts *facts_for(const char *name)
 {
     if (!strcmp(s_facts.key, name)) return &s_facts;
