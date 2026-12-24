@@ -924,7 +924,7 @@ static void on_enter(void)
 {
     game_text_open("giardino");
     s_scr = SC_MENU; s_dialog = 0; s_menu.sel = 0; s_menu.pos = 0;
-    save_read(false);
+    save_read(true);                          // the garden too: on_exit writes back what is in memory
     game_sfx_ensure(&SFX);
     if (nucleo_audio_volume() < 40) nucleo_audio_set_volume(80);
     s_last = esp_timer_get_time() / 1000;
