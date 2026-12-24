@@ -619,7 +619,7 @@ static void net_handle(const pnet_pkt_t *p) {
         } else if (type == PG_ACCEPT && s_join_pending && p->len >= (int)sizeof(pg_accept_t)) {
             const pg_accept_t *a = (const pg_accept_t *)p->buf;
             memcpy(s_peer, p->mac, 6); s_haspeer = true; s_session = a->session;
-            s_join_pending = false;
+            s_join_pending = false; s_rxseq = 0;
             new_match(MODE_GUEST);
             go(ST_PLAY);
         }
@@ -628,7 +628,7 @@ static void net_handle(const pnet_pkt_t *p) {
     if (s_screen == ST_HOST) {
         if (type == PG_JOIN && p->len >= (int)sizeof(pg_join_t)) {
             memcpy(s_peer, p->mac, 6); s_haspeer = true;
-            s_session = (esp_random() | 1);
+            s_session = (esp_random() | 1); s_rxseq = 0;
             pg_accept_t a = { PG_M0, PG_M1, PG_VER, PG_ACCEPT, s_session, TARGET };
             pnet_send(s_peer, &a, sizeof a);
             new_match(MODE_HOST);
