@@ -46,8 +46,10 @@ extern "C" bool nucleo_ui_read_row(int y, int w, uint16_t *out)
     d.readRect(0, y, w, 1, out);
     return true;
 }
-bool       nucleo_app_is_buffered(void) { return s_gfx_target != &d; }
-void       nucleo_app_set_gfx(LovyanGFX *g) { s_gfx_target = g ? g : &d; }
+static bool s_gfx_glass = false;               // the target is a screen (the Cardputer's own, two screens), not a buffer
+bool       nucleo_app_is_buffered(void) { return s_gfx_target != &d && !s_gfx_glass; }
+void       nucleo_app_set_gfx(LovyanGFX *g) { s_gfx_target = g ? g : &d; s_gfx_glass = false; }
+void       nucleo_app_set_gfx_glass(LovyanGFX *g) { nucleo_app_set_gfx(g); s_gfx_glass = true; }
 
 // ---- shared off-screen back-buffer ------------------------------------------------------
 // ONE canvas, reused by the launcher list band AND every foreground app — they are mutually

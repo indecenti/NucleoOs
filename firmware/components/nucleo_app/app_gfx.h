@@ -15,6 +15,7 @@
 LovyanGFX *nucleo_app_gfx(void);          // current draw target (display or content buffer)
 bool       nucleo_app_is_buffered(void);  // true while drawing into the off-screen buffer
 void       nucleo_app_set_gfx(LovyanGFX *g);  // NULL restores the real display
+void       nucleo_app_set_gfx_glass(LovyanGFX *g);   // g is another SCREEN: drawn in place, is_buffered() stays false
 
 // Shared off-screen back-buffer (defined in nucleo_ui.cpp). ONE canvas (240x135 @ 8bpp = 32400 B)
 // reused by the launcher list band and every foreground app. Media/decoder paths release it to

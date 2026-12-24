@@ -779,7 +779,7 @@ static void cp_push_canvas(void *g)
 static void cp_direct(void *g)
 {
     if (!s_cp.paint) return;
-    nucleo_app_set_gfx((LovyanGFX *)g);
+    nucleo_app_set_gfx_glass((LovyanGFX *)g);                 // not a buffer: an app that can repaints only what moved
     s_cp.paint();
     nucleo_app_set_gfx(nullptr);
 }

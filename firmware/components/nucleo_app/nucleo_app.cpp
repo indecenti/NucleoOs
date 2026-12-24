@@ -1232,7 +1232,7 @@ void nucleo_app_set_direct_draw(bool on)
     else    nucleo_screen_acquire();
 }
 int  nucleo_app_content_top(void)    { return 0; }
-int  nucleo_app_content_height(void) { return (nucleo_surface_large() && !nucleo_app_is_buffered()) ? (int)d.height() : s_app_fullscreen ? H : (H - HINT); }   // large: no footer there
+int  nucleo_app_content_height(void) { return (nucleo_surface_large() && !nucleo_app_is_buffered() && d.width() > W) ? (int)d.height() : s_app_fullscreen ? H : (H - HINT); }   // large: no footer there
 void nucleo_app_set_keep_awake(bool on) { s_app_keep_awake = on; }
 void nucleo_app_set_fullscreen(bool on)
 {

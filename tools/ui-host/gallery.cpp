@@ -62,7 +62,7 @@ extern "C" bool nucleo_app_two_screens(void) { return g_host.two_screens; }
 extern "C" int  nucleo_app_content_top(void) { return 0; }
 extern "C" int  nucleo_app_content_height(void)
 {
-    if (g_host.large && !nucleo_app_is_buffered()) return d.height();
+    if (g_host.large && !nucleo_app_is_buffered() && d.width() > 240) return d.height();
     return s_fullscreen ? 135 : 135 - 14;
 }
 extern "C" const char *nucleo_app_native_id(const char *id) { return id; }
@@ -205,6 +205,13 @@ static void companion_check(const char *shot)
     lg::companion([] { d.fillScreen(STALE); }, true, false);   // the app gives the canvas away for a while (a download)
     lg::companion(s_app->on_draw, false, false);         // ...and takes it back with the frame it had before
     if (glass_count(false)) printf("gallery-check: %s: companion stale after the app drew it directly\n", shot);
+    if (!strcmp(s_app->id, "recorder")) {                // draws straight to the glass during an AI job: a spinner tick at a time
+        lg::companion(s_app->on_draw, true, true);
+        glass.fillScreen(STALE);
+        lg::companion(s_app->on_draw, true, false);
+        const int left = glass_count(true);
+        if (left < 240 * 135 / 2) printf("gallery-check: %s: direct companion cleared and redrawn whole for a tick (%d px)\n", shot, 240 * 135 - left);
+    }
     g_host.canvas_rows = rows;
     s_glass = nullptr;
 }
