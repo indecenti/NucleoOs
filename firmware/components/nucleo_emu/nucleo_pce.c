@@ -261,7 +261,7 @@ static const uint8_t *rom_page(uint32_t data_off)
     s->last_pg = -1;
     if (data_off >= s->data_bytes) return PG_OPEN;
     const uint32_t tag = data_off >> PG_BITS;
-    if (s->rom_all) return s->rom_all + s->rom_base + (tag << PG_BITS);
+    if (s->rom_all) return ((tag + 1) << PG_BITS) <= s->data_bytes ? s->rom_all + s->rom_base + (tag << PG_BITS) : PG_OPEN;   // a truncated file's last page
     if (tag == s->cur_tag) { s->last_pg = s->cur_pg; return s->cur_buf; }
     int g = find_page(s, tag);
     if (g < 0) {
