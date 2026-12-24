@@ -1884,7 +1884,8 @@ static void play_session(const char *name)
         // Cardputer's printed arrow cluster ; . , / stays live in parallel — it costs nothing and it
         // is the one set of keys the hardware itself labels, so a first-time player finds it blind.
         if (dn('e') || dn(';'))  b |= NUCLEO_GB_UP;
-        if (dn('s') || dn('.'))  b |= NUCLEO_GB_DOWN;
+        const bool fn = (nucleo_kbd_mods() & NK_MOD_FN) != 0;
+        if ((dn('s') && !fn) || dn('.')) b |= NUCLEO_GB_DOWN;   // Fn+S saves the state: it is not a step down
         if (dn('a') || dn(','))  b |= NUCLEO_GB_LEFT;
         if (dn('d') || dn('/'))  b |= NUCLEO_GB_RIGHT;
         if (dn('k'))             b |= NUCLEO_GB_A;
