@@ -4,6 +4,8 @@
 // reading (R still forces absolute, for muscle memory). ADV-only
 // (registered behind nucleo_ui_is_adv). The angle sign mirrors the IMU tilt mapping — flip ROLL_SIGN if
 // a unit reads inverted after a flash. The level MATH is shared with the Livella (nucleo_imu_level).
+// Built in, or (CONFIG_NUCLEO_STORE_GONIOMETER) only as the store's native module, built with NAP_MODULE.
+#if !CONFIG_NUCLEO_STORE_GONIOMETER || defined(NAP_MODULE)
 #include "nucleo_app.h"
 #include "app_ui.h"
 #include "launcher_theme.h"
@@ -350,3 +352,4 @@ extern "C" void nucleo_register_goniometer(void)
     };
     nucleo_app_register(&app);
 }
+#endif  // !CONFIG_NUCLEO_STORE_GONIOMETER || NAP_MODULE

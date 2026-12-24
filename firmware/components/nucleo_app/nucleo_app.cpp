@@ -586,9 +586,19 @@ void nucleo_app_register_builtins(void)
 {
     nucleo_register_anima();                                                    // hoisted to Home top-level (launcher_build_menu); its "Tools" category is ignored
     // Office (time + productivity): clock/chrono/pomodoro/alarm are the time cluster
-    nucleo_register_clock(); nucleo_register_chrono(); nucleo_register_pomodoro(); nucleo_register_alarm(); nucleo_register_calc(); nucleo_register_calendar(); nucleo_register_notepad(); nucleo_register_files();
+    nucleo_register_clock();
+#if !CONFIG_NUCLEO_STORE_CHRONO
+    nucleo_register_chrono();
+#endif
+#if !CONFIG_NUCLEO_STORE_POMODORO
+    nucleo_register_pomodoro();
+#endif
+    nucleo_register_alarm(); nucleo_register_calc(); nucleo_register_calendar(); nucleo_register_notepad(); nucleo_register_files();
     // Tools (everyday gadgets)
-    nucleo_register_weather(); nucleo_register_torch(); nucleo_register_qr(); nucleo_register_ir(); nucleo_register_pixelfix(); nucleo_register_screensaver();
+    nucleo_register_weather(); nucleo_register_torch(); nucleo_register_qr(); nucleo_register_ir(); nucleo_register_screensaver();
+#if !CONFIG_NUCLEO_STORE_PIXELFIX
+    nucleo_register_pixelfix();
+#endif
     // Media
     nucleo_register_radio(); nucleo_register_player();
 #if !CONFIG_NUCLEO_STORE_GBEMU
@@ -647,7 +657,17 @@ void nucleo_app_register_builtins(void)
     nucleo_register_cardler();
 #endif
     // Measure (ADV-only): BMI270 measuring instruments
-    if (nucleo_ui_is_adv()) { nucleo_register_level(); nucleo_register_goniometer(); nucleo_register_pedometer(); }
+    if (nucleo_ui_is_adv()) {
+#if !CONFIG_NUCLEO_STORE_LEVEL
+        nucleo_register_level();
+#endif
+#if !CONFIG_NUCLEO_STORE_GONIOMETER
+        nucleo_register_goniometer();
+#endif
+#if !CONFIG_NUCLEO_STORE_PEDOMETER
+        nucleo_register_pedometer();
+#endif
+    }
     // Connect: the Cardputer as a peripheral or terminal of another machine (USB keyboard/disk, SSH)
     nucleo_register_usbkbd(); nucleo_register_usb(); nucleo_register_keydeck(); nucleo_register_ssh();
     // Messaging: device-to-device / mail

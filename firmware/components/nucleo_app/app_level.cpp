@@ -4,6 +4,8 @@
 // so the press doesn't nudge the reading). Settings let you flip the X/Y axes (fix sign on YOUR unit
 // without a reflash), pick units (°/%), set the "in bolla" tolerance, and hold a reading. ADV-only.
 // Level MATH shared with the Goniometro (nucleo_imu_level → lx,ly = screen-plane gravity, deg = tilt).
+// Built in, or (CONFIG_NUCLEO_STORE_LEVEL) only as the store's native module, built with NAP_MODULE.
+#if !CONFIG_NUCLEO_STORE_LEVEL || defined(NAP_MODULE)
 #include "nucleo_app.h"
 #include "app_ui.h"
 #include "launcher_theme.h"
@@ -451,3 +453,4 @@ extern "C" void nucleo_register_level(void)
     };
     nucleo_app_register(&app);
 }
+#endif  // !CONFIG_NUCLEO_STORE_LEVEL || NAP_MODULE

@@ -5,10 +5,10 @@
     .align 4
     .global nap_abi_level
 nap_abi_level:
-    .word 10
+    .word 11
     .global nap_exports_count
 nap_exports_count:
-    .word 350
+    .word 363
     .global nap_exports
 nap_exports:
     .word .Lnap_n0, THEME_ACC
@@ -19,348 +19,361 @@ nap_exports:
     .word .Lnap_n5, THEME_LINE
     .word .Lnap_n6, THEME_MUTED
     .word .Lnap_n7, _Z11app_ui_listiiiiPFPKciPvES3_PFtiS1_ES1_
-    .word .Lnap_n8, _Z12app_ui_titlePKctS0_
-    .word .Lnap_n9, _Z14game_text_openPKc
-    .word .Lnap_n10, _Z14nucleo_app_gfxv
-    .word .Lnap_n11, _Z15game_text_closev
-    .word .Lnap_n12, _Z18nucleo_app_set_gfxPN4lgfx2v19LovyanGFXE
-    .word .Lnap_n13, _Z21nucleo_screen_releasev
-    .word .Lnap_n14, _Z22nucleo_app_is_bufferedv
-    .word .Lnap_n15, _Z9game_textPKcS0_
-    .word .Lnap_n16, _ZN2lg13settings_listEiiiiiiiPiPFviPNS_7SettingEPvES3_t
-    .word .Lnap_n17, _ZN2lg3barEiiiiit
-    .word .Lnap_n18, _ZN2lg3fitEPcjPKci
-    .word .Lnap_n19, _ZN2lg3tapEicPiS0_
-    .word .Lnap_n20, _ZN2lg4cardEv
-    .word .Lnap_n21, _ZN2lg4fontEi
-    .word .Lnap_n22, _ZN2lg4gameEPFvvEPFviiEPKct
-    .word .Lnap_n23, _ZN2lg4listEiiiiiiiPiPFviiiiibtPvES1_t
-    .word .Lnap_n24, _ZN2lg4tabsEiPKPKciitS1_
-    .word .Lnap_n25, _ZN2lg4wrapEPKciiiii
-    .word .Lnap_n26, _ZN2lg5fieldEiiii
-    .word .Lnap_n27, _ZN2lg5frameEPFvPvES0_iib
-    .word .Lnap_n28, _ZN2lg5panelEiiiit
-    .word .Lnap_n29, _ZN2lg6buttonEiiiiPKcttic
-    .word .Lnap_n30, _ZN2lg6headerEPKcS1_tii
-    .word .Lnap_n31, _ZN2lg7messageEiiiiPKcS1_t
-    .word .Lnap_n32, _ZN2lg7row_tapEiciiPi
-    .word .Lnap_n33, _ZN2lg8row_textEiiiibtPKcS1_t
-    .word .Lnap_n34, _ZN2lg9comp_headEPKct
-    .word .Lnap_n35, _ZN2lg9comp_keysEPKc
-    .word .Lnap_n36, _ZN2lg9text_listEiiiiiiPiPFPKciPvES5_PFtiS3_ES3_ti
-    .word .Lnap_n37, _ZN3gui10text_widthEPKci
-    .word .Lnap_n38, _ZN3gui3mixEtti
-    .word .Lnap_n39, _ZN3gui3rgbEiii
-    .word .Lnap_n40, _ZN3gui4menuERKNS_4MenuEPKPKciiit
-    .word .Lnap_n41, _ZN3gui4textEPKciiiitt
-    .word .Lnap_n42, _ZN3gui5panelEiiiitt
-    .word .Lnap_n43, _ZN3gui5titleEPKcS1_t
-    .word .Lnap_n44, _ZN3gui6dialogEPKcS1_S1_S1_t
-    .word .Lnap_n45, _ZN3gui8menu_keyERNS_4MenuEii
-    .word .Lnap_n46, _ZN3gui9menu_tickERNS_4MenuEi
-    .word .Lnap_n47, _ZN3gui9vgradientEiiiitt
-    .word .Lnap_n48, _ZN4lgfx2v111pixelcopy_tC1EPKvNS0_13color_depth_tES4_bS3_m
-    .word .Lnap_n49, _ZN4lgfx2v112Panel_Sprite12createSpriteEllPNS0_12color_conv_tEb
-    .word .Lnap_n50, _ZN4lgfx2v112Panel_Sprite12deleteSpriteEv
-    .word .Lnap_n51, _ZN4lgfx2v112Panel_Sprite13setColorDepthENS0_13color_depth_tE
-    .word .Lnap_n52, _ZN4lgfx2v112SpriteBuffer5resetEjNS0_16AllocationSourceE
-    .word .Lnap_n53, _ZN4lgfx2v112SpriteBuffer7releaseEv
-    .word .Lnap_n54, _ZN4lgfx2v15fonts13FreeSans9pt7bE
-    .word .Lnap_n55, _ZN4lgfx2v15fonts17FreeSansBold9pt7bE
-    .word .Lnap_n56, _ZN4lgfx2v15fonts18FreeSansBold12pt7bE
-    .word .Lnap_n57, _ZN4lgfx2v15fonts5Font0E
-    .word .Lnap_n58, _ZN4lgfx2v15fonts5Font2E
-    .word .Lnap_n59, _ZN4lgfx2v18LGFXBase10drawCircleElll
-    .word .Lnap_n60, _ZN4lgfx2v18LGFXBase10fillCircleElll
-    .word .Lnap_n61, _ZN4lgfx2v18LGFXBase11drawEllipseEllll
-    .word .Lnap_n62, _ZN4lgfx2v18LGFXBase11draw_stringEPKcllNS0_9textdatum11textdatum_tEPKNS0_5IFontE
-    .word .Lnap_n63, _ZN4lgfx2v18LGFXBase11fillEllipseEllll
-    .word .Lnap_n64, _ZN4lgfx2v18LGFXBase11getClipRectEPlS2_S2_S2_
-    .word .Lnap_n65, _ZN4lgfx2v18LGFXBase11setClipRectEllll
-    .word .Lnap_n66, _ZN4lgfx2v18LGFXBase11setRotationEj
-    .word .Lnap_n67, _ZN4lgfx2v18LGFXBase12drawTriangleEllllll
-    .word .Lnap_n68, _ZN4lgfx2v18LGFXBase12fillTriangleEllllll
-    .word .Lnap_n69, _ZN4lgfx2v18LGFXBase13clearClipRectEv
-    .word .Lnap_n70, _ZN4lgfx2v18LGFXBase13drawFastHLineElll
-    .word .Lnap_n71, _ZN4lgfx2v18LGFXBase13drawFastVLineElll
-    .word .Lnap_n72, _ZN4lgfx2v18LGFXBase13drawRoundRectElllll
-    .word .Lnap_n73, _ZN4lgfx2v18LGFXBase13fillRoundRectElllll
-    .word .Lnap_n74, _ZN4lgfx2v18LGFXBase14drawEllipseArcEllllllff
-    .word .Lnap_n75, _ZN4lgfx2v18LGFXBase14draw_wedgelineEffffffm
-    .word .Lnap_n76, _ZN4lgfx2v18LGFXBase14fillEllipseArcEllllllff
-    .word .Lnap_n77, _ZN4lgfx2v18LGFXBase19fillSmoothRoundRectElllll
-    .word .Lnap_n78, _ZN4lgfx2v18LGFXBase5writeEh
-    .word .Lnap_n79, _ZN4lgfx2v18LGFXBase6printfEPKcz
-    .word .Lnap_n80, _ZN4lgfx2v18LGFXBase7setFontEPKNS0_5IFontE
-    .word .Lnap_n81, _ZN4lgfx2v18LGFXBase8drawLineEllll
-    .word .Lnap_n82, _ZN4lgfx2v18LGFXBase8drawRectEllll
-    .word .Lnap_n83, _ZN4lgfx2v18LGFXBase8fillRectEllll
-    .word .Lnap_n84, _ZN4lgfx2v18LGFXBase9pushImageEllllPNS0_11pixelcopy_tEb
-    .word .Lnap_n85, _ZN4lgfx2v18LGFXBase9textWidthEPKcPKNS0_5IFontE
-    .word .Lnap_n86, _ZNK4lgfx2v112SpriteBuffer7use_dmaEv
-    .word .Lnap_n87, _ZSt7nothrow
-    .word .Lnap_n88, _ZTVN4lgfx2v112Panel_SpriteE
-    .word .Lnap_n89, _ZdaPv
-    .word .Lnap_n90, _ZdlPv
-    .word .Lnap_n91, _ZdlPvj
-    .word .Lnap_n92, _Znaj
-    .word .Lnap_n93, _Znwj
-    .word .Lnap_n94, _ZnwjRKSt9nothrow_t
-    .word .Lnap_n95, __adddf3
-    .word .Lnap_n96, __ashldi3
-    .word .Lnap_n97, __ashrdi3
-    .word .Lnap_n98, __assert_func
-    .word .Lnap_n99, __bswapsi2
-    .word .Lnap_n100, __cxa_guard_acquire
-    .word .Lnap_n101, __cxa_guard_release
-    .word .Lnap_n102, __divdf3
-    .word .Lnap_n103, __divdi3
-    .word .Lnap_n104, __divsf3
-    .word .Lnap_n105, __eqdf2
-    .word .Lnap_n106, __extendsfdf2
-    .word .Lnap_n107, __fixdfdi
-    .word .Lnap_n108, __fixdfsi
-    .word .Lnap_n109, __fixsfdi
-    .word .Lnap_n110, __fixunsdfsi
-    .word .Lnap_n111, __floatdidf
-    .word .Lnap_n112, __floatdisf
-    .word .Lnap_n113, __floatsidf
-    .word .Lnap_n114, __floatundidf
-    .word .Lnap_n115, __floatunsidf
-    .word .Lnap_n116, __gedf2
-    .word .Lnap_n117, __gtdf2
-    .word .Lnap_n118, __ledf2
-    .word .Lnap_n119, __lshrdi3
-    .word .Lnap_n120, __ltdf2
-    .word .Lnap_n121, __moddi3
-    .word .Lnap_n122, __muldf3
-    .word .Lnap_n123, __muldi3
-    .word .Lnap_n124, __nedf2
-    .word .Lnap_n125, __popcountsi2
-    .word .Lnap_n126, __subdf3
-    .word .Lnap_n127, __truncdfsf2
-    .word .Lnap_n128, __udivdi3
-    .word .Lnap_n129, __umoddi3
-    .word .Lnap_n130, __unorddf2
-    .word .Lnap_n131, _ctype_
-    .word .Lnap_n132, abort
-    .word .Lnap_n133, abs
-    .word .Lnap_n134, acosf
-    .word .Lnap_n135, asinf
-    .word .Lnap_n136, atan2f
-    .word .Lnap_n137, atoi
-    .word .Lnap_n138, cJSON_AddArrayToObject
-    .word .Lnap_n139, cJSON_AddBoolToObject
-    .word .Lnap_n140, cJSON_AddItemToArray
-    .word .Lnap_n141, cJSON_AddItemToObject
-    .word .Lnap_n142, cJSON_AddNumberToObject
-    .word .Lnap_n143, cJSON_AddObjectToObject
-    .word .Lnap_n144, cJSON_AddStringToObject
-    .word .Lnap_n145, cJSON_CreateArray
-    .word .Lnap_n146, cJSON_CreateBool
-    .word .Lnap_n147, cJSON_CreateNull
-    .word .Lnap_n148, cJSON_CreateNumber
-    .word .Lnap_n149, cJSON_CreateObject
-    .word .Lnap_n150, cJSON_CreateString
-    .word .Lnap_n151, cJSON_Delete
-    .word .Lnap_n152, cJSON_DeleteItemFromArray
-    .word .Lnap_n153, cJSON_DetachItemFromArray
-    .word .Lnap_n154, cJSON_Duplicate
-    .word .Lnap_n155, cJSON_GetArrayItem
-    .word .Lnap_n156, cJSON_GetArraySize
-    .word .Lnap_n157, cJSON_GetObjectItem
-    .word .Lnap_n158, cJSON_GetObjectItemCaseSensitive
-    .word .Lnap_n159, cJSON_GetStringValue
-    .word .Lnap_n160, cJSON_IsArray
-    .word .Lnap_n161, cJSON_IsNumber
-    .word .Lnap_n162, cJSON_IsObject
-    .word .Lnap_n163, cJSON_IsString
-    .word .Lnap_n164, cJSON_IsTrue
-    .word .Lnap_n165, cJSON_Parse
-    .word .Lnap_n166, cJSON_ParseWithLength
-    .word .Lnap_n167, cJSON_PrintUnformatted
-    .word .Lnap_n168, cJSON_free
-    .word .Lnap_n169, calloc
-    .word .Lnap_n170, ceilf
-    .word .Lnap_n171, closedir
-    .word .Lnap_n172, cosf
-    .word .Lnap_n173, esp_log_timestamp
-    .word .Lnap_n174, esp_log_write
-    .word .Lnap_n175, esp_random
-    .word .Lnap_n176, esp_task_wdt_reset
-    .word .Lnap_n177, esp_timer_get_time
-    .word .Lnap_n178, expf
-    .word .Lnap_n179, fabsf
-    .word .Lnap_n180, fclose
-    .word .Lnap_n181, fflush
-    .word .Lnap_n182, fgetc
-    .word .Lnap_n183, fgets
-    .word .Lnap_n184, floorf
-    .word .Lnap_n185, fmaxf
-    .word .Lnap_n186, fminf
-    .word .Lnap_n187, fmodf
-    .word .Lnap_n188, fopen
-    .word .Lnap_n189, fprintf
-    .word .Lnap_n190, fputc
-    .word .Lnap_n191, fputs
-    .word .Lnap_n192, fread
-    .word .Lnap_n193, free
-    .word .Lnap_n194, fseek
-    .word .Lnap_n195, ftell
-    .word .Lnap_n196, fwrite
-    .word .Lnap_n197, heap_caps_get_free_size
-    .word .Lnap_n198, heap_caps_get_largest_free_block
-    .word .Lnap_n199, heap_caps_malloc
-    .word .Lnap_n200, localtime_r
-    .word .Lnap_n201, log10f
-    .word .Lnap_n202, logf
-    .word .Lnap_n203, longjmp
-    .word .Lnap_n204, lroundf
-    .word .Lnap_n205, malloc
-    .word .Lnap_n206, memchr
-    .word .Lnap_n207, memcmp
-    .word .Lnap_n208, memcpy
-    .word .Lnap_n209, memmove
-    .word .Lnap_n210, memset
-    .word .Lnap_n211, mkdir
-    .word .Lnap_n212, nucleo_anima_solo_active
-    .word .Lnap_n213, nucleo_app_brightness
-    .word .Lnap_n214, nucleo_app_content_height
-    .word .Lnap_n215, nucleo_app_content_top
-    .word .Lnap_n216, nucleo_app_exit
-    .word .Lnap_n217, nucleo_app_exit_to
-    .word .Lnap_n218, nucleo_app_force_repaint
-    .word .Lnap_n219, nucleo_native_capture_register
-    .word .Lnap_n220, nucleo_app_release_buffers
-    .word .Lnap_n221, nucleo_app_request_draw
-    .word .Lnap_n222, nucleo_app_set_back_handler
-    .word .Lnap_n223, nucleo_app_set_direct_draw
-    .word .Lnap_n224, nucleo_app_set_fullscreen
-    .word .Lnap_n225, nucleo_app_set_hint
-    .word .Lnap_n226, nucleo_app_set_keep_awake
-    .word .Lnap_n227, nucleo_app_set_poll_handler
-    .word .Lnap_n228, nucleo_app_set_ptt_handler
-    .word .Lnap_n229, nucleo_app_set_tab_handler
-    .word .Lnap_n230, nucleo_app_take_open_file
-    .word .Lnap_n231, nucleo_app_two_screens
-    .word .Lnap_n232, nucleo_audio_is_muted
-    .word .Lnap_n233, nucleo_audio_is_playing
-    .word .Lnap_n234, nucleo_audio_pcm_close
-    .word .Lnap_n235, nucleo_audio_pcm_open
-    .word .Lnap_n236, nucleo_audio_pcm_open_ex
-    .word .Lnap_n237, nucleo_audio_pcm_write
-    .word .Lnap_n238, nucleo_audio_play
-    .word .Lnap_n239, nucleo_audio_set_volume
-    .word .Lnap_n240, nucleo_audio_stop
-    .word .Lnap_n241, nucleo_audio_tone
-    .word .Lnap_n242, nucleo_audio_volume
-    .word .Lnap_n243, nucleo_ble_radio_present
-    .word .Lnap_n244, nucleo_cowork_run
-    .word .Lnap_n245, nucleo_cowork_stop
-    .word .Lnap_n246, nucleo_cowork_wait
-    .word .Lnap_n247, nucleo_exclusive_active
-    .word .Lnap_n248, nucleo_exclusive_exit
-    .word .Lnap_n249, nucleo_extdisp_hud_overlay
-    .word .Lnap_n250, nucleo_extdisp_internal_gfx
-    .word .Lnap_n251, nucleo_extdisp_screen_row
-    .word .Lnap_n252, nucleo_extdisp_screen_size
-    .word .Lnap_n253, nucleo_imu_energy
-    .word .Lnap_n254, nucleo_imu_gravity_screen
-    .word .Lnap_n255, nucleo_imu_motion
-    .word .Lnap_n256, nucleo_imu_present
-    .word .Lnap_n257, nucleo_imu_recenter
-    .word .Lnap_n258, nucleo_imu_sample
-    .word .Lnap_n259, nucleo_imu_tilt
-    .word .Lnap_n260, nucleo_kbd_char_down
-    .word .Lnap_n261, nucleo_kbd_mods
-    .word .Lnap_n262, nucleo_kbd_read
-    .word .Lnap_n263, nucleo_llm_busy
-    .word .Lnap_n264, nucleo_llm_cancel
-    .word .Lnap_n265, nucleo_llm_config
-    .word .Lnap_n266, nucleo_llm_read
-    .word .Lnap_n267, nucleo_llm_start
-    .word .Lnap_n268, nucleo_llm_status
-    .word .Lnap_n269, nucleo_mic_close
-    .word .Lnap_n270, nucleo_mic_level
-    .word .Lnap_n271, nucleo_mic_open
-    .word .Lnap_n272, nucleo_mic_read
-    .word .Lnap_n273, nucleo_power_battery_pct
-    .word .Lnap_n274, nucleo_power_perf_begin
-    .word .Lnap_n275, nucleo_power_perf_end
-    .word .Lnap_n276, nucleo_prefs_save
-    .word .Lnap_n277, nucleo_rom_map
-    .word .Lnap_n278, nucleo_rom_unmap
-    .word .Lnap_n279, nucleo_secret_get
-    .word .Lnap_n280, nucleo_secret_set
-    .word .Lnap_n281, nucleo_setup_mode
-    .word .Lnap_n282, nucleo_surface_large
-    .word .Lnap_n283, nucleo_surface_large_ok
-    .word .Lnap_n284, nucleo_surface_set_large
-    .word .Lnap_n285, nucleo_tcp_close
-    .word .Lnap_n286, nucleo_tcp_connect
-    .word .Lnap_n287, nucleo_tcp_connect_tls
-    .word .Lnap_n288, nucleo_tcp_network_up
-    .word .Lnap_n289, nucleo_tcp_readable
-    .word .Lnap_n290, nucleo_tcp_recv
-    .word .Lnap_n291, nucleo_tcp_send
-    .word .Lnap_n292, nucleo_touch_add
-    .word .Lnap_n293, nucleo_touch_add_pad
-    .word .Lnap_n294, nucleo_touch_add_scroll
-    .word .Lnap_n295, nucleo_touch_clear
-    .word .Lnap_n296, nucleo_touch_commit
-    .word .Lnap_n297, nucleo_touch_last
-    .word .Lnap_n298, nucleo_touch_raw
-    .word .Lnap_n299, nucleo_touch_raw_read
-    .word .Lnap_n300, nucleo_tr5
-    .word .Lnap_n301, nucleo_ui_is_adv
-    .word .Lnap_n302, nucleo_ui_panel_size
-    .word .Lnap_n303, nucleo_ui_read_row
-    .word .Lnap_n304, opendir
-    .word .Lnap_n305, pnet_channel
-    .word .Lnap_n306, pnet_name
-    .word .Lnap_n307, pnet_recv
-    .word .Lnap_n308, pnet_send
-    .word .Lnap_n309, pnet_start
-    .word .Lnap_n310, pnet_stop
-    .word .Lnap_n311, powf
-    .word .Lnap_n312, qsort
-    .word .Lnap_n313, readdir
-    .word .Lnap_n314, realloc
-    .word .Lnap_n315, remove
-    .word .Lnap_n316, rename
-    .word .Lnap_n317, rewind
-    .word .Lnap_n318, roundf
-    .word .Lnap_n319, setjmp
-    .word .Lnap_n320, sinf
-    .word .Lnap_n321, snprintf
-    .word .Lnap_n322, sqrtf
-    .word .Lnap_n323, sscanf
-    .word .Lnap_n324, stat
-    .word .Lnap_n325, strcasecmp
-    .word .Lnap_n326, strcasestr
-    .word .Lnap_n327, strcat
-    .word .Lnap_n328, strchr
-    .word .Lnap_n329, strcmp
-    .word .Lnap_n330, strcpy
-    .word .Lnap_n331, strlen
-    .word .Lnap_n332, strncasecmp
-    .word .Lnap_n333, strncat
-    .word .Lnap_n334, strncmp
-    .word .Lnap_n335, strncpy
-    .word .Lnap_n336, strrchr
-    .word .Lnap_n337, strstr
-    .word .Lnap_n338, strtof
-    .word .Lnap_n339, strtol
-    .word .Lnap_n340, strtoul
-    .word .Lnap_n341, tanf
-    .word .Lnap_n342, time
-    .word .Lnap_n343, tinfl_decompress
-    .word .Lnap_n344, tolower
-    .word .Lnap_n345, toupper
-    .word .Lnap_n346, unlink
-    .word .Lnap_n347, vTaskDelay
-    .word .Lnap_n348, vfprintf
-    .word .Lnap_n349, vsnprintf
+    .word .Lnap_n8, _Z11app_ui_stepif
+    .word .Lnap_n9, _Z11app_ui_tabsiPKPKciit
+    .word .Lnap_n10, _Z12app_ui_titlePKctS0_
+    .word .Lnap_n11, _Z14game_text_openPKc
+    .word .Lnap_n12, _Z14nucleo_app_gfxv
+    .word .Lnap_n13, _Z15app_ui_list_keyicPiiPFPKciPvES2_
+    .word .Lnap_n14, _Z15game_text_closev
+    .word .Lnap_n15, _Z16app_ui_frame_duePxi
+    .word .Lnap_n16, _Z18nucleo_app_set_gfxPN4lgfx2v19LovyanGFXE
+    .word .Lnap_n17, _Z21nucleo_screen_releasev
+    .word .Lnap_n18, _Z22nucleo_app_is_bufferedv
+    .word .Lnap_n19, _Z9game_textPKcS0_
+    .word .Lnap_n20, _ZN2lg13settings_listEiiiiiiiPiPFviPNS_7SettingEPvES3_t
+    .word .Lnap_n21, _ZN2lg3barEiiiiit
+    .word .Lnap_n22, _ZN2lg3fitEPcjPKci
+    .word .Lnap_n23, _ZN2lg3tapEicPiS0_
+    .word .Lnap_n24, _ZN2lg4cardEv
+    .word .Lnap_n25, _ZN2lg4fontEi
+    .word .Lnap_n26, _ZN2lg4gameEPFvvEPFviiEPKct
+    .word .Lnap_n27, _ZN2lg4listEiiiiiiiPiPFviiiiibtPvES1_t
+    .word .Lnap_n28, _ZN2lg4tabsEiPKPKciitS1_
+    .word .Lnap_n29, _ZN2lg4wrapEPKciiiii
+    .word .Lnap_n30, _ZN2lg5fieldEiiii
+    .word .Lnap_n31, _ZN2lg5frameEPFvPvES0_iib
+    .word .Lnap_n32, _ZN2lg5panelEiiiit
+    .word .Lnap_n33, _ZN2lg6buttonEiiiiPKcttic
+    .word .Lnap_n34, _ZN2lg6headerEPKcS1_tii
+    .word .Lnap_n35, _ZN2lg7messageEiiiiPKcS1_t
+    .word .Lnap_n36, _ZN2lg7row_tapEiciiPi
+    .word .Lnap_n37, _ZN2lg7settingEiiiiRKNS_7SettingEbt
+    .word .Lnap_n38, _ZN2lg8row_textEiiiibtPKcS1_t
+    .word .Lnap_n39, _ZN2lg9comp_headEPKct
+    .word .Lnap_n40, _ZN2lg9comp_keysEPKc
+    .word .Lnap_n41, _ZN2lg9text_listEiiiiiiPiPFPKciPvES5_PFtiS3_ES3_ti
+    .word .Lnap_n42, _ZN3gui10text_widthEPKci
+    .word .Lnap_n43, _ZN3gui3mixEtti
+    .word .Lnap_n44, _ZN3gui3rgbEiii
+    .word .Lnap_n45, _ZN3gui4menuERKNS_4MenuEPKPKciiit
+    .word .Lnap_n46, _ZN3gui4textEPKciiiitt
+    .word .Lnap_n47, _ZN3gui5panelEiiiitt
+    .word .Lnap_n48, _ZN3gui5titleEPKcS1_t
+    .word .Lnap_n49, _ZN3gui6dialogEPKcS1_S1_S1_t
+    .word .Lnap_n50, _ZN3gui8menu_keyERNS_4MenuEii
+    .word .Lnap_n51, _ZN3gui9menu_tickERNS_4MenuEi
+    .word .Lnap_n52, _ZN3gui9vgradientEiiiitt
+    .word .Lnap_n53, _ZN4lgfx2v111pixelcopy_tC1EPKvNS0_13color_depth_tES4_bS3_m
+    .word .Lnap_n54, _ZN4lgfx2v112Panel_Sprite12createSpriteEllPNS0_12color_conv_tEb
+    .word .Lnap_n55, _ZN4lgfx2v112Panel_Sprite12deleteSpriteEv
+    .word .Lnap_n56, _ZN4lgfx2v112Panel_Sprite13setColorDepthENS0_13color_depth_tE
+    .word .Lnap_n57, _ZN4lgfx2v112SpriteBuffer5resetEjNS0_16AllocationSourceE
+    .word .Lnap_n58, _ZN4lgfx2v112SpriteBuffer7releaseEv
+    .word .Lnap_n59, _ZN4lgfx2v15fonts13FreeSans9pt7bE
+    .word .Lnap_n60, _ZN4lgfx2v15fonts17FreeSansBold9pt7bE
+    .word .Lnap_n61, _ZN4lgfx2v15fonts18FreeSansBold12pt7bE
+    .word .Lnap_n62, _ZN4lgfx2v15fonts5Font0E
+    .word .Lnap_n63, _ZN4lgfx2v15fonts5Font2E
+    .word .Lnap_n64, _ZN4lgfx2v15fonts5Font7E
+    .word .Lnap_n65, _ZN4lgfx2v18LGFXBase10drawCircleElll
+    .word .Lnap_n66, _ZN4lgfx2v18LGFXBase10fillCircleElll
+    .word .Lnap_n67, _ZN4lgfx2v18LGFXBase11drawEllipseEllll
+    .word .Lnap_n68, _ZN4lgfx2v18LGFXBase11draw_stringEPKcllNS0_9textdatum11textdatum_tEPKNS0_5IFontE
+    .word .Lnap_n69, _ZN4lgfx2v18LGFXBase11fillEllipseEllll
+    .word .Lnap_n70, _ZN4lgfx2v18LGFXBase11getClipRectEPlS2_S2_S2_
+    .word .Lnap_n71, _ZN4lgfx2v18LGFXBase11setClipRectEllll
+    .word .Lnap_n72, _ZN4lgfx2v18LGFXBase11setRotationEj
+    .word .Lnap_n73, _ZN4lgfx2v18LGFXBase12drawTriangleEllllll
+    .word .Lnap_n74, _ZN4lgfx2v18LGFXBase12fillTriangleEllllll
+    .word .Lnap_n75, _ZN4lgfx2v18LGFXBase13clearClipRectEv
+    .word .Lnap_n76, _ZN4lgfx2v18LGFXBase13drawFastHLineElll
+    .word .Lnap_n77, _ZN4lgfx2v18LGFXBase13drawFastVLineElll
+    .word .Lnap_n78, _ZN4lgfx2v18LGFXBase13drawRoundRectElllll
+    .word .Lnap_n79, _ZN4lgfx2v18LGFXBase13fillRoundRectElllll
+    .word .Lnap_n80, _ZN4lgfx2v18LGFXBase14drawEllipseArcEllllllff
+    .word .Lnap_n81, _ZN4lgfx2v18LGFXBase14draw_wedgelineEffffffm
+    .word .Lnap_n82, _ZN4lgfx2v18LGFXBase14fillEllipseArcEllllllff
+    .word .Lnap_n83, _ZN4lgfx2v18LGFXBase19fillSmoothRoundRectElllll
+    .word .Lnap_n84, _ZN4lgfx2v18LGFXBase5writeEh
+    .word .Lnap_n85, _ZN4lgfx2v18LGFXBase6printfEPKcz
+    .word .Lnap_n86, _ZN4lgfx2v18LGFXBase7setFontEPKNS0_5IFontE
+    .word .Lnap_n87, _ZN4lgfx2v18LGFXBase8drawLineEllll
+    .word .Lnap_n88, _ZN4lgfx2v18LGFXBase8drawRectEllll
+    .word .Lnap_n89, _ZN4lgfx2v18LGFXBase8fillRectEllll
+    .word .Lnap_n90, _ZN4lgfx2v18LGFXBase9pushImageEllllPNS0_11pixelcopy_tEb
+    .word .Lnap_n91, _ZN4lgfx2v18LGFXBase9textWidthEPKcPKNS0_5IFontE
+    .word .Lnap_n92, _ZNK4lgfx2v112SpriteBuffer7use_dmaEv
+    .word .Lnap_n93, _ZSt7nothrow
+    .word .Lnap_n94, _ZTVN4lgfx2v112Panel_SpriteE
+    .word .Lnap_n95, _ZdaPv
+    .word .Lnap_n96, _ZdlPv
+    .word .Lnap_n97, _ZdlPvj
+    .word .Lnap_n98, _Znaj
+    .word .Lnap_n99, _Znwj
+    .word .Lnap_n100, _ZnwjRKSt9nothrow_t
+    .word .Lnap_n101, __adddf3
+    .word .Lnap_n102, __ashldi3
+    .word .Lnap_n103, __ashrdi3
+    .word .Lnap_n104, __assert_func
+    .word .Lnap_n105, __bswapsi2
+    .word .Lnap_n106, __cxa_guard_acquire
+    .word .Lnap_n107, __cxa_guard_release
+    .word .Lnap_n108, __divdf3
+    .word .Lnap_n109, __divdi3
+    .word .Lnap_n110, __divsf3
+    .word .Lnap_n111, __eqdf2
+    .word .Lnap_n112, __extendsfdf2
+    .word .Lnap_n113, __fixdfdi
+    .word .Lnap_n114, __fixdfsi
+    .word .Lnap_n115, __fixsfdi
+    .word .Lnap_n116, __fixunsdfsi
+    .word .Lnap_n117, __floatdidf
+    .word .Lnap_n118, __floatdisf
+    .word .Lnap_n119, __floatsidf
+    .word .Lnap_n120, __floatundidf
+    .word .Lnap_n121, __floatunsidf
+    .word .Lnap_n122, __gedf2
+    .word .Lnap_n123, __gtdf2
+    .word .Lnap_n124, __ledf2
+    .word .Lnap_n125, __lshrdi3
+    .word .Lnap_n126, __ltdf2
+    .word .Lnap_n127, __moddi3
+    .word .Lnap_n128, __muldf3
+    .word .Lnap_n129, __muldi3
+    .word .Lnap_n130, __nedf2
+    .word .Lnap_n131, __popcountsi2
+    .word .Lnap_n132, __subdf3
+    .word .Lnap_n133, __truncdfsf2
+    .word .Lnap_n134, __udivdi3
+    .word .Lnap_n135, __umoddi3
+    .word .Lnap_n136, __unorddf2
+    .word .Lnap_n137, _ctype_
+    .word .Lnap_n138, abort
+    .word .Lnap_n139, abs
+    .word .Lnap_n140, acosf
+    .word .Lnap_n141, asinf
+    .word .Lnap_n142, atan2f
+    .word .Lnap_n143, atoi
+    .word .Lnap_n144, cJSON_AddArrayToObject
+    .word .Lnap_n145, cJSON_AddBoolToObject
+    .word .Lnap_n146, cJSON_AddItemToArray
+    .word .Lnap_n147, cJSON_AddItemToObject
+    .word .Lnap_n148, cJSON_AddNumberToObject
+    .word .Lnap_n149, cJSON_AddObjectToObject
+    .word .Lnap_n150, cJSON_AddStringToObject
+    .word .Lnap_n151, cJSON_CreateArray
+    .word .Lnap_n152, cJSON_CreateBool
+    .word .Lnap_n153, cJSON_CreateNull
+    .word .Lnap_n154, cJSON_CreateNumber
+    .word .Lnap_n155, cJSON_CreateObject
+    .word .Lnap_n156, cJSON_CreateString
+    .word .Lnap_n157, cJSON_Delete
+    .word .Lnap_n158, cJSON_DeleteItemFromArray
+    .word .Lnap_n159, cJSON_DetachItemFromArray
+    .word .Lnap_n160, cJSON_Duplicate
+    .word .Lnap_n161, cJSON_GetArrayItem
+    .word .Lnap_n162, cJSON_GetArraySize
+    .word .Lnap_n163, cJSON_GetObjectItem
+    .word .Lnap_n164, cJSON_GetObjectItemCaseSensitive
+    .word .Lnap_n165, cJSON_GetStringValue
+    .word .Lnap_n166, cJSON_IsArray
+    .word .Lnap_n167, cJSON_IsNumber
+    .word .Lnap_n168, cJSON_IsObject
+    .word .Lnap_n169, cJSON_IsString
+    .word .Lnap_n170, cJSON_IsTrue
+    .word .Lnap_n171, cJSON_Parse
+    .word .Lnap_n172, cJSON_ParseWithLength
+    .word .Lnap_n173, cJSON_PrintUnformatted
+    .word .Lnap_n174, cJSON_free
+    .word .Lnap_n175, calloc
+    .word .Lnap_n176, ceilf
+    .word .Lnap_n177, closedir
+    .word .Lnap_n178, cosf
+    .word .Lnap_n179, esp_log_timestamp
+    .word .Lnap_n180, esp_log_write
+    .word .Lnap_n181, esp_random
+    .word .Lnap_n182, esp_task_wdt_reset
+    .word .Lnap_n183, esp_timer_get_time
+    .word .Lnap_n184, expf
+    .word .Lnap_n185, fabsf
+    .word .Lnap_n186, fclose
+    .word .Lnap_n187, fflush
+    .word .Lnap_n188, fgetc
+    .word .Lnap_n189, fgets
+    .word .Lnap_n190, floorf
+    .word .Lnap_n191, fmaxf
+    .word .Lnap_n192, fminf
+    .word .Lnap_n193, fmodf
+    .word .Lnap_n194, fopen
+    .word .Lnap_n195, fprintf
+    .word .Lnap_n196, fputc
+    .word .Lnap_n197, fputs
+    .word .Lnap_n198, fread
+    .word .Lnap_n199, free
+    .word .Lnap_n200, fseek
+    .word .Lnap_n201, ftell
+    .word .Lnap_n202, fwrite
+    .word .Lnap_n203, heap_caps_get_free_size
+    .word .Lnap_n204, heap_caps_get_largest_free_block
+    .word .Lnap_n205, heap_caps_malloc
+    .word .Lnap_n206, localtime_r
+    .word .Lnap_n207, log10f
+    .word .Lnap_n208, logf
+    .word .Lnap_n209, longjmp
+    .word .Lnap_n210, lroundf
+    .word .Lnap_n211, malloc
+    .word .Lnap_n212, memchr
+    .word .Lnap_n213, memcmp
+    .word .Lnap_n214, memcpy
+    .word .Lnap_n215, memmove
+    .word .Lnap_n216, memset
+    .word .Lnap_n217, mkdir
+    .word .Lnap_n218, nucleo_anima_solo_active
+    .word .Lnap_n219, nucleo_app_brightness
+    .word .Lnap_n220, nucleo_app_content_height
+    .word .Lnap_n221, nucleo_app_content_top
+    .word .Lnap_n222, nucleo_app_exit
+    .word .Lnap_n223, nucleo_app_exit_to
+    .word .Lnap_n224, nucleo_app_force_repaint
+    .word .Lnap_n225, nucleo_native_capture_register
+    .word .Lnap_n226, nucleo_app_release_buffers
+    .word .Lnap_n227, nucleo_app_request_draw
+    .word .Lnap_n228, nucleo_app_set_back_handler
+    .word .Lnap_n229, nucleo_app_set_direct_draw
+    .word .Lnap_n230, nucleo_app_set_fullscreen
+    .word .Lnap_n231, nucleo_app_set_hint
+    .word .Lnap_n232, nucleo_app_set_keep_awake
+    .word .Lnap_n233, nucleo_app_set_poll_handler
+    .word .Lnap_n234, nucleo_app_set_ptt_handler
+    .word .Lnap_n235, nucleo_app_set_tab_handler
+    .word .Lnap_n236, nucleo_app_take_open_file
+    .word .Lnap_n237, nucleo_app_two_screens
+    .word .Lnap_n238, nucleo_audio_is_muted
+    .word .Lnap_n239, nucleo_audio_is_playing
+    .word .Lnap_n240, nucleo_audio_pcm_close
+    .word .Lnap_n241, nucleo_audio_pcm_open
+    .word .Lnap_n242, nucleo_audio_pcm_open_ex
+    .word .Lnap_n243, nucleo_audio_pcm_write
+    .word .Lnap_n244, nucleo_audio_play
+    .word .Lnap_n245, nucleo_audio_set_volume
+    .word .Lnap_n246, nucleo_audio_stop
+    .word .Lnap_n247, nucleo_audio_tone
+    .word .Lnap_n248, nucleo_audio_volume
+    .word .Lnap_n249, nucleo_ble_radio_present
+    .word .Lnap_n250, nucleo_cowork_run
+    .word .Lnap_n251, nucleo_cowork_stop
+    .word .Lnap_n252, nucleo_cowork_wait
+    .word .Lnap_n253, nucleo_exclusive_active
+    .word .Lnap_n254, nucleo_exclusive_exit
+    .word .Lnap_n255, nucleo_extdisp_hud_overlay
+    .word .Lnap_n256, nucleo_extdisp_internal_gfx
+    .word .Lnap_n257, nucleo_extdisp_screen_row
+    .word .Lnap_n258, nucleo_extdisp_screen_size
+    .word .Lnap_n259, nucleo_i18n_lang
+    .word .Lnap_n260, nucleo_imu_debug
+    .word .Lnap_n261, nucleo_imu_energy
+    .word .Lnap_n262, nucleo_imu_gravity_screen
+    .word .Lnap_n263, nucleo_imu_level
+    .word .Lnap_n264, nucleo_imu_motion
+    .word .Lnap_n265, nucleo_imu_present
+    .word .Lnap_n266, nucleo_imu_recenter
+    .word .Lnap_n267, nucleo_imu_sample
+    .word .Lnap_n268, nucleo_imu_steps
+    .word .Lnap_n269, nucleo_imu_steps_reset
+    .word .Lnap_n270, nucleo_imu_tilt
+    .word .Lnap_n271, nucleo_kbd_char_down
+    .word .Lnap_n272, nucleo_kbd_mods
+    .word .Lnap_n273, nucleo_kbd_read
+    .word .Lnap_n274, nucleo_llm_busy
+    .word .Lnap_n275, nucleo_llm_cancel
+    .word .Lnap_n276, nucleo_llm_config
+    .word .Lnap_n277, nucleo_llm_read
+    .word .Lnap_n278, nucleo_llm_start
+    .word .Lnap_n279, nucleo_llm_status
+    .word .Lnap_n280, nucleo_mic_close
+    .word .Lnap_n281, nucleo_mic_level
+    .word .Lnap_n282, nucleo_mic_open
+    .word .Lnap_n283, nucleo_mic_read
+    .word .Lnap_n284, nucleo_notify_emit
+    .word .Lnap_n285, nucleo_power_battery_pct
+    .word .Lnap_n286, nucleo_power_perf_begin
+    .word .Lnap_n287, nucleo_power_perf_end
+    .word .Lnap_n288, nucleo_prefs_save
+    .word .Lnap_n289, nucleo_rom_map
+    .word .Lnap_n290, nucleo_rom_unmap
+    .word .Lnap_n291, nucleo_secret_get
+    .word .Lnap_n292, nucleo_secret_set
+    .word .Lnap_n293, nucleo_setup_mode
+    .word .Lnap_n294, nucleo_surface_large
+    .word .Lnap_n295, nucleo_surface_large_ok
+    .word .Lnap_n296, nucleo_surface_set_large
+    .word .Lnap_n297, nucleo_tcp_close
+    .word .Lnap_n298, nucleo_tcp_connect
+    .word .Lnap_n299, nucleo_tcp_connect_tls
+    .word .Lnap_n300, nucleo_tcp_network_up
+    .word .Lnap_n301, nucleo_tcp_readable
+    .word .Lnap_n302, nucleo_tcp_recv
+    .word .Lnap_n303, nucleo_tcp_send
+    .word .Lnap_n304, nucleo_touch_add
+    .word .Lnap_n305, nucleo_touch_add_pad
+    .word .Lnap_n306, nucleo_touch_add_scroll
+    .word .Lnap_n307, nucleo_touch_clear
+    .word .Lnap_n308, nucleo_touch_commit
+    .word .Lnap_n309, nucleo_touch_last
+    .word .Lnap_n310, nucleo_touch_raw
+    .word .Lnap_n311, nucleo_touch_raw_read
+    .word .Lnap_n312, nucleo_tr
+    .word .Lnap_n313, nucleo_tr5
+    .word .Lnap_n314, nucleo_ui_is_adv
+    .word .Lnap_n315, nucleo_ui_panel_size
+    .word .Lnap_n316, nucleo_ui_read_row
+    .word .Lnap_n317, opendir
+    .word .Lnap_n318, pnet_channel
+    .word .Lnap_n319, pnet_name
+    .word .Lnap_n320, pnet_recv
+    .word .Lnap_n321, pnet_send
+    .word .Lnap_n322, pnet_start
+    .word .Lnap_n323, pnet_stop
+    .word .Lnap_n324, powf
+    .word .Lnap_n325, qsort
+    .word .Lnap_n326, readdir
+    .word .Lnap_n327, realloc
+    .word .Lnap_n328, remove
+    .word .Lnap_n329, rename
+    .word .Lnap_n330, rewind
+    .word .Lnap_n331, roundf
+    .word .Lnap_n332, setjmp
+    .word .Lnap_n333, sinf
+    .word .Lnap_n334, snprintf
+    .word .Lnap_n335, sqrtf
+    .word .Lnap_n336, sscanf
+    .word .Lnap_n337, stat
+    .word .Lnap_n338, strcasecmp
+    .word .Lnap_n339, strcasestr
+    .word .Lnap_n340, strcat
+    .word .Lnap_n341, strchr
+    .word .Lnap_n342, strcmp
+    .word .Lnap_n343, strcpy
+    .word .Lnap_n344, strlen
+    .word .Lnap_n345, strncasecmp
+    .word .Lnap_n346, strncat
+    .word .Lnap_n347, strncmp
+    .word .Lnap_n348, strncpy
+    .word .Lnap_n349, strrchr
+    .word .Lnap_n350, strstr
+    .word .Lnap_n351, strtof
+    .word .Lnap_n352, strtol
+    .word .Lnap_n353, strtoul
+    .word .Lnap_n354, tanf
+    .word .Lnap_n355, time
+    .word .Lnap_n356, tinfl_decompress
+    .word .Lnap_n357, tolower
+    .word .Lnap_n358, toupper
+    .word .Lnap_n359, unlink
+    .word .Lnap_n360, vTaskDelay
+    .word .Lnap_n361, vfprintf
+    .word .Lnap_n362, vsnprintf
 
     .section .rodata.nap_export_names, "aMS", @progbits, 1
 .Lnap_n0: .asciz "THEME_ACC"
@@ -371,345 +384,358 @@ nap_exports:
 .Lnap_n5: .asciz "THEME_LINE"
 .Lnap_n6: .asciz "THEME_MUTED"
 .Lnap_n7: .asciz "_Z11app_ui_listiiiiPFPKciPvES3_PFtiS1_ES1_"
-.Lnap_n8: .asciz "_Z12app_ui_titlePKctS0_"
-.Lnap_n9: .asciz "_Z14game_text_openPKc"
-.Lnap_n10: .asciz "_Z14nucleo_app_gfxv"
-.Lnap_n11: .asciz "_Z15game_text_closev"
-.Lnap_n12: .asciz "_Z18nucleo_app_set_gfxPN4lgfx2v19LovyanGFXE"
-.Lnap_n13: .asciz "_Z21nucleo_screen_releasev"
-.Lnap_n14: .asciz "_Z22nucleo_app_is_bufferedv"
-.Lnap_n15: .asciz "_Z9game_textPKcS0_"
-.Lnap_n16: .asciz "_ZN2lg13settings_listEiiiiiiiPiPFviPNS_7SettingEPvES3_t"
-.Lnap_n17: .asciz "_ZN2lg3barEiiiiit"
-.Lnap_n18: .asciz "_ZN2lg3fitEPcjPKci"
-.Lnap_n19: .asciz "_ZN2lg3tapEicPiS0_"
-.Lnap_n20: .asciz "_ZN2lg4cardEv"
-.Lnap_n21: .asciz "_ZN2lg4fontEi"
-.Lnap_n22: .asciz "_ZN2lg4gameEPFvvEPFviiEPKct"
-.Lnap_n23: .asciz "_ZN2lg4listEiiiiiiiPiPFviiiiibtPvES1_t"
-.Lnap_n24: .asciz "_ZN2lg4tabsEiPKPKciitS1_"
-.Lnap_n25: .asciz "_ZN2lg4wrapEPKciiiii"
-.Lnap_n26: .asciz "_ZN2lg5fieldEiiii"
-.Lnap_n27: .asciz "_ZN2lg5frameEPFvPvES0_iib"
-.Lnap_n28: .asciz "_ZN2lg5panelEiiiit"
-.Lnap_n29: .asciz "_ZN2lg6buttonEiiiiPKcttic"
-.Lnap_n30: .asciz "_ZN2lg6headerEPKcS1_tii"
-.Lnap_n31: .asciz "_ZN2lg7messageEiiiiPKcS1_t"
-.Lnap_n32: .asciz "_ZN2lg7row_tapEiciiPi"
-.Lnap_n33: .asciz "_ZN2lg8row_textEiiiibtPKcS1_t"
-.Lnap_n34: .asciz "_ZN2lg9comp_headEPKct"
-.Lnap_n35: .asciz "_ZN2lg9comp_keysEPKc"
-.Lnap_n36: .asciz "_ZN2lg9text_listEiiiiiiPiPFPKciPvES5_PFtiS3_ES3_ti"
-.Lnap_n37: .asciz "_ZN3gui10text_widthEPKci"
-.Lnap_n38: .asciz "_ZN3gui3mixEtti"
-.Lnap_n39: .asciz "_ZN3gui3rgbEiii"
-.Lnap_n40: .asciz "_ZN3gui4menuERKNS_4MenuEPKPKciiit"
-.Lnap_n41: .asciz "_ZN3gui4textEPKciiiitt"
-.Lnap_n42: .asciz "_ZN3gui5panelEiiiitt"
-.Lnap_n43: .asciz "_ZN3gui5titleEPKcS1_t"
-.Lnap_n44: .asciz "_ZN3gui6dialogEPKcS1_S1_S1_t"
-.Lnap_n45: .asciz "_ZN3gui8menu_keyERNS_4MenuEii"
-.Lnap_n46: .asciz "_ZN3gui9menu_tickERNS_4MenuEi"
-.Lnap_n47: .asciz "_ZN3gui9vgradientEiiiitt"
-.Lnap_n48: .asciz "_ZN4lgfx2v111pixelcopy_tC1EPKvNS0_13color_depth_tES4_bS3_m"
-.Lnap_n49: .asciz "_ZN4lgfx2v112Panel_Sprite12createSpriteEllPNS0_12color_conv_tEb"
-.Lnap_n50: .asciz "_ZN4lgfx2v112Panel_Sprite12deleteSpriteEv"
-.Lnap_n51: .asciz "_ZN4lgfx2v112Panel_Sprite13setColorDepthENS0_13color_depth_tE"
-.Lnap_n52: .asciz "_ZN4lgfx2v112SpriteBuffer5resetEjNS0_16AllocationSourceE"
-.Lnap_n53: .asciz "_ZN4lgfx2v112SpriteBuffer7releaseEv"
-.Lnap_n54: .asciz "_ZN4lgfx2v15fonts13FreeSans9pt7bE"
-.Lnap_n55: .asciz "_ZN4lgfx2v15fonts17FreeSansBold9pt7bE"
-.Lnap_n56: .asciz "_ZN4lgfx2v15fonts18FreeSansBold12pt7bE"
-.Lnap_n57: .asciz "_ZN4lgfx2v15fonts5Font0E"
-.Lnap_n58: .asciz "_ZN4lgfx2v15fonts5Font2E"
-.Lnap_n59: .asciz "_ZN4lgfx2v18LGFXBase10drawCircleElll"
-.Lnap_n60: .asciz "_ZN4lgfx2v18LGFXBase10fillCircleElll"
-.Lnap_n61: .asciz "_ZN4lgfx2v18LGFXBase11drawEllipseEllll"
-.Lnap_n62: .asciz "_ZN4lgfx2v18LGFXBase11draw_stringEPKcllNS0_9textdatum11textdatum_tEPKNS0_5IFontE"
-.Lnap_n63: .asciz "_ZN4lgfx2v18LGFXBase11fillEllipseEllll"
-.Lnap_n64: .asciz "_ZN4lgfx2v18LGFXBase11getClipRectEPlS2_S2_S2_"
-.Lnap_n65: .asciz "_ZN4lgfx2v18LGFXBase11setClipRectEllll"
-.Lnap_n66: .asciz "_ZN4lgfx2v18LGFXBase11setRotationEj"
-.Lnap_n67: .asciz "_ZN4lgfx2v18LGFXBase12drawTriangleEllllll"
-.Lnap_n68: .asciz "_ZN4lgfx2v18LGFXBase12fillTriangleEllllll"
-.Lnap_n69: .asciz "_ZN4lgfx2v18LGFXBase13clearClipRectEv"
-.Lnap_n70: .asciz "_ZN4lgfx2v18LGFXBase13drawFastHLineElll"
-.Lnap_n71: .asciz "_ZN4lgfx2v18LGFXBase13drawFastVLineElll"
-.Lnap_n72: .asciz "_ZN4lgfx2v18LGFXBase13drawRoundRectElllll"
-.Lnap_n73: .asciz "_ZN4lgfx2v18LGFXBase13fillRoundRectElllll"
-.Lnap_n74: .asciz "_ZN4lgfx2v18LGFXBase14drawEllipseArcEllllllff"
-.Lnap_n75: .asciz "_ZN4lgfx2v18LGFXBase14draw_wedgelineEffffffm"
-.Lnap_n76: .asciz "_ZN4lgfx2v18LGFXBase14fillEllipseArcEllllllff"
-.Lnap_n77: .asciz "_ZN4lgfx2v18LGFXBase19fillSmoothRoundRectElllll"
-.Lnap_n78: .asciz "_ZN4lgfx2v18LGFXBase5writeEh"
-.Lnap_n79: .asciz "_ZN4lgfx2v18LGFXBase6printfEPKcz"
-.Lnap_n80: .asciz "_ZN4lgfx2v18LGFXBase7setFontEPKNS0_5IFontE"
-.Lnap_n81: .asciz "_ZN4lgfx2v18LGFXBase8drawLineEllll"
-.Lnap_n82: .asciz "_ZN4lgfx2v18LGFXBase8drawRectEllll"
-.Lnap_n83: .asciz "_ZN4lgfx2v18LGFXBase8fillRectEllll"
-.Lnap_n84: .asciz "_ZN4lgfx2v18LGFXBase9pushImageEllllPNS0_11pixelcopy_tEb"
-.Lnap_n85: .asciz "_ZN4lgfx2v18LGFXBase9textWidthEPKcPKNS0_5IFontE"
-.Lnap_n86: .asciz "_ZNK4lgfx2v112SpriteBuffer7use_dmaEv"
-.Lnap_n87: .asciz "_ZSt7nothrow"
-.Lnap_n88: .asciz "_ZTVN4lgfx2v112Panel_SpriteE"
-.Lnap_n89: .asciz "_ZdaPv"
-.Lnap_n90: .asciz "_ZdlPv"
-.Lnap_n91: .asciz "_ZdlPvj"
-.Lnap_n92: .asciz "_Znaj"
-.Lnap_n93: .asciz "_Znwj"
-.Lnap_n94: .asciz "_ZnwjRKSt9nothrow_t"
-.Lnap_n95: .asciz "__adddf3"
-.Lnap_n96: .asciz "__ashldi3"
-.Lnap_n97: .asciz "__ashrdi3"
-.Lnap_n98: .asciz "__assert_func"
-.Lnap_n99: .asciz "__bswapsi2"
-.Lnap_n100: .asciz "__cxa_guard_acquire"
-.Lnap_n101: .asciz "__cxa_guard_release"
-.Lnap_n102: .asciz "__divdf3"
-.Lnap_n103: .asciz "__divdi3"
-.Lnap_n104: .asciz "__divsf3"
-.Lnap_n105: .asciz "__eqdf2"
-.Lnap_n106: .asciz "__extendsfdf2"
-.Lnap_n107: .asciz "__fixdfdi"
-.Lnap_n108: .asciz "__fixdfsi"
-.Lnap_n109: .asciz "__fixsfdi"
-.Lnap_n110: .asciz "__fixunsdfsi"
-.Lnap_n111: .asciz "__floatdidf"
-.Lnap_n112: .asciz "__floatdisf"
-.Lnap_n113: .asciz "__floatsidf"
-.Lnap_n114: .asciz "__floatundidf"
-.Lnap_n115: .asciz "__floatunsidf"
-.Lnap_n116: .asciz "__gedf2"
-.Lnap_n117: .asciz "__gtdf2"
-.Lnap_n118: .asciz "__ledf2"
-.Lnap_n119: .asciz "__lshrdi3"
-.Lnap_n120: .asciz "__ltdf2"
-.Lnap_n121: .asciz "__moddi3"
-.Lnap_n122: .asciz "__muldf3"
-.Lnap_n123: .asciz "__muldi3"
-.Lnap_n124: .asciz "__nedf2"
-.Lnap_n125: .asciz "__popcountsi2"
-.Lnap_n126: .asciz "__subdf3"
-.Lnap_n127: .asciz "__truncdfsf2"
-.Lnap_n128: .asciz "__udivdi3"
-.Lnap_n129: .asciz "__umoddi3"
-.Lnap_n130: .asciz "__unorddf2"
-.Lnap_n131: .asciz "_ctype_"
-.Lnap_n132: .asciz "abort"
-.Lnap_n133: .asciz "abs"
-.Lnap_n134: .asciz "acosf"
-.Lnap_n135: .asciz "asinf"
-.Lnap_n136: .asciz "atan2f"
-.Lnap_n137: .asciz "atoi"
-.Lnap_n138: .asciz "cJSON_AddArrayToObject"
-.Lnap_n139: .asciz "cJSON_AddBoolToObject"
-.Lnap_n140: .asciz "cJSON_AddItemToArray"
-.Lnap_n141: .asciz "cJSON_AddItemToObject"
-.Lnap_n142: .asciz "cJSON_AddNumberToObject"
-.Lnap_n143: .asciz "cJSON_AddObjectToObject"
-.Lnap_n144: .asciz "cJSON_AddStringToObject"
-.Lnap_n145: .asciz "cJSON_CreateArray"
-.Lnap_n146: .asciz "cJSON_CreateBool"
-.Lnap_n147: .asciz "cJSON_CreateNull"
-.Lnap_n148: .asciz "cJSON_CreateNumber"
-.Lnap_n149: .asciz "cJSON_CreateObject"
-.Lnap_n150: .asciz "cJSON_CreateString"
-.Lnap_n151: .asciz "cJSON_Delete"
-.Lnap_n152: .asciz "cJSON_DeleteItemFromArray"
-.Lnap_n153: .asciz "cJSON_DetachItemFromArray"
-.Lnap_n154: .asciz "cJSON_Duplicate"
-.Lnap_n155: .asciz "cJSON_GetArrayItem"
-.Lnap_n156: .asciz "cJSON_GetArraySize"
-.Lnap_n157: .asciz "cJSON_GetObjectItem"
-.Lnap_n158: .asciz "cJSON_GetObjectItemCaseSensitive"
-.Lnap_n159: .asciz "cJSON_GetStringValue"
-.Lnap_n160: .asciz "cJSON_IsArray"
-.Lnap_n161: .asciz "cJSON_IsNumber"
-.Lnap_n162: .asciz "cJSON_IsObject"
-.Lnap_n163: .asciz "cJSON_IsString"
-.Lnap_n164: .asciz "cJSON_IsTrue"
-.Lnap_n165: .asciz "cJSON_Parse"
-.Lnap_n166: .asciz "cJSON_ParseWithLength"
-.Lnap_n167: .asciz "cJSON_PrintUnformatted"
-.Lnap_n168: .asciz "cJSON_free"
-.Lnap_n169: .asciz "calloc"
-.Lnap_n170: .asciz "ceilf"
-.Lnap_n171: .asciz "closedir"
-.Lnap_n172: .asciz "cosf"
-.Lnap_n173: .asciz "esp_log_timestamp"
-.Lnap_n174: .asciz "esp_log_write"
-.Lnap_n175: .asciz "esp_random"
-.Lnap_n176: .asciz "esp_task_wdt_reset"
-.Lnap_n177: .asciz "esp_timer_get_time"
-.Lnap_n178: .asciz "expf"
-.Lnap_n179: .asciz "fabsf"
-.Lnap_n180: .asciz "fclose"
-.Lnap_n181: .asciz "fflush"
-.Lnap_n182: .asciz "fgetc"
-.Lnap_n183: .asciz "fgets"
-.Lnap_n184: .asciz "floorf"
-.Lnap_n185: .asciz "fmaxf"
-.Lnap_n186: .asciz "fminf"
-.Lnap_n187: .asciz "fmodf"
-.Lnap_n188: .asciz "fopen"
-.Lnap_n189: .asciz "fprintf"
-.Lnap_n190: .asciz "fputc"
-.Lnap_n191: .asciz "fputs"
-.Lnap_n192: .asciz "fread"
-.Lnap_n193: .asciz "free"
-.Lnap_n194: .asciz "fseek"
-.Lnap_n195: .asciz "ftell"
-.Lnap_n196: .asciz "fwrite"
-.Lnap_n197: .asciz "heap_caps_get_free_size"
-.Lnap_n198: .asciz "heap_caps_get_largest_free_block"
-.Lnap_n199: .asciz "heap_caps_malloc"
-.Lnap_n200: .asciz "localtime_r"
-.Lnap_n201: .asciz "log10f"
-.Lnap_n202: .asciz "logf"
-.Lnap_n203: .asciz "longjmp"
-.Lnap_n204: .asciz "lroundf"
-.Lnap_n205: .asciz "malloc"
-.Lnap_n206: .asciz "memchr"
-.Lnap_n207: .asciz "memcmp"
-.Lnap_n208: .asciz "memcpy"
-.Lnap_n209: .asciz "memmove"
-.Lnap_n210: .asciz "memset"
-.Lnap_n211: .asciz "mkdir"
-.Lnap_n212: .asciz "nucleo_anima_solo_active"
-.Lnap_n213: .asciz "nucleo_app_brightness"
-.Lnap_n214: .asciz "nucleo_app_content_height"
-.Lnap_n215: .asciz "nucleo_app_content_top"
-.Lnap_n216: .asciz "nucleo_app_exit"
-.Lnap_n217: .asciz "nucleo_app_exit_to"
-.Lnap_n218: .asciz "nucleo_app_force_repaint"
-.Lnap_n219: .asciz "nucleo_app_register"
-.Lnap_n220: .asciz "nucleo_app_release_buffers"
-.Lnap_n221: .asciz "nucleo_app_request_draw"
-.Lnap_n222: .asciz "nucleo_app_set_back_handler"
-.Lnap_n223: .asciz "nucleo_app_set_direct_draw"
-.Lnap_n224: .asciz "nucleo_app_set_fullscreen"
-.Lnap_n225: .asciz "nucleo_app_set_hint"
-.Lnap_n226: .asciz "nucleo_app_set_keep_awake"
-.Lnap_n227: .asciz "nucleo_app_set_poll_handler"
-.Lnap_n228: .asciz "nucleo_app_set_ptt_handler"
-.Lnap_n229: .asciz "nucleo_app_set_tab_handler"
-.Lnap_n230: .asciz "nucleo_app_take_open_file"
-.Lnap_n231: .asciz "nucleo_app_two_screens"
-.Lnap_n232: .asciz "nucleo_audio_is_muted"
-.Lnap_n233: .asciz "nucleo_audio_is_playing"
-.Lnap_n234: .asciz "nucleo_audio_pcm_close"
-.Lnap_n235: .asciz "nucleo_audio_pcm_open"
-.Lnap_n236: .asciz "nucleo_audio_pcm_open_ex"
-.Lnap_n237: .asciz "nucleo_audio_pcm_write"
-.Lnap_n238: .asciz "nucleo_audio_play"
-.Lnap_n239: .asciz "nucleo_audio_set_volume"
-.Lnap_n240: .asciz "nucleo_audio_stop"
-.Lnap_n241: .asciz "nucleo_audio_tone"
-.Lnap_n242: .asciz "nucleo_audio_volume"
-.Lnap_n243: .asciz "nucleo_ble_radio_present"
-.Lnap_n244: .asciz "nucleo_cowork_run"
-.Lnap_n245: .asciz "nucleo_cowork_stop"
-.Lnap_n246: .asciz "nucleo_cowork_wait"
-.Lnap_n247: .asciz "nucleo_exclusive_active"
-.Lnap_n248: .asciz "nucleo_exclusive_exit"
-.Lnap_n249: .asciz "nucleo_extdisp_hud_overlay"
-.Lnap_n250: .asciz "nucleo_extdisp_internal_gfx"
-.Lnap_n251: .asciz "nucleo_extdisp_screen_row"
-.Lnap_n252: .asciz "nucleo_extdisp_screen_size"
-.Lnap_n253: .asciz "nucleo_imu_energy"
-.Lnap_n254: .asciz "nucleo_imu_gravity_screen"
-.Lnap_n255: .asciz "nucleo_imu_motion"
-.Lnap_n256: .asciz "nucleo_imu_present"
-.Lnap_n257: .asciz "nucleo_imu_recenter"
-.Lnap_n258: .asciz "nucleo_imu_sample"
-.Lnap_n259: .asciz "nucleo_imu_tilt"
-.Lnap_n260: .asciz "nucleo_kbd_char_down"
-.Lnap_n261: .asciz "nucleo_kbd_mods"
-.Lnap_n262: .asciz "nucleo_kbd_read"
-.Lnap_n263: .asciz "nucleo_llm_busy"
-.Lnap_n264: .asciz "nucleo_llm_cancel"
-.Lnap_n265: .asciz "nucleo_llm_config"
-.Lnap_n266: .asciz "nucleo_llm_read"
-.Lnap_n267: .asciz "nucleo_llm_start"
-.Lnap_n268: .asciz "nucleo_llm_status"
-.Lnap_n269: .asciz "nucleo_mic_close"
-.Lnap_n270: .asciz "nucleo_mic_level"
-.Lnap_n271: .asciz "nucleo_mic_open"
-.Lnap_n272: .asciz "nucleo_mic_read"
-.Lnap_n273: .asciz "nucleo_power_battery_pct"
-.Lnap_n274: .asciz "nucleo_power_perf_begin"
-.Lnap_n275: .asciz "nucleo_power_perf_end"
-.Lnap_n276: .asciz "nucleo_prefs_save"
-.Lnap_n277: .asciz "nucleo_rom_map"
-.Lnap_n278: .asciz "nucleo_rom_unmap"
-.Lnap_n279: .asciz "nucleo_secret_get"
-.Lnap_n280: .asciz "nucleo_secret_set"
-.Lnap_n281: .asciz "nucleo_setup_mode"
-.Lnap_n282: .asciz "nucleo_surface_large"
-.Lnap_n283: .asciz "nucleo_surface_large_ok"
-.Lnap_n284: .asciz "nucleo_surface_set_large"
-.Lnap_n285: .asciz "nucleo_tcp_close"
-.Lnap_n286: .asciz "nucleo_tcp_connect"
-.Lnap_n287: .asciz "nucleo_tcp_connect_tls"
-.Lnap_n288: .asciz "nucleo_tcp_network_up"
-.Lnap_n289: .asciz "nucleo_tcp_readable"
-.Lnap_n290: .asciz "nucleo_tcp_recv"
-.Lnap_n291: .asciz "nucleo_tcp_send"
-.Lnap_n292: .asciz "nucleo_touch_add"
-.Lnap_n293: .asciz "nucleo_touch_add_pad"
-.Lnap_n294: .asciz "nucleo_touch_add_scroll"
-.Lnap_n295: .asciz "nucleo_touch_clear"
-.Lnap_n296: .asciz "nucleo_touch_commit"
-.Lnap_n297: .asciz "nucleo_touch_last"
-.Lnap_n298: .asciz "nucleo_touch_raw"
-.Lnap_n299: .asciz "nucleo_touch_raw_read"
-.Lnap_n300: .asciz "nucleo_tr5"
-.Lnap_n301: .asciz "nucleo_ui_is_adv"
-.Lnap_n302: .asciz "nucleo_ui_panel_size"
-.Lnap_n303: .asciz "nucleo_ui_read_row"
-.Lnap_n304: .asciz "opendir"
-.Lnap_n305: .asciz "pnet_channel"
-.Lnap_n306: .asciz "pnet_name"
-.Lnap_n307: .asciz "pnet_recv"
-.Lnap_n308: .asciz "pnet_send"
-.Lnap_n309: .asciz "pnet_start"
-.Lnap_n310: .asciz "pnet_stop"
-.Lnap_n311: .asciz "powf"
-.Lnap_n312: .asciz "qsort"
-.Lnap_n313: .asciz "readdir"
-.Lnap_n314: .asciz "realloc"
-.Lnap_n315: .asciz "remove"
-.Lnap_n316: .asciz "rename"
-.Lnap_n317: .asciz "rewind"
-.Lnap_n318: .asciz "roundf"
-.Lnap_n319: .asciz "setjmp"
-.Lnap_n320: .asciz "sinf"
-.Lnap_n321: .asciz "snprintf"
-.Lnap_n322: .asciz "sqrtf"
-.Lnap_n323: .asciz "sscanf"
-.Lnap_n324: .asciz "stat"
-.Lnap_n325: .asciz "strcasecmp"
-.Lnap_n326: .asciz "strcasestr"
-.Lnap_n327: .asciz "strcat"
-.Lnap_n328: .asciz "strchr"
-.Lnap_n329: .asciz "strcmp"
-.Lnap_n330: .asciz "strcpy"
-.Lnap_n331: .asciz "strlen"
-.Lnap_n332: .asciz "strncasecmp"
-.Lnap_n333: .asciz "strncat"
-.Lnap_n334: .asciz "strncmp"
-.Lnap_n335: .asciz "strncpy"
-.Lnap_n336: .asciz "strrchr"
-.Lnap_n337: .asciz "strstr"
-.Lnap_n338: .asciz "strtof"
-.Lnap_n339: .asciz "strtol"
-.Lnap_n340: .asciz "strtoul"
-.Lnap_n341: .asciz "tanf"
-.Lnap_n342: .asciz "time"
-.Lnap_n343: .asciz "tinfl_decompress"
-.Lnap_n344: .asciz "tolower"
-.Lnap_n345: .asciz "toupper"
-.Lnap_n346: .asciz "unlink"
-.Lnap_n347: .asciz "vTaskDelay"
-.Lnap_n348: .asciz "vfprintf"
-.Lnap_n349: .asciz "vsnprintf"
+.Lnap_n8: .asciz "_Z11app_ui_stepif"
+.Lnap_n9: .asciz "_Z11app_ui_tabsiPKPKciit"
+.Lnap_n10: .asciz "_Z12app_ui_titlePKctS0_"
+.Lnap_n11: .asciz "_Z14game_text_openPKc"
+.Lnap_n12: .asciz "_Z14nucleo_app_gfxv"
+.Lnap_n13: .asciz "_Z15app_ui_list_keyicPiiPFPKciPvES2_"
+.Lnap_n14: .asciz "_Z15game_text_closev"
+.Lnap_n15: .asciz "_Z16app_ui_frame_duePxi"
+.Lnap_n16: .asciz "_Z18nucleo_app_set_gfxPN4lgfx2v19LovyanGFXE"
+.Lnap_n17: .asciz "_Z21nucleo_screen_releasev"
+.Lnap_n18: .asciz "_Z22nucleo_app_is_bufferedv"
+.Lnap_n19: .asciz "_Z9game_textPKcS0_"
+.Lnap_n20: .asciz "_ZN2lg13settings_listEiiiiiiiPiPFviPNS_7SettingEPvES3_t"
+.Lnap_n21: .asciz "_ZN2lg3barEiiiiit"
+.Lnap_n22: .asciz "_ZN2lg3fitEPcjPKci"
+.Lnap_n23: .asciz "_ZN2lg3tapEicPiS0_"
+.Lnap_n24: .asciz "_ZN2lg4cardEv"
+.Lnap_n25: .asciz "_ZN2lg4fontEi"
+.Lnap_n26: .asciz "_ZN2lg4gameEPFvvEPFviiEPKct"
+.Lnap_n27: .asciz "_ZN2lg4listEiiiiiiiPiPFviiiiibtPvES1_t"
+.Lnap_n28: .asciz "_ZN2lg4tabsEiPKPKciitS1_"
+.Lnap_n29: .asciz "_ZN2lg4wrapEPKciiiii"
+.Lnap_n30: .asciz "_ZN2lg5fieldEiiii"
+.Lnap_n31: .asciz "_ZN2lg5frameEPFvPvES0_iib"
+.Lnap_n32: .asciz "_ZN2lg5panelEiiiit"
+.Lnap_n33: .asciz "_ZN2lg6buttonEiiiiPKcttic"
+.Lnap_n34: .asciz "_ZN2lg6headerEPKcS1_tii"
+.Lnap_n35: .asciz "_ZN2lg7messageEiiiiPKcS1_t"
+.Lnap_n36: .asciz "_ZN2lg7row_tapEiciiPi"
+.Lnap_n37: .asciz "_ZN2lg7settingEiiiiRKNS_7SettingEbt"
+.Lnap_n38: .asciz "_ZN2lg8row_textEiiiibtPKcS1_t"
+.Lnap_n39: .asciz "_ZN2lg9comp_headEPKct"
+.Lnap_n40: .asciz "_ZN2lg9comp_keysEPKc"
+.Lnap_n41: .asciz "_ZN2lg9text_listEiiiiiiPiPFPKciPvES5_PFtiS3_ES3_ti"
+.Lnap_n42: .asciz "_ZN3gui10text_widthEPKci"
+.Lnap_n43: .asciz "_ZN3gui3mixEtti"
+.Lnap_n44: .asciz "_ZN3gui3rgbEiii"
+.Lnap_n45: .asciz "_ZN3gui4menuERKNS_4MenuEPKPKciiit"
+.Lnap_n46: .asciz "_ZN3gui4textEPKciiiitt"
+.Lnap_n47: .asciz "_ZN3gui5panelEiiiitt"
+.Lnap_n48: .asciz "_ZN3gui5titleEPKcS1_t"
+.Lnap_n49: .asciz "_ZN3gui6dialogEPKcS1_S1_S1_t"
+.Lnap_n50: .asciz "_ZN3gui8menu_keyERNS_4MenuEii"
+.Lnap_n51: .asciz "_ZN3gui9menu_tickERNS_4MenuEi"
+.Lnap_n52: .asciz "_ZN3gui9vgradientEiiiitt"
+.Lnap_n53: .asciz "_ZN4lgfx2v111pixelcopy_tC1EPKvNS0_13color_depth_tES4_bS3_m"
+.Lnap_n54: .asciz "_ZN4lgfx2v112Panel_Sprite12createSpriteEllPNS0_12color_conv_tEb"
+.Lnap_n55: .asciz "_ZN4lgfx2v112Panel_Sprite12deleteSpriteEv"
+.Lnap_n56: .asciz "_ZN4lgfx2v112Panel_Sprite13setColorDepthENS0_13color_depth_tE"
+.Lnap_n57: .asciz "_ZN4lgfx2v112SpriteBuffer5resetEjNS0_16AllocationSourceE"
+.Lnap_n58: .asciz "_ZN4lgfx2v112SpriteBuffer7releaseEv"
+.Lnap_n59: .asciz "_ZN4lgfx2v15fonts13FreeSans9pt7bE"
+.Lnap_n60: .asciz "_ZN4lgfx2v15fonts17FreeSansBold9pt7bE"
+.Lnap_n61: .asciz "_ZN4lgfx2v15fonts18FreeSansBold12pt7bE"
+.Lnap_n62: .asciz "_ZN4lgfx2v15fonts5Font0E"
+.Lnap_n63: .asciz "_ZN4lgfx2v15fonts5Font2E"
+.Lnap_n64: .asciz "_ZN4lgfx2v15fonts5Font7E"
+.Lnap_n65: .asciz "_ZN4lgfx2v18LGFXBase10drawCircleElll"
+.Lnap_n66: .asciz "_ZN4lgfx2v18LGFXBase10fillCircleElll"
+.Lnap_n67: .asciz "_ZN4lgfx2v18LGFXBase11drawEllipseEllll"
+.Lnap_n68: .asciz "_ZN4lgfx2v18LGFXBase11draw_stringEPKcllNS0_9textdatum11textdatum_tEPKNS0_5IFontE"
+.Lnap_n69: .asciz "_ZN4lgfx2v18LGFXBase11fillEllipseEllll"
+.Lnap_n70: .asciz "_ZN4lgfx2v18LGFXBase11getClipRectEPlS2_S2_S2_"
+.Lnap_n71: .asciz "_ZN4lgfx2v18LGFXBase11setClipRectEllll"
+.Lnap_n72: .asciz "_ZN4lgfx2v18LGFXBase11setRotationEj"
+.Lnap_n73: .asciz "_ZN4lgfx2v18LGFXBase12drawTriangleEllllll"
+.Lnap_n74: .asciz "_ZN4lgfx2v18LGFXBase12fillTriangleEllllll"
+.Lnap_n75: .asciz "_ZN4lgfx2v18LGFXBase13clearClipRectEv"
+.Lnap_n76: .asciz "_ZN4lgfx2v18LGFXBase13drawFastHLineElll"
+.Lnap_n77: .asciz "_ZN4lgfx2v18LGFXBase13drawFastVLineElll"
+.Lnap_n78: .asciz "_ZN4lgfx2v18LGFXBase13drawRoundRectElllll"
+.Lnap_n79: .asciz "_ZN4lgfx2v18LGFXBase13fillRoundRectElllll"
+.Lnap_n80: .asciz "_ZN4lgfx2v18LGFXBase14drawEllipseArcEllllllff"
+.Lnap_n81: .asciz "_ZN4lgfx2v18LGFXBase14draw_wedgelineEffffffm"
+.Lnap_n82: .asciz "_ZN4lgfx2v18LGFXBase14fillEllipseArcEllllllff"
+.Lnap_n83: .asciz "_ZN4lgfx2v18LGFXBase19fillSmoothRoundRectElllll"
+.Lnap_n84: .asciz "_ZN4lgfx2v18LGFXBase5writeEh"
+.Lnap_n85: .asciz "_ZN4lgfx2v18LGFXBase6printfEPKcz"
+.Lnap_n86: .asciz "_ZN4lgfx2v18LGFXBase7setFontEPKNS0_5IFontE"
+.Lnap_n87: .asciz "_ZN4lgfx2v18LGFXBase8drawLineEllll"
+.Lnap_n88: .asciz "_ZN4lgfx2v18LGFXBase8drawRectEllll"
+.Lnap_n89: .asciz "_ZN4lgfx2v18LGFXBase8fillRectEllll"
+.Lnap_n90: .asciz "_ZN4lgfx2v18LGFXBase9pushImageEllllPNS0_11pixelcopy_tEb"
+.Lnap_n91: .asciz "_ZN4lgfx2v18LGFXBase9textWidthEPKcPKNS0_5IFontE"
+.Lnap_n92: .asciz "_ZNK4lgfx2v112SpriteBuffer7use_dmaEv"
+.Lnap_n93: .asciz "_ZSt7nothrow"
+.Lnap_n94: .asciz "_ZTVN4lgfx2v112Panel_SpriteE"
+.Lnap_n95: .asciz "_ZdaPv"
+.Lnap_n96: .asciz "_ZdlPv"
+.Lnap_n97: .asciz "_ZdlPvj"
+.Lnap_n98: .asciz "_Znaj"
+.Lnap_n99: .asciz "_Znwj"
+.Lnap_n100: .asciz "_ZnwjRKSt9nothrow_t"
+.Lnap_n101: .asciz "__adddf3"
+.Lnap_n102: .asciz "__ashldi3"
+.Lnap_n103: .asciz "__ashrdi3"
+.Lnap_n104: .asciz "__assert_func"
+.Lnap_n105: .asciz "__bswapsi2"
+.Lnap_n106: .asciz "__cxa_guard_acquire"
+.Lnap_n107: .asciz "__cxa_guard_release"
+.Lnap_n108: .asciz "__divdf3"
+.Lnap_n109: .asciz "__divdi3"
+.Lnap_n110: .asciz "__divsf3"
+.Lnap_n111: .asciz "__eqdf2"
+.Lnap_n112: .asciz "__extendsfdf2"
+.Lnap_n113: .asciz "__fixdfdi"
+.Lnap_n114: .asciz "__fixdfsi"
+.Lnap_n115: .asciz "__fixsfdi"
+.Lnap_n116: .asciz "__fixunsdfsi"
+.Lnap_n117: .asciz "__floatdidf"
+.Lnap_n118: .asciz "__floatdisf"
+.Lnap_n119: .asciz "__floatsidf"
+.Lnap_n120: .asciz "__floatundidf"
+.Lnap_n121: .asciz "__floatunsidf"
+.Lnap_n122: .asciz "__gedf2"
+.Lnap_n123: .asciz "__gtdf2"
+.Lnap_n124: .asciz "__ledf2"
+.Lnap_n125: .asciz "__lshrdi3"
+.Lnap_n126: .asciz "__ltdf2"
+.Lnap_n127: .asciz "__moddi3"
+.Lnap_n128: .asciz "__muldf3"
+.Lnap_n129: .asciz "__muldi3"
+.Lnap_n130: .asciz "__nedf2"
+.Lnap_n131: .asciz "__popcountsi2"
+.Lnap_n132: .asciz "__subdf3"
+.Lnap_n133: .asciz "__truncdfsf2"
+.Lnap_n134: .asciz "__udivdi3"
+.Lnap_n135: .asciz "__umoddi3"
+.Lnap_n136: .asciz "__unorddf2"
+.Lnap_n137: .asciz "_ctype_"
+.Lnap_n138: .asciz "abort"
+.Lnap_n139: .asciz "abs"
+.Lnap_n140: .asciz "acosf"
+.Lnap_n141: .asciz "asinf"
+.Lnap_n142: .asciz "atan2f"
+.Lnap_n143: .asciz "atoi"
+.Lnap_n144: .asciz "cJSON_AddArrayToObject"
+.Lnap_n145: .asciz "cJSON_AddBoolToObject"
+.Lnap_n146: .asciz "cJSON_AddItemToArray"
+.Lnap_n147: .asciz "cJSON_AddItemToObject"
+.Lnap_n148: .asciz "cJSON_AddNumberToObject"
+.Lnap_n149: .asciz "cJSON_AddObjectToObject"
+.Lnap_n150: .asciz "cJSON_AddStringToObject"
+.Lnap_n151: .asciz "cJSON_CreateArray"
+.Lnap_n152: .asciz "cJSON_CreateBool"
+.Lnap_n153: .asciz "cJSON_CreateNull"
+.Lnap_n154: .asciz "cJSON_CreateNumber"
+.Lnap_n155: .asciz "cJSON_CreateObject"
+.Lnap_n156: .asciz "cJSON_CreateString"
+.Lnap_n157: .asciz "cJSON_Delete"
+.Lnap_n158: .asciz "cJSON_DeleteItemFromArray"
+.Lnap_n159: .asciz "cJSON_DetachItemFromArray"
+.Lnap_n160: .asciz "cJSON_Duplicate"
+.Lnap_n161: .asciz "cJSON_GetArrayItem"
+.Lnap_n162: .asciz "cJSON_GetArraySize"
+.Lnap_n163: .asciz "cJSON_GetObjectItem"
+.Lnap_n164: .asciz "cJSON_GetObjectItemCaseSensitive"
+.Lnap_n165: .asciz "cJSON_GetStringValue"
+.Lnap_n166: .asciz "cJSON_IsArray"
+.Lnap_n167: .asciz "cJSON_IsNumber"
+.Lnap_n168: .asciz "cJSON_IsObject"
+.Lnap_n169: .asciz "cJSON_IsString"
+.Lnap_n170: .asciz "cJSON_IsTrue"
+.Lnap_n171: .asciz "cJSON_Parse"
+.Lnap_n172: .asciz "cJSON_ParseWithLength"
+.Lnap_n173: .asciz "cJSON_PrintUnformatted"
+.Lnap_n174: .asciz "cJSON_free"
+.Lnap_n175: .asciz "calloc"
+.Lnap_n176: .asciz "ceilf"
+.Lnap_n177: .asciz "closedir"
+.Lnap_n178: .asciz "cosf"
+.Lnap_n179: .asciz "esp_log_timestamp"
+.Lnap_n180: .asciz "esp_log_write"
+.Lnap_n181: .asciz "esp_random"
+.Lnap_n182: .asciz "esp_task_wdt_reset"
+.Lnap_n183: .asciz "esp_timer_get_time"
+.Lnap_n184: .asciz "expf"
+.Lnap_n185: .asciz "fabsf"
+.Lnap_n186: .asciz "fclose"
+.Lnap_n187: .asciz "fflush"
+.Lnap_n188: .asciz "fgetc"
+.Lnap_n189: .asciz "fgets"
+.Lnap_n190: .asciz "floorf"
+.Lnap_n191: .asciz "fmaxf"
+.Lnap_n192: .asciz "fminf"
+.Lnap_n193: .asciz "fmodf"
+.Lnap_n194: .asciz "fopen"
+.Lnap_n195: .asciz "fprintf"
+.Lnap_n196: .asciz "fputc"
+.Lnap_n197: .asciz "fputs"
+.Lnap_n198: .asciz "fread"
+.Lnap_n199: .asciz "free"
+.Lnap_n200: .asciz "fseek"
+.Lnap_n201: .asciz "ftell"
+.Lnap_n202: .asciz "fwrite"
+.Lnap_n203: .asciz "heap_caps_get_free_size"
+.Lnap_n204: .asciz "heap_caps_get_largest_free_block"
+.Lnap_n205: .asciz "heap_caps_malloc"
+.Lnap_n206: .asciz "localtime_r"
+.Lnap_n207: .asciz "log10f"
+.Lnap_n208: .asciz "logf"
+.Lnap_n209: .asciz "longjmp"
+.Lnap_n210: .asciz "lroundf"
+.Lnap_n211: .asciz "malloc"
+.Lnap_n212: .asciz "memchr"
+.Lnap_n213: .asciz "memcmp"
+.Lnap_n214: .asciz "memcpy"
+.Lnap_n215: .asciz "memmove"
+.Lnap_n216: .asciz "memset"
+.Lnap_n217: .asciz "mkdir"
+.Lnap_n218: .asciz "nucleo_anima_solo_active"
+.Lnap_n219: .asciz "nucleo_app_brightness"
+.Lnap_n220: .asciz "nucleo_app_content_height"
+.Lnap_n221: .asciz "nucleo_app_content_top"
+.Lnap_n222: .asciz "nucleo_app_exit"
+.Lnap_n223: .asciz "nucleo_app_exit_to"
+.Lnap_n224: .asciz "nucleo_app_force_repaint"
+.Lnap_n225: .asciz "nucleo_app_register"
+.Lnap_n226: .asciz "nucleo_app_release_buffers"
+.Lnap_n227: .asciz "nucleo_app_request_draw"
+.Lnap_n228: .asciz "nucleo_app_set_back_handler"
+.Lnap_n229: .asciz "nucleo_app_set_direct_draw"
+.Lnap_n230: .asciz "nucleo_app_set_fullscreen"
+.Lnap_n231: .asciz "nucleo_app_set_hint"
+.Lnap_n232: .asciz "nucleo_app_set_keep_awake"
+.Lnap_n233: .asciz "nucleo_app_set_poll_handler"
+.Lnap_n234: .asciz "nucleo_app_set_ptt_handler"
+.Lnap_n235: .asciz "nucleo_app_set_tab_handler"
+.Lnap_n236: .asciz "nucleo_app_take_open_file"
+.Lnap_n237: .asciz "nucleo_app_two_screens"
+.Lnap_n238: .asciz "nucleo_audio_is_muted"
+.Lnap_n239: .asciz "nucleo_audio_is_playing"
+.Lnap_n240: .asciz "nucleo_audio_pcm_close"
+.Lnap_n241: .asciz "nucleo_audio_pcm_open"
+.Lnap_n242: .asciz "nucleo_audio_pcm_open_ex"
+.Lnap_n243: .asciz "nucleo_audio_pcm_write"
+.Lnap_n244: .asciz "nucleo_audio_play"
+.Lnap_n245: .asciz "nucleo_audio_set_volume"
+.Lnap_n246: .asciz "nucleo_audio_stop"
+.Lnap_n247: .asciz "nucleo_audio_tone"
+.Lnap_n248: .asciz "nucleo_audio_volume"
+.Lnap_n249: .asciz "nucleo_ble_radio_present"
+.Lnap_n250: .asciz "nucleo_cowork_run"
+.Lnap_n251: .asciz "nucleo_cowork_stop"
+.Lnap_n252: .asciz "nucleo_cowork_wait"
+.Lnap_n253: .asciz "nucleo_exclusive_active"
+.Lnap_n254: .asciz "nucleo_exclusive_exit"
+.Lnap_n255: .asciz "nucleo_extdisp_hud_overlay"
+.Lnap_n256: .asciz "nucleo_extdisp_internal_gfx"
+.Lnap_n257: .asciz "nucleo_extdisp_screen_row"
+.Lnap_n258: .asciz "nucleo_extdisp_screen_size"
+.Lnap_n259: .asciz "nucleo_i18n_lang"
+.Lnap_n260: .asciz "nucleo_imu_debug"
+.Lnap_n261: .asciz "nucleo_imu_energy"
+.Lnap_n262: .asciz "nucleo_imu_gravity_screen"
+.Lnap_n263: .asciz "nucleo_imu_level"
+.Lnap_n264: .asciz "nucleo_imu_motion"
+.Lnap_n265: .asciz "nucleo_imu_present"
+.Lnap_n266: .asciz "nucleo_imu_recenter"
+.Lnap_n267: .asciz "nucleo_imu_sample"
+.Lnap_n268: .asciz "nucleo_imu_steps"
+.Lnap_n269: .asciz "nucleo_imu_steps_reset"
+.Lnap_n270: .asciz "nucleo_imu_tilt"
+.Lnap_n271: .asciz "nucleo_kbd_char_down"
+.Lnap_n272: .asciz "nucleo_kbd_mods"
+.Lnap_n273: .asciz "nucleo_kbd_read"
+.Lnap_n274: .asciz "nucleo_llm_busy"
+.Lnap_n275: .asciz "nucleo_llm_cancel"
+.Lnap_n276: .asciz "nucleo_llm_config"
+.Lnap_n277: .asciz "nucleo_llm_read"
+.Lnap_n278: .asciz "nucleo_llm_start"
+.Lnap_n279: .asciz "nucleo_llm_status"
+.Lnap_n280: .asciz "nucleo_mic_close"
+.Lnap_n281: .asciz "nucleo_mic_level"
+.Lnap_n282: .asciz "nucleo_mic_open"
+.Lnap_n283: .asciz "nucleo_mic_read"
+.Lnap_n284: .asciz "nucleo_notify_emit"
+.Lnap_n285: .asciz "nucleo_power_battery_pct"
+.Lnap_n286: .asciz "nucleo_power_perf_begin"
+.Lnap_n287: .asciz "nucleo_power_perf_end"
+.Lnap_n288: .asciz "nucleo_prefs_save"
+.Lnap_n289: .asciz "nucleo_rom_map"
+.Lnap_n290: .asciz "nucleo_rom_unmap"
+.Lnap_n291: .asciz "nucleo_secret_get"
+.Lnap_n292: .asciz "nucleo_secret_set"
+.Lnap_n293: .asciz "nucleo_setup_mode"
+.Lnap_n294: .asciz "nucleo_surface_large"
+.Lnap_n295: .asciz "nucleo_surface_large_ok"
+.Lnap_n296: .asciz "nucleo_surface_set_large"
+.Lnap_n297: .asciz "nucleo_tcp_close"
+.Lnap_n298: .asciz "nucleo_tcp_connect"
+.Lnap_n299: .asciz "nucleo_tcp_connect_tls"
+.Lnap_n300: .asciz "nucleo_tcp_network_up"
+.Lnap_n301: .asciz "nucleo_tcp_readable"
+.Lnap_n302: .asciz "nucleo_tcp_recv"
+.Lnap_n303: .asciz "nucleo_tcp_send"
+.Lnap_n304: .asciz "nucleo_touch_add"
+.Lnap_n305: .asciz "nucleo_touch_add_pad"
+.Lnap_n306: .asciz "nucleo_touch_add_scroll"
+.Lnap_n307: .asciz "nucleo_touch_clear"
+.Lnap_n308: .asciz "nucleo_touch_commit"
+.Lnap_n309: .asciz "nucleo_touch_last"
+.Lnap_n310: .asciz "nucleo_touch_raw"
+.Lnap_n311: .asciz "nucleo_touch_raw_read"
+.Lnap_n312: .asciz "nucleo_tr"
+.Lnap_n313: .asciz "nucleo_tr5"
+.Lnap_n314: .asciz "nucleo_ui_is_adv"
+.Lnap_n315: .asciz "nucleo_ui_panel_size"
+.Lnap_n316: .asciz "nucleo_ui_read_row"
+.Lnap_n317: .asciz "opendir"
+.Lnap_n318: .asciz "pnet_channel"
+.Lnap_n319: .asciz "pnet_name"
+.Lnap_n320: .asciz "pnet_recv"
+.Lnap_n321: .asciz "pnet_send"
+.Lnap_n322: .asciz "pnet_start"
+.Lnap_n323: .asciz "pnet_stop"
+.Lnap_n324: .asciz "powf"
+.Lnap_n325: .asciz "qsort"
+.Lnap_n326: .asciz "readdir"
+.Lnap_n327: .asciz "realloc"
+.Lnap_n328: .asciz "remove"
+.Lnap_n329: .asciz "rename"
+.Lnap_n330: .asciz "rewind"
+.Lnap_n331: .asciz "roundf"
+.Lnap_n332: .asciz "setjmp"
+.Lnap_n333: .asciz "sinf"
+.Lnap_n334: .asciz "snprintf"
+.Lnap_n335: .asciz "sqrtf"
+.Lnap_n336: .asciz "sscanf"
+.Lnap_n337: .asciz "stat"
+.Lnap_n338: .asciz "strcasecmp"
+.Lnap_n339: .asciz "strcasestr"
+.Lnap_n340: .asciz "strcat"
+.Lnap_n341: .asciz "strchr"
+.Lnap_n342: .asciz "strcmp"
+.Lnap_n343: .asciz "strcpy"
+.Lnap_n344: .asciz "strlen"
+.Lnap_n345: .asciz "strncasecmp"
+.Lnap_n346: .asciz "strncat"
+.Lnap_n347: .asciz "strncmp"
+.Lnap_n348: .asciz "strncpy"
+.Lnap_n349: .asciz "strrchr"
+.Lnap_n350: .asciz "strstr"
+.Lnap_n351: .asciz "strtof"
+.Lnap_n352: .asciz "strtol"
+.Lnap_n353: .asciz "strtoul"
+.Lnap_n354: .asciz "tanf"
+.Lnap_n355: .asciz "time"
+.Lnap_n356: .asciz "tinfl_decompress"
+.Lnap_n357: .asciz "tolower"
+.Lnap_n358: .asciz "toupper"
+.Lnap_n359: .asciz "unlink"
+.Lnap_n360: .asciz "vTaskDelay"
+.Lnap_n361: .asciz "vfprintf"
+.Lnap_n362: .asciz "vsnprintf"

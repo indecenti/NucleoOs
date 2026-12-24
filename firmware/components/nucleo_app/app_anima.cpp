@@ -1382,6 +1382,24 @@ static const struct { const char *id, *it, *en; } APP_PROPER[] = {
 #define CODE_OUTBOX NUCLEO_SD_MOUNT "/work/main/.code/outbox.txt"
 static char s_code_job[A_INMAX + 8];          // "task\n<request>" / "run\n<file>", written at Enter
 static bool code_installed(void) { struct stat st; return stat(NUCLEO_SD_MOUNT "/apps/code/app.nap", &st) == 0; }
+// An app ANIMA's vocabulary names that ships from the Store (docs/native-apps.md) and is not on the card: the
+// launcher still knows its name, so without this check the answer would offer to open what is not there.
+static bool only_in_store(const char *id)
+{
+    static const char *const IDS[] = {
+#if CONFIG_NUCLEO_STORE_CHRONO
+        "chrono",
+#endif
+#if CONFIG_NUCLEO_STORE_POMODORO
+        "pomodoro",
+#endif
+        nullptr };
+    for (int i = 0; IDS[i]; i++) if (!strcmp(IDS[i], id)) {
+        char p[64]; snprintf(p, sizeof p, NUCLEO_SD_MOUNT "/apps/%s/app.nap", id);
+        struct stat st; return stat(p, &st) != 0;
+    }
+    return false;
+}
 static void code_job_write(void)
 {
     mkdir(NUCLEO_SD_MOUNT "/work", 0775); mkdir(NUCLEO_SD_MOUNT "/work/main", 0775); mkdir(NUCLEO_SD_MOUNT "/work/main/.code", 0775);
@@ -1544,7 +1562,11 @@ static void present_result(int ms)
         // ANIMA Solo hosts no other app, so the answer OFFERS the launch: Enter on the empty line stages the
         // native id in RTC and reboots into the full OS, which opens it (launch_now / nucleo_anima_take_launch).
         char nm[32]; const char *nat = launch_target(s_ses->res.arg, nm, sizeof nm);
-        if (nat && !strcmp(nat, "anima")) snprintf(reply, sizeof(reply), "%s", s_en ? "You are already in ANIMA." : "Sei gia' in ANIMA.");
+        if (nat && only_in_store(nat)) {
+            snprintf(s_ses->launch, sizeof s_ses->launch, "store");
+            snprintf(reply, sizeof(reply), s_en ? "%s is in the Store (Native C). Enter = open the Store"
+                                                : "%s si installa dallo Store (Native C). Invio = apri lo Store", nm);
+        } else if (nat && !strcmp(nat, "anima")) snprintf(reply, sizeof(reply), "%s", s_en ? "You are already in ANIMA." : "Sei gia' in ANIMA.");
         else if (nat) {
             snprintf(s_ses->launch, sizeof s_ses->launch, "%s", nat);
             snprintf(reply, sizeof(reply), s_en ? "Enter = open %s" : "Invio = apri %s", nm);

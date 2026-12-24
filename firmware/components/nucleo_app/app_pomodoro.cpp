@@ -21,6 +21,8 @@
 // Style: native UI kit — app_ui_tabs / app_ui_list, per-phase accent. Anti-flicker is the canvas+blit
 // default: a poll handler asks for a redraw only while a phase runs or a banner blinks. Monotonic
 // esp_timer drives the clock; wall-clock time() only rolls the daily stats. Zero heap — all state .bss.
+// Built in, or (CONFIG_NUCLEO_STORE_POMODORO) only as the store's native module, built with NAP_MODULE.
+#if !CONFIG_NUCLEO_STORE_POMODORO || defined(NAP_MODULE)
 #include "nucleo_app.h"
 #include "app_ui.h"
 #include "launcher_theme.h"
@@ -802,3 +804,4 @@ extern "C" void nucleo_register_pomodoro(void)
     };
     nucleo_app_register(&app);
 }
+#endif  // !CONFIG_NUCLEO_STORE_POMODORO || NAP_MODULE

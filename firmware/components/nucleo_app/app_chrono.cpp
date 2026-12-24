@@ -10,6 +10,8 @@
 // canvas+blit default (technique 1): a poll handler asks for a redraw only while something moves
 // (~20 fps for the stopwatch centiseconds, slower for the countdown, a 4 Hz flash on finish), so an
 // idle screen stops repainting. Monotonic esp_timer_get_time() drives both clocks; zero heap.
+// Built in, or (CONFIG_NUCLEO_STORE_CHRONO) only as the store's native module, built with NAP_MODULE.
+#if !CONFIG_NUCLEO_STORE_CHRONO || defined(NAP_MODULE)
 #include "nucleo_app.h"
 #include "app_ui.h"
 #include "launcher_theme.h"
@@ -518,3 +520,4 @@ extern "C" void nucleo_register_chrono(void)
     };
     nucleo_app_register(&app);
 }
+#endif  // !CONFIG_NUCLEO_STORE_CHRONO || NAP_MODULE

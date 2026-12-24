@@ -73,6 +73,9 @@ The rules that keep an installed app working across OS updates:
    Level 10 = level 9 + the microphone (`nucleo_mic_open` / `_read` / `_level` / `_close`, below) and TLS
    connections (`nucleo_tcp_connect_tls`). First needed by a voice-assistant client (the XiaoZhi protocol:
    WebSocket + Opus over `wss://`).
+   Level 11 = level 10 + what the timers and the measuring tools use: `app_ui_tabs`, `app_ui_list_key`, `app_ui_step`,
+   `app_ui_frame_due`, `lg::setting`, the big-digit font (`Font7`), the IMU level and step counter (`nucleo_imu_level` /
+   `_steps` / `_steps_reset` / `_debug`), `nucleo_notify_emit` and the language (`nucleo_tr`, `nucleo_i18n_lang`).
 
 Not in v1, on purpose: the web server (`httpd_*`: a module's handlers would outlive it, and the web OS's
 catch-all route is registered last, so a late endpoint is never reached), task creation, raw radio, OTA,
@@ -284,6 +287,24 @@ and every step is checked:
 | Garden (`giardino`) | 39 KB (31 KB, 0.5 KB RAM, ABI 3) | ~21 KB | `CONFIG_NUCLEO_STORE_SANDGARDEN` |
 | Game Boy (`gbemu`, front-end + Peanut-GB + APU) | 114 KB (83 KB, 0.7 KB RAM, ABI 4) | ~86 KB with the other (shared front-end) | `CONFIG_NUCLEO_STORE_GBEMU` |
 | Game Gear / Master System (`ggemu`, front-end + Z80 machine) | 127 KB (96 KB, 0.7 KB RAM, ABI 4) | ~86 KB with the other (shared front-end) | `CONFIG_NUCLEO_STORE_GGEMU` |
+
+## Tools that ship from the store
+
+Same mechanism, same menu style (`Tools that ship from the store` in `nucleo_app/Kconfig`), ABI 11, `min_os` 0.8.14.
+They work only in the foreground and no other module depends on them. Level, Protractor and Pedometer need the ADV's IMU
+and say so on a base Cardputer. ANIMA's vocabulary names the Stopwatch and Pomodoro: when the module is not on the card
+it offers the Store (`only_in_store` in `app_anima.cpp`).
+
+| App (id) | Module | Kconfig |
+|---|---|---|
+| Stopwatch (`chrono`) | 19 KB (14 KB, 0.3 KB RAM) | `CONFIG_NUCLEO_STORE_CHRONO` |
+| Pomodoro (`pomodoro`) | 28 KB (21 KB, 0.3 KB RAM) | `CONFIG_NUCLEO_STORE_POMODORO` |
+| Level (`level`) | 18 KB (14 KB, 0.3 KB RAM) | `CONFIG_NUCLEO_STORE_LEVEL` |
+| Protractor (`goniometer`) | 16 KB (12 KB, 0.3 KB RAM) | `CONFIG_NUCLEO_STORE_GONIOMETER` |
+| Pedometer (`pedometer`) | 12 KB (9 KB, 0.2 KB RAM) | `CONFIG_NUCLEO_STORE_PEDOMETER` |
+| PixelFix (`pixel-fix`) | 12 KB (8 KB, 0.2 KB RAM) | `CONFIG_NUCLEO_STORE_PIXELFIX` |
+
+Together they leave about 38 KB out of the image.
 
 ## Apps that exist only in the store
 

@@ -6,6 +6,17 @@ All notable user-facing changes to NucleoOS. Format loosely follows
 
 ## [Unreleased]
 
+### Changed
+- **Stopwatch, Pomodoro, Level, Protractor, Pedometer and PixelFix now ship from the Store** (Native C), like the games:
+  the firmware gets room for what everybody uses. After the update they are missing until you install them from the
+  Store on the device; pins, settings and history on the card stay. Asked to open the Stopwatch or Pomodoro when it is
+  not installed, ANIMA offers to open the Store.
+
+### Fixed
+- **The clock screensaver no longer flickers on the second screen**: when memory was too fragmented for the shared
+  canvas, every tick cleared and repainted the whole panel. The kit now composes in small strips and redraws only what
+  changed.
+
 ## [0.8.13] — 2026-12-22
 
 ### Fixed

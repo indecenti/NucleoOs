@@ -4,6 +4,8 @@
 // the full spectrum randomly; pixel walker applies a high-contrast cross to every pixel
 // in sequence; sweep stress-tests scanline response. Run a mode for a few minutes and
 // check if stuck pixels have cleared. NX_NET_APP frees ~47 KB so the fill DMA has room.
+// Built in, or (CONFIG_NUCLEO_STORE_PIXELFIX) only as the store's native module, built with NAP_MODULE.
+#if !CONFIG_NUCLEO_STORE_PIXELFIX || defined(NAP_MODULE)
 #include "nucleo_app.h"
 #include "app_gfx.h"
 #include "app_ui.h"
@@ -301,3 +303,4 @@ extern "C" void nucleo_register_pixelfix(void)
     };
     nucleo_app_register(&app);
 }
+#endif  // !CONFIG_NUCLEO_STORE_PIXELFIX || NAP_MODULE

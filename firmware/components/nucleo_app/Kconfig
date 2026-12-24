@@ -110,4 +110,45 @@ config NUCLEO_STORE_GGEMU
 
 endmenu
 
+menu "Tools that ship from the store"
+    comment "The same as the games: left out of the image, installed from the Store (Native C)."
+
+config NUCLEO_STORE_CHRONO
+    bool "Stopwatch (chrono): from the store, not in the firmware"
+    default y
+    help
+        Leaves app_chrono.cpp out of the firmware image (about 7 KB).
+
+config NUCLEO_STORE_POMODORO
+    bool "Pomodoro (pomodoro): from the store, not in the firmware"
+    default y
+    help
+        Leaves app_pomodoro.cpp out of the firmware image (about 12 KB).
+
+config NUCLEO_STORE_LEVEL
+    bool "Level (level): from the store, not in the firmware"
+    default y
+    help
+        Leaves app_level.cpp out of the firmware image (about 7 KB).
+
+config NUCLEO_STORE_GONIOMETER
+    bool "Protractor (goniometer): from the store, not in the firmware"
+    default y
+    help
+        Leaves app_goniometer.cpp out of the firmware image (about 6 KB).
+
+config NUCLEO_STORE_PEDOMETER
+    bool "Pedometer (pedometer): from the store, not in the firmware"
+    default y
+    help
+        Leaves app_pedometer.cpp out of the firmware image (about 4 KB).
+
+config NUCLEO_STORE_PIXELFIX
+    bool "PixelFix (pixel-fix): from the store, not in the firmware"
+    default y
+    help
+        Leaves app_pixelfix.cpp out of the firmware image (about 5 KB).
+
+endmenu
+
 endmenu
