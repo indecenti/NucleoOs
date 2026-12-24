@@ -13,6 +13,7 @@
 #include "nucleo_touch.h"
 #include "nucleo_i18n.h"
 #include "nucleo_theme.h"
+#include "app_large.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -20,6 +21,7 @@
 extern M5GFX d;
 void host_display_begin(void);
 M5Canvas *nucleo_screen(void);
+void nucleo_screen_release(void);
 void nucleo_app_set_gfx(LovyanGFX *g);
 bool nucleo_app_is_buffered(void);
 void launcher_render_hint_bar(void);
@@ -155,6 +157,55 @@ static void dump(const char *path)
     fclose(f);
 }
 
+// ---- the companion's painter (lg::companion, what the run loop calls) --------------------------------------------
+// The Cardputer's own glass while the app owns the panel. With no canvas (a fragmented heap) the frame must still get
+// there, whole and equal to the canvas' one, and only what changed may be sent again.
+static M5GFX *s_glass;
+extern "C" bool nucleo_extdisp_draw_internal(void (*fn)(void *gfx)) { if (!s_glass) return false; fn((lgfx::LovyanGFX *)s_glass); return true; }
+static const uint16_t STALE = 0xF81F;
+static uint8_t s_ref[240 * 135];
+static int q332(uint16_t c) { return ((c >> 13) << 5) | (((c >> 8) & 7) << 2) | ((c >> 3) & 3); }
+static int glass_count(bool stale)                       // px still stale / px that differ from the canvas' frame
+{
+    int n = 0;
+    for (int y = 0; y < 135; y++) for (int x = 0; x < 240; x++) {
+        const uint16_t c = (uint16_t)s_glass->readPixel(x, y);
+        n += stale ? c == STALE : q332(c) != s_ref[y * 240 + x];
+    }
+    return n;
+}
+static void companion_check(const char *shot)
+{
+    static M5GFX glass;
+    glass.setColorDepth(16); glass.createSprite(240, 135);
+    s_glass = &glass;
+    const int rows = g_host.canvas_rows;
+    g_host.canvas_rows = 135;
+    nucleo_screen_release();
+    glass.fillScreen(STALE);
+    lg::companion(s_app->on_draw, false, true);          // the reference: composed in the canvas
+    for (int y = 0; y < 135; y++) for (int x = 0; x < 240; x++) s_ref[y * 240 + x] = (uint8_t)q332((uint16_t)glass.readPixel(x, y));
+    static const size_t BLOCK[] = { 20000, 12000, 8000 };   // strips of 24, 16 and 8 rows
+    g_host.canvas_ok = false;
+    for (size_t b : BLOCK) {
+        g_host.largest_block = b;
+        glass.fillScreen(STALE);                         // what another screen left there
+        lg::companion(s_app->on_draw, false, false);
+        const int left = glass_count(true), off = glass_count(false);
+        if (left > 240 || off > 240 * 135 / 50)          // antialiased edges round differently in 16 bits
+            printf("gallery-check: %s: no canvas, %u B block: companion %d px stale, %d px differ from the canvas' frame\n", shot, (unsigned)b, left, off);
+        glass.fillScreen(STALE);
+        lg::companion(s_app->on_draw, false, false);
+        if (glass_count(true) != 240 * 135) printf("gallery-check: %s: no canvas, %u B block: an unchanged companion was sent again\n", shot, (unsigned)b);
+    }
+    g_host.canvas_ok = true; g_host.largest_block = 0;   // the memory came back: the strips' frame is not the canvas' one
+    glass.fillScreen(STALE);
+    lg::companion(s_app->on_draw, false, false);
+    if (glass_count(false)) printf("gallery-check: %s: companion stale after the canvas came back\n", shot);
+    g_host.canvas_rows = rows;
+    s_glass = nullptr;
+}
+
 int main(int argc, char **argv)
 {
     _putenv("TZ=UTC0"); _tzset();
@@ -217,6 +268,7 @@ int main(int argc, char **argv)
         }
     }
     snprintf(p, sizeof p, "%s/%s.%s.rgb", out, shot, variant); dump(p);
+    if (!strcmp(variant, "companion") && s_app->on_draw_large && !getenv("GALLERY_DIRECT")) companion_check(shot);
     if (g_host.large) {                                  // the same frame with every touch target outlined
         if (s_toverflow) printf("gallery-check: %s: %d touch targets past the %d-target table\n", shot, s_toverflow, NUCLEO_TOUCH_MAX);
         for (int i = 0; i < s_tcn; i++) {

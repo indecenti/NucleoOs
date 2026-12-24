@@ -146,6 +146,12 @@ int  settings_list(int x, int y, int w, int h, int rowh, int n, int sel, int *sc
 int  comp_head(const char *app, unsigned short acc);
 // A muted key-hint line at the bottom of the content area.
 void comp_keys(const char *keys);
+// The run loop's painter of that screen: one on_draw (paint), composed off-screen and pushed only where it changed.
+// In the shared canvas; without one (fragmented heap) in strips of a transient 4-12 KB block, so the Cardputer never
+// keeps a stale image: paint() then runs once per strip and must not advance anything. direct = the app gave the
+// canvas away (nucleo_app_set_direct_draw): it paints the glass itself. force = push all of it (something else drew
+// there).
+void companion(void (*paint)(void), bool direct, bool force);
 
 // ---- games -----------------------------------------------------------------------------------------------------
 // A whole animated frame, composed off-screen: paint() draws the frame in PANEL coordinates into `d` — which is then
