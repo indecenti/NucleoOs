@@ -1859,7 +1859,7 @@ static void play_session(const char *name)
     while (st->running) {
         const int64_t fe0 = esp_timer_get_time();
         esp_task_wdt_reset();
-        if (st->toast[0] && esp_timer_get_time() > st->toast_until) { st->toast[0] = '\0'; chrome_draw(); card_draw(false); }
+        if (st->toast[0] && esp_timer_get_time() > st->toast_until) { st->toast[0] = '\0'; if (!st->menu) chrome_draw(); card_draw(false); }
 
         // INPUT — read the keyboard's LIVE pressed set, not its key EVENTS.
         //
@@ -2008,7 +2008,7 @@ static void play_session(const char *name)
             if (SYS->autosave()) trace("  autosave");
             st->us_blit = 0; SYS->reset_counters();
             st->fps_frames = 0; st->fps_t0 = now;
-            hud_draw();
+            if (!st->menu) hud_draw();           // (the crash menu may have opened just above)
             card_draw(false);
 
             // AUTOMATIC RELIEF — one-way, and that is the whole point. The earlier version stepped back
