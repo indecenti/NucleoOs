@@ -918,9 +918,14 @@ static bool poll(void)
     // Repaint ONLY while something moves: tumbling dice, a toast, the celebration / confetti, the scorecard
     // scroll, the CPU's turn, the pulsing suggestion, the mini-dice flash.
     bool scrolling = s_phase == PH_SCORE && fabsf(s_scroll - (float)clampi(s_sel - 2, 0, N_CAT - SC_VIS)) > 0.02f;
-    return s_anim || now < s_toast_us || now < s_cele_us || scrolling
+    static bool was;                                                 // one more frame once it all ends: it wipes the last toast
+    bool live = s_anim || now < s_toast_us || now < s_cele_us || scrolling
         || (s_phase == PH_ROLL && (s_pl[s_cur].cpu || now < s_suggest_us))
         || (s_phase == PH_SCORE && now < s_contrib_flash_us);
+    bool last = was && !live;
+    was = live;
+    if (last) s_bgdirty = true;
+    return live || last;
 }
 static void ptt(bool on)
 {
