@@ -1743,7 +1743,8 @@ static const uint8_t *agnes_chr_window(agnes_t *agnes, uint16_t addr) {
             }
             break;
         case 2:
-            p = agnes->mapper.m2.chr_ram + (addr & 0x1c00);
+            /* NUCLEO PATCH (A12): a header that gives UxROM a CHR ROM: read it, there is no CHR RAM to write */
+            p = agnes->mapper.m2.chr_ram ? agnes->mapper.m2.chr_ram + (addr & 0x1c00) : agnes_page(agnes, chr + (addr & 0x1fff));
             break;
         case 4: {
             unsigned off = agnes->mapper.m4.chr_bank_offsets[(addr >> 10) & 7];
@@ -3204,7 +3205,7 @@ void mapper2_init(mapper2_t *mapper, agnes_t *agnes) {
 uint8_t mapper2_read(mapper2_t *mapper, uint16_t addr) {
     uint8_t res = 0;
     if (addr < 0x2000) {
-        res = mapper->chr_ram[addr];
+        res = mapper->chr_ram ? mapper->chr_ram[addr] : AGNES_ROM(mapper->agnes, mapper->agnes->gamepack.chr_rom_offset + addr);   /* NUCLEO PATCH (A12) */
     } else if (addr >= 0x8000) {
         int bank = (addr >> 14) & 0x1;
         unsigned bank_offset = mapper->prg_bank_offsets[bank];
@@ -3217,7 +3218,7 @@ uint8_t mapper2_read(mapper2_t *mapper, uint16_t addr) {
 
 void mapper2_write(mapper2_t *mapper, uint16_t addr, uint8_t val) {
     if (addr < 0x2000) {
-        mapper->chr_ram[addr] = val;
+        if (mapper->chr_ram) mapper->chr_ram[addr] = val;
     } else if (addr >= 0x8000) {
         int bank = val % (mapper->agnes->gamepack.prg_rom_banks_count);
         mapper->prg_bank_offsets[0] = bank * (16 * 1024);

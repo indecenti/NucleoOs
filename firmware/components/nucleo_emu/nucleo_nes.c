@@ -470,6 +470,13 @@ static void session_free(nes_session_t *s)
     free(s);
 }
 
+// Old dumps carry a ripper's signature from byte 7 on ("DiskDude!"), which reads as mapper 64 and more: when the tail
+// that must be zero is not and the header is not NES 2.0, the mapper's high half is junk.
+static void header_clean(uint8_t *h)
+{
+    if ((h[7] & 0x0C) != 0x08 && (h[12] | h[13] | h[14] | h[15])) h[7] = 0;
+}
+
 esp_err_t nucleo_nes_probe(const char *rom_path, int *mapper)
 {
     FILE *f = fopen(rom_path, "rb");
@@ -477,7 +484,8 @@ esp_err_t nucleo_nes_probe(const char *rom_path, int *mapper)
     uint8_t h[16];
     size_t got = fread(h, 1, sizeof h, f);
     fclose(f);
-    if (got != sizeof h || memcmp(h, "NES\x1A", 4)) return ESP_ERR_INVALID_SIZE;
+    if (got != sizeof h || memcmp(h, "NES\x1A", 4) || h[4] == 0) return ESP_ERR_INVALID_SIZE;   // (no PRG: nothing to run)
+    header_clean(h);
     int m = (h[6] >> 4) | (h[7] & 0xF0);
     if (mapper) *mapper = m;
     return (m == 0 || m == 1 || m == 2 || m == 4) ? ESP_OK : ESP_ERR_NOT_SUPPORTED;
@@ -512,6 +520,7 @@ esp_err_t nucleo_nes_open(const char *rom_path, nucleo_nes_line_fn line_cb, void
     fseek(s->fp, 0, SEEK_SET);
     uint8_t hdr[16];
     if (sz < 16 + 16384 || fread(hdr, 1, 16, s->fp) != 16) { session_free(s); return ESP_ERR_INVALID_SIZE; }
+    header_clean(hdr);
     s->rom_bytes = (uint32_t)sz;
     s->battery = (hdr[6] >> 1) & 1;
 
