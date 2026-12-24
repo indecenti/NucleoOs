@@ -202,6 +202,9 @@ static void companion_check(const char *shot)
     glass.fillScreen(STALE);
     lg::companion(s_app->on_draw, false, false);
     if (glass_count(false)) printf("gallery-check: %s: companion stale after the canvas came back\n", shot);
+    lg::companion([] { d.fillScreen(STALE); }, true, false);   // the app gives the canvas away for a while (a download)
+    lg::companion(s_app->on_draw, false, false);         // ...and takes it back with the frame it had before
+    if (glass_count(false)) printf("gallery-check: %s: companion stale after the app drew it directly\n", shot);
     g_host.canvas_rows = rows;
     s_glass = nullptr;
 }

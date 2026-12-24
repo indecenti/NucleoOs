@@ -815,7 +815,7 @@ static void cp_strips(void *g)
 void companion(void (*paint)(void), bool direct, bool force)
 {
     s_cp.paint = paint; s_cp.force = force;
-    if (direct) { nucleo_extdisp_draw_internal(cp_direct); return; }
+    if (direct) { s_cp_how = CP_NONE; nucleo_extdisp_draw_internal(cp_direct); return; }   // the next composed frame goes up whole
     M5Canvas *cv = s_cp.cv = nucleo_screen();
     if (!cv) { nucleo_extdisp_draw_internal(cp_strips); return; }
     nucleo_app_set_gfx(cv);
