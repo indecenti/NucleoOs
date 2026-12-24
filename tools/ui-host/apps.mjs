@@ -90,7 +90,7 @@ function readScenes(key) {
 const compIncludes = readdirSync(FW).flatMap((c) => (existsSync(join(FW, c, 'include')) ? ['-I', join(FW, c, 'include')] : []));
 const INC = [
   '-I', join(here, 'shim'), '-I', join(here, 'gshim'), '-I', GFX, '-I', join(root, 'build', 'ui-host'),
-  '-I', APPS, ...compIncludes, '-I', CJSON, '-I', join(FW, 'libssh2', 'upstream', 'include'),
+  '-I', APPS, ...compIncludes, '-I', join(FW, 'nucleo_setup'), '-I', CJSON, '-I', join(FW, 'libssh2', 'upstream', 'include'),
   '-I', join(root, 'firmware', 'managed_components', 'espressif__esp_new_jpeg', 'include'),
 ];
 const COMPAT = ['-include', join(here, 'shim', 'host_compat.h'), '-include', 'esp_timer.h', '-include', 'esp_heap_caps.h'];
