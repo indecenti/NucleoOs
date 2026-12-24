@@ -101,8 +101,13 @@ void launcher_render_update_chrome(void)
     bool app = cur && cur->kind == N_APP && strcmp(cur->id, "anima") && strcmp(cur->id, "store") && strcmp(cur->id, LAUNCHER_SETTINGS_SEARCH_ID);
     const char *pinw = app ? (launcher_is_pinned(cur->id) ? TR5("* togli", "* unpin", "* soltar", "* retirer", "* loesen") : TR5("* fissa", "* pin", "* fijar", "* epingler", "* anheften")) : "";
     if (launcher_filter()[0]) {
-        snprintf(s_hint, sizeof(s_hint), TR5("cerca \"%.12s\"   esc azzera", "find \"%.12s\"   esc clear", "buscar \"%.12s\"   esc borrar",
-                                               "chercher \"%.12s\"  esc effacer", "suche \"%.12s\"   esc leeren"), launcher_filter());
+        // The query itself is in the status bar (search_bar): the hint says what it found.
+        const int n = launcher_visible_count();
+        if (n == 0) snprintf(s_hint, sizeof(s_hint), "%s", TR5("nessun risultato   esc azzera", "no matches   esc clear", "sin resultados   esc borrar",
+                                                               "aucun resultat   esc effacer", "keine Treffer   esc leeren"));
+        else snprintf(s_hint, sizeof(s_hint), "%d %s", n, n == 1
+                      ? TR5("risultato   esc azzera", "match   esc clear", "resultado   esc borrar", "resultat   esc effacer", "Treffer   esc leeren")
+                      : TR5("risultati   esc azzera", "matches   esc clear", "resultados   esc borrar", "resultats   esc effacer", "Treffer   esc leeren"));
     } else if (launcher_depth() > 0) {
         if (app) snprintf(s_hint, sizeof(s_hint), TR5("invio apri   %s   esc indietro", "enter open   %s   esc back", "enter abrir   %s   esc atras",
                                          "enter ouvrir   %s   esc retour", "enter oeffnen  %s  esc zurueck"), pinw);
@@ -833,6 +838,21 @@ static void status_large(bool sta)
     G.setTextDatum(top_left); G.setFont(&fonts::Font0); G.setTextSize(1);
 }
 
+// The Cardputer's bar while a search is typed: the whole bar is the search field (a lens, the query in the bar's
+// 16 px face, a caret). The clock comes back with Esc; the count is in the hint line.
+static void search_bar(void)
+{
+    const char *f = launcher_filter();
+    d.fillRect(0, 0, W, BAR - 1, INK);
+    d.drawCircle(8, BAR / 2 - 2, 4, C_GREEN); d.drawCircle(8, BAR / 2 - 2, 3, C_GREEN);
+    for (int k = 0; k < 2; k++) d.drawLine(11 + k, BAR / 2 + 1, 14 + k, BAR / 2 + 4, C_GREEN);
+    d.setFont(&fonts::Font2); d.setTextSize(1);
+    while (*f && (int)d.textWidth(f) > W - 30) f++;              // a long query shows its end: you see what you type
+    d.setTextColor(FG, INK); d.setCursor(20, BY); d.print(f);
+    d.fillRect(20 + (int)d.textWidth(f) + 1, BY + 2, 2, 12, C_GREEN);
+    d.setFont(&fonts::Font0);
+}
+
 static void status_large_paint(void *sta) { s_bar_g = nucleo_app_gfx(); status_large(*(const bool *)sta); s_bar_g = nullptr; }
 
 void launcher_render_status_bar(void)
@@ -916,13 +936,7 @@ void launcher_render_status_bar(void)
         }
     }
 
-    if (launcher_filter()[0]) {
-        // Filter chip, right-aligned so it never collides with the title/clock.
-        char fb[20]; snprintf(fb, sizeof fb, "/%.10s", launcher_filter());
-        int fw = (int)strlen(fb) * 6;
-        d.fillRect(W - fw - 4, 0, fw + 4, BAR - 1, 0x1926);
-        d.setTextColor(C_GREEN, 0x1926); d.setCursor(W - fw - 1, 4 + BY); d.print(fb);
-    }
+    if (launcher_filter()[0]) search_bar();
 
     d.drawFastHLine(0, BAR - 1, W, LINE);
     d.drawFastHLine(0, BAR - 1, 56, THEME_SEL);                  // HUD accents on the rule (the clock tick never touches it)
@@ -951,6 +965,7 @@ void launcher_render_clock_tick(void)
     static int s_last_online = -1;
     int online_now = (!strcmp(nucleo_setup_mode(), "sta") && nucleo_setup_ip()[0]) ? 1 : 0;
     if (online_now != s_last_online) { s_last_online = online_now; launcher_render_status_bar(); return; }
+    if (launcher_filter()[0] && !lr_large()) return;          // the Cardputer's bar is the search field while typing
     char t[8]; time_t now = time(NULL); struct tm *tm = localtime(&now);
     snprintf(t, sizeof(t), "%02d:%02d", tm ? tm->tm_hour : 0, tm ? tm->tm_min : 0);
     // The panel: nothing to do until the minute turns. Then the WHOLE bar is composed off-screen and pushed once
@@ -1691,8 +1706,11 @@ static void grid_register_touch(void)
     if (launcher_qm_active()) { qm_register_touch(); nucleo_touch_commit(); return; }
     const int n = launcher_visible_count(), inside = launcher_depth() > 0, first = grid_first(), cells = n;
     const int rows = (cells + GRID_COLS - 1) / GRID_COLS, y0 = LIST_TOP, y1 = LIST_TOP + LIST_BAND_H;
-    if (inside) nucleo_touch_add(0, 0, 64, BAR + 4, NK_BACK, 0);                             // the Back button
-    nucleo_touch_add(inside ? 64 : 0, 0, inside ? W - 64 : W, BAR, NK_TAB, 0);                  // the bar: Control Center
+    // Inside a category the whole breadcrumb (the Back pill, the category's chip and name) goes back: it reads as one
+    // control. The right cluster (count, search, Wi-Fi) still opens the Control Center, as the whole bar does on Home.
+    const int back_w = inside ? W - 110 : 0;
+    if (inside) nucleo_touch_add(0, 0, back_w, BAR + 4, NK_BACK, 0);
+    nucleo_touch_add(back_w, 0, W - back_w, BAR, NK_TAB, 0);
     for (int row = 0; row < rows; row++) {
         const int top = LIST_TOP + GRID_TOP + row * GRID_RH - s_grid_off;
         const int ty = top > y0 ? top : y0, by = top + GRID_RH < y1 ? top + GRID_RH : y1;

@@ -163,6 +163,7 @@ static const Scene SCENES[] = {
     { "cat-security",[] { go_category("Security", 0); draw_launcher(); } },
     { "search-set",  [] { type("set"); draw_launcher(); } },
     { "search-rank", [] { type("ca"); draw_launcher(); } },
+    { "search-long", [] { type("scorribanda notturna infinita"); draw_launcher(); } },   // as long as a query gets
     { "search-settings", [] { type("bri"); launcher_set_sel(launcher_visible_count() - 1); draw_launcher(); } },
     { "home-recent", [] { launcher_reset(); for (const char *id : { "files", "weather", "wifi" }) launcher_note_launch(id);
                           launcher_reset(); launcher_set_sel(home_index(LAUNCHER_RECENT_ID)); draw_launcher(); } },
