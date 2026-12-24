@@ -12,6 +12,8 @@
 #include "stubs/nucleo_power.h"
 #include "stubs/nucleo_i18n.h"
 #include "host_stubs.h"
+#include "build/app_large.h"
+#include "nucleo_touch.h"
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -154,6 +156,31 @@ int app_ui_title(const char *text, unsigned short accent, const char *right)
     if (right && right[0]) { g_gfx.setTextSize(1); g_gfx.setCursor(238 - (int)strlen(right) * 6, top + 7); g_gfx.print(right); }
     return top + 24;
 }
+
+// ---- second screen: not attached -------------------------------------------
+// The scenarios play the Cardputer alone, so the 320x240 view (draw_large) links but never runs; the gallery
+// (tools/ui-host/apps/alarm.txt) renders and checks it.
+extern "C" bool nucleo_app_two_screens(void) { return false; }
+void nucleo_touch_clear(void) {}
+void nucleo_touch_commit(void) {}
+void nucleo_touch_add(int, int, int, int, int, char) {}
+void nucleo_touch_add_slider(int, int, int, int) {}
+bool nucleo_touch_last(int *, int *) { return false; }
+namespace lg {
+void font(int) {}
+int  header(const char *, const char *, unsigned short, int, int) { return HEAD; }
+int  list(int, int, int, int, int, int, int, int *, row_fn, void *, unsigned short) { return 0; }
+int  row_tap(int, char, int, int, int *) { return 0; }
+void setting(int, int, int, int, const Setting &, bool, unsigned short) {}
+int  slider_at(int, int, int) { return 0; }
+void kv(int, int, int, const char *, const char *, unsigned short, unsigned short) {}
+void bar(int, int, int, int, int, unsigned short) {}
+int  comp_head(const char *, unsigned short) { return 0; }
+void comp_keys(const char *) {}
+bool frame(void (*)(void *), void *, int, int, bool) { return false; }
+void field(int, int, int, int) {}
+bool tap(int, char, int *, int *) { return false; }
+}  // namespace lg
 
 // ---- SD sandbox ------------------------------------------------------------
 static char s_root[512];

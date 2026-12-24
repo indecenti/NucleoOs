@@ -17,6 +17,8 @@ typedef struct {
     void (*on_draw)(void);
     void (*on_exit)(void);
     unsigned int exclusive_flags;
+    const void *ram;                 // nucleo_app_ram_t table; the Allarme app has none
+    void (*on_draw_large)(void);
 } nucleo_app_def_t;
 
 #ifdef __cplusplus
@@ -33,6 +35,7 @@ void nucleo_app_set_back_handler(bool (*fn)(int key));
 void nucleo_app_set_poll_handler(bool (*fn)(void));
 void nucleo_app_set_brightness(int pct);
 int  nucleo_app_brightness(void);
+bool nucleo_app_two_screens(void);
 #ifdef __cplusplus
 }
 #endif
