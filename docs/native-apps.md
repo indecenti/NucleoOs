@@ -173,7 +173,8 @@ The recipe is the `build` object of the store manifest: repository, commit, sour
 The firmware checkout must be at that commit, with those sources and `sdk/native/` unmodified, and
 configured (`idf.py reconfigure`): each source is compiled with **the firmware's own flags for that file**
 (from `compile_commands.json`) plus `-fPIC -fvisibility=hidden -DNAP_MODULE`, then linked with `nap.ld`.
-Every import is checked against the ABI level the manifest names. Prefix maps keep paths out of the
+Every import is checked against the ABI level the manifest names, and the module declares that level (not the newest
+one the SDK knows), so an update still installs on older firmware that has it. Prefix maps keep paths out of the
 output, so the same commit and toolchain give the same bytes: anyone can check a published module against
 its source. `--allow-dirty` builds from a modified checkout for testing; such a build records
 `<commit>-dirty` and the store refuses to sign it.
@@ -285,10 +286,10 @@ and every step is checked:
 | Orde (`orde`, C++ + C) | 49 KB (37 KB, 0.5 KB RAM, ABI 3) | ~26 KB | `CONFIG_NUCLEO_STORE_ORDE` |
 | Snake (`snake`) | 42 KB (33 KB, 0.5 KB RAM, ABI 3) | ~23 KB | `CONFIG_NUCLEO_STORE_SNAKE` |
 | Slots (`slots`) | 38 KB (30 KB, 0.7 KB RAM, ABI 3) | ~21 KB | `CONFIG_NUCLEO_STORE_SLOTS` |
-| Reactor (`reactor`) | 40 KB (32 KB, 0.5 KB RAM, ABI 3) | ~21 KB | `CONFIG_NUCLEO_STORE_REACTOR` |
+| Reactor (`reactor`) | 40 KB (32 KB, 0.4 KB RAM, ABI 11: the typing handler) | ~21 KB | `CONFIG_NUCLEO_STORE_REACTOR` |
 | Garden (`giardino`) | 39 KB (31 KB, 0.5 KB RAM, ABI 3) | ~21 KB | `CONFIG_NUCLEO_STORE_SANDGARDEN` |
-| Game Boy (`gbemu`, front-end + Peanut-GB + APU) | 114 KB (83 KB, 0.7 KB RAM, ABI 4) | ~86 KB with the other (shared front-end) | `CONFIG_NUCLEO_STORE_GBEMU` |
-| Game Gear / Master System (`ggemu`, front-end + Z80 machine) | 127 KB (96 KB, 0.7 KB RAM, ABI 4) | ~86 KB with the other (shared front-end) | `CONFIG_NUCLEO_STORE_GGEMU` |
+| Game Boy (`gbemu`, front-end + Peanut-GB + Walnut-CGB for Color + APU) | 211 KB (149 KB, 1.3 KB RAM, ABI 8) | ~86 KB with the other (shared front-end) | `CONFIG_NUCLEO_STORE_GBEMU` |
+| Game Gear / Master System (`ggemu`, front-end + Z80 machine) | 143 KB (109 KB, 1.3 KB RAM, ABI 8) | ~86 KB with the other (shared front-end) | `CONFIG_NUCLEO_STORE_GGEMU` |
 
 ## Tools that ship from the store
 
@@ -331,7 +332,7 @@ so the firmware image gets an empty file and the host gallery (`tools/ui-host/ap
 | App (id) | Module | Notes |
 |---|---|---|
 | Converter (`units`) | 23 KB (17 KB code + constants, 2.3 KB RAM, ABI 3) | 9 quantities; 5 languages in the source (the language comes from `settings.json`: `nucleo_tr5` is not in the ABI); numbers formatted with integers (no double helpers in the ABI) |
-| NES (`nesemu`, the emulators' front-end + agnes + our APU) | 129 KB (81 KB code, 13 KB constants, 1.4 KB RAM, ABI 6) | `nucleo_register_nesemu`; ROMs in `/data/ROMs/nes`; see `native-emulation.md` §8 |
+| NES (`nesemu`, the emulators' front-end + agnes + our APU) | 129 KB (83 KB code, 14 KB constants, 1.5 KB RAM, ABI 8) | `nucleo_register_nesemu`; ROMs in `/data/ROMs/nes`; see `native-emulation.md` §8 |
 
 With all three from the store (the default) the image is **3,461,120 B instead of 3,603,792 B: 142,672 B (139 KB)
 recovered**
