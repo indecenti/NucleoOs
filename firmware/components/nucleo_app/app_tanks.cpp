@@ -2376,6 +2376,7 @@ static void cycle_weapon(int dir) {
     s_tk[s_active].weap = w; s_wbar_t = now_ms() + 1700; sfx(1);
 }
 static void tab_handler(void) {
+    if (s_screen == ST_PLAY && s_mode != MODE_AI) { sfx(3); return; }   // the settings do not hear the rival: the match would drop
     if (s_screen == ST_PLAY) { s_optsel = 0; s_optguide = 0; s_opt_from = ST_PLAY; go(ST_OPT); sfx(2); }
     else if (s_screen == ST_OPT) { go(s_opt_from); sfx(3); }
 }
