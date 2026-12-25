@@ -30,6 +30,7 @@ extern "C" {
 }
 #include "game_text.h"
 #include "game_ui.h"
+#include "game_file.h"          // like the kit: once, outside the two namespaces
 #include "tanks_host_kit.h"   // the two-screen kit as no-ops (the gate runs the Cardputer view)
 extern "C" const char *nucleo_i18n_lang(void) { return "it"; }
 extern "C" uint32_t nucleo_i18n_gen(void) { return 1; }
@@ -58,11 +59,15 @@ static int jitter(int n) { jit_rng = jit_rng * 1103515245u + 12345u; return (int
 #undef fopen
 #undef stat
 #undef mkdir
+#undef remove
+#undef rename
 static int g_cur;                                   // which device is running right now (0 = A, 1 = B)
 static void sandbox(const char *p, char *out, size_t n) { while (*p == '/') p++; snprintf(out, n, "dev%c/%s", 'A' + g_cur, p); }
 extern "C" FILE *host_fopen(const char *p, const char *m) { char q[256]; sandbox(p, q, sizeof q); return fopen(q, m); }
 extern "C" int host_stat(const char *p, struct stat *st) { char q[256]; sandbox(p, q, sizeof q); return stat(q, st); }
 extern "C" int host_mkdir(const char *p) { char q[256]; sandbox(p, q, sizeof q); return _mkdir(q); }
+extern "C" int host_remove(const char *p) { char q[256]; sandbox(p, q, sizeof q); return remove(q); }
+extern "C" int host_rename(const char *a, const char *b) { char q[256], r[256]; sandbox(a, q, sizeof q); sandbox(b, r, sizeof r); return rename(q, r); }
 
 static M5GFX g_panel;
 static M5Canvas g_canvas(&g_panel);

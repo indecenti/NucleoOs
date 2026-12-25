@@ -24,6 +24,7 @@
 #include "nucleo_kbd.h"
 #include "launcher_theme.h"
 #include "app_gfx.h"
+#include "game_file.h"
 #include "nucleo_exclusive.h"   // NX_NET_APP: dedicate RAM + free the shared I2S line so SFX play
 #include "game_text.h"
 #include "game_ui.h"
@@ -181,15 +182,12 @@ struct Cfg { uint32_t m; int lang_unused, a, fa, hi, bal, best, bet, dr; };   //
 static void cfg_write(void)
 {
     mkdir("/sd/data", 0777); mkdir(DIRR, 0777);
-    FILE *f = fopen(DIRR "/cfg.bin", "wb");
-    if (!f) return;
     Cfg c = { CFG_MAGIC, 0, g_audio, g_fast, g_hint, g_balance, g_best, g_bet, g_draws };
-    fwrite(&c, sizeof c, 1, f);
-    fclose(f);
+    game_file_save(DIRR "/cfg.bin", &c, sizeof c);
 }
 static void cfg_read(void)
 {
-    FILE *f = fopen(DIRR "/cfg.bin", "rb");
+    FILE *f = game_file_open(DIRR "/cfg.bin");
     if (!f) return;
     Cfg c;
     size_t n = fread(&c, sizeof c, 1, f);

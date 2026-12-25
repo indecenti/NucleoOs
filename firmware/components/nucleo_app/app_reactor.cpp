@@ -21,6 +21,7 @@
 #include "nucleo_kbd.h"
 #include "launcher_theme.h"
 #include "app_gfx.h"
+#include "game_file.h"
 #include "game_text.h"
 #include "game_ui.h"
 #include "app_large.h"          // two screens: the reactor gauges on the 320x240 panel, the Cardputer companion
@@ -104,15 +105,12 @@ static void ensure_dirs(void) { mkdir("/sd/data", 0777); mkdir(DIRR, 0777); }
 static void cfg_write(void)
 {
     ensure_dirs();
-    FILE *f = fopen(DIRR "/cfg.bin", "wb");
-    if (!f) return;
     struct { uint32_t m; int l, a, df, b; } c = { 0x52454143u, 0, g_audio, g_diff, g_best };   // l: retired language slot
-    fwrite(&c, sizeof c, 1, f);
-    fclose(f);
+    game_file_save(DIRR "/cfg.bin", &c, sizeof c);
 }
 static void cfg_read(void)
 {
-    FILE *f = fopen(DIRR "/cfg.bin", "rb");
+    FILE *f = game_file_open(DIRR "/cfg.bin");
     if (!f) return;
     struct { uint32_t m; int l, a, df, b; } c;
     size_t n = fread(&c, sizeof c, 1, f);

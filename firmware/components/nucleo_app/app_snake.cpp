@@ -12,6 +12,7 @@
 // Built in, or (CONFIG_NUCLEO_STORE_SNAKE) only as the store's native module, built with NAP_MODULE.
 #if !CONFIG_NUCLEO_STORE_SNAKE || defined(NAP_MODULE)
 #include "app_gfx.h"
+#include "game_file.h"
 #include "game_sfx.h"
 #include "game_text.h"
 #include "game_ui.h"
@@ -239,12 +240,11 @@ static void txr(int rx,int y,int sz,uint16_t col,const char*s){ txt(rx-(int)strl
 #define STATS_MAGIC 0x534E4B31u    // 'SNK1'
 static void stats_save(void) {
     mkdir("/sd/data",0777); mkdir("/sd/data/snake",0777);
-    FILE *f=fopen(STATS_PATH,"wb"); if(!f) return;
-    int32_t v[4]={(int32_t)STATS_MAGIC,s_wins1,s_wins2,s_hisc}; fwrite(v,sizeof v,1,f); fclose(f);
+    int32_t v[4]={(int32_t)STATS_MAGIC,s_wins1,s_wins2,s_hisc}; game_file_save(STATS_PATH,v,sizeof v);
 }
 static void stats_load(void) {
     s_wins1=s_wins2=s_hisc=0;
-    FILE *f=fopen(STATS_PATH,"rb"); if(!f) return;
+    FILE *f=game_file_open(STATS_PATH); if(!f) return;
     int32_t v[4]; if(fread(v,sizeof v,1,f)==1&&(uint32_t)v[0]==STATS_MAGIC){ s_wins1=v[1]; s_wins2=v[2]; s_hisc=v[3]; }
     fclose(f);
 }

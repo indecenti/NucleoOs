@@ -30,10 +30,14 @@ static int jitter(int n) { jit_rng = jit_rng * 1103515245u + 12345u; return (int
 #undef fopen
 #undef stat
 #undef mkdir
+#undef remove
+#undef rename
 static void sandbox(const char *p, char *out, size_t n) { while (*p == '/') p++; snprintf(out, n, "%s", p); }
 extern "C" FILE *host_fopen(const char *p, const char *m) { char q[256]; sandbox(p, q, sizeof q); FILE *f = fopen(q, m); if (getenv("TK_FSDEBUG")) fprintf(stderr, "fopen %s %s -> %p\n", q, m, (void *)f); return f; }
 extern "C" int host_stat(const char *p, struct stat *st) { char q[256]; sandbox(p, q, sizeof q); return stat(q, st); }
 extern "C" int host_mkdir(const char *p) { char q[256]; sandbox(p, q, sizeof q); return _mkdir(q); }
+extern "C" int host_remove(const char *p) { char q[256]; sandbox(p, q, sizeof q); return remove(q); }
+extern "C" int host_rename(const char *a, const char *b) { char q[256], r[256]; sandbox(a, q, sizeof q); sandbox(b, r, sizeof r); return rename(q, r); }
 
 // ---- display: a 16bpp "panel" + the 8bpp shared canvas every buffered app frame composites into --------
 static M5GFX g_panel;

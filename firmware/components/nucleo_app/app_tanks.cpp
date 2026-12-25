@@ -25,6 +25,7 @@
 #include "nucleo_exclusive.h"
 #include "launcher_theme.h"
 #include "app_gfx.h"
+#include "game_file.h"
 #include "notify_synth.h"
 #include "nucleo_fx3d.h"
 #include "game_text.h"
@@ -516,16 +517,13 @@ static void ensure_dirs(void) { mkdir("/sd/data", 0777); mkdir(DIRR, 0777); }
 struct TkCfg { uint32_t m; int lang, audio, diff, manual, aimhelp, windvar; unsigned top[NTOP]; uint8_t ld[NWEAP]; };
 static void cfg_write(void) {
     ensure_dirs();
-    FILE *f = fopen(DIRR "/cfg.bin", "wb");
-    if (!f) return;
     TkCfg c = { CFG_MAGIC, 0, g_audio, s_diff, g_manual, g_aimhelp, g_windvar, { 0 }, { 0 } };
     for (int i = 0; i < NTOP; i++) c.top[i] = g_top[i];
     for (int w = 0; w < NWEAP; w++) c.ld[w] = s_ldpick[w] ? 1 : 0;
-    fwrite(&c, sizeof c, 1, f);
-    fclose(f);
+    game_file_save(DIRR "/cfg.bin", &c, sizeof c);
 }
 static void cfg_read(void) {
-    FILE *f = fopen(DIRR "/cfg.bin", "rb");
+    FILE *f = game_file_open(DIRR "/cfg.bin");
     if (!f) return;
     TkCfg c;
     size_t n = fread(&c, sizeof c, 1, f);

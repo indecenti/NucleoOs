@@ -18,6 +18,7 @@
 #include "nucleo_kbd.h"
 #include "launcher_theme.h"      // W H HINT BG FG C_*
 #include "app_gfx.h"             // 'd' = canvas
+#include "game_file.h"
 #include "tile_blit.h"           // shared 8bpp atlas + blitters, also used by Cardler
 #include "nucleo_exclusive.h"    // NX_SOLO
 #include "esp_timer.h"
@@ -82,14 +83,13 @@ static bool s_new_record = false;             // set on GAME OVER when this run 
 static void save_best(void)
 {
     if (s_best_bad) return;
-    FILE *f = fopen(ORDE_BEST, "wb"); if (!f) return;
-    fprintf(f, "{\"secs\":%d,\"kills\":%d}\n", s_best_secs, s_best_kills);
-    fclose(f);
+    char b[64]; int n = snprintf(b, sizeof b, "{\"secs\":%d,\"kills\":%d}\n", s_best_secs, s_best_kills);
+    game_file_save(ORDE_BEST, b, (size_t)n);
 }
 static void load_best(void)
 {
     s_best_secs = s_best_kills = 0; s_best_bad = false;
-    FILE *f = fopen(ORDE_BEST, "rb"); if (!f) return;
+    FILE *f = game_file_open(ORDE_BEST); if (!f) return;
     char b[64]; int n = (int)fread(b, 1, sizeof b - 1, f); fclose(f); if (n < 0) n = 0; b[n] = 0;
     int se = 0, k = 0;
     if (sscanf(b, "{\"secs\":%d,\"kills\":%d}", &se, &k) != 2 || se < 0 || k < 0) { s_best_bad = true; return; }
