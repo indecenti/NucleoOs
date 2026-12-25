@@ -25,6 +25,7 @@
 #include "nucleo_kbd.h"
 #include "launcher_theme.h"
 #include "app_gfx.h"
+#include "game_file.h"
 #include "nucleo_exclusive.h"   // NX_NET_APP: dedicate RAM + free the shared I2S line so SFX play
 #include "game_text.h"
 #include "game_ui.h"
@@ -172,15 +173,12 @@ struct Cfg { uint32_t m; int lang_unused, a, t, bal, best, li, bi; };   // layou
 static void cfg_write(void)
 {
     mkdir("/sd/data", 0777); mkdir(DIRR, 0777);
-    FILE *f = fopen(DIRR "/cfg.bin", "wb");
-    if (!f) return;
     Cfg c = { CFG_MAGIC, 0, g_audio, g_turbo, g_balance, g_best_win, g_lines_idx, g_bet_idx };
-    fwrite(&c, sizeof c, 1, f);
-    fclose(f);
+    game_file_save(DIRR "/cfg.bin", &c, sizeof c);
 }
 static void cfg_read(void)
 {
-    FILE *f = fopen(DIRR "/cfg.bin", "rb");
+    FILE *f = game_file_open(DIRR "/cfg.bin");
     if (!f) return;
     Cfg c;
     size_t n = fread(&c, sizeof c, 1, f);
@@ -661,11 +659,12 @@ static void evaluate(void)
 // Leaving mid-spin (Esc, closing the app): the drawn result is shown at once and paid — never swallowed.
 static void settle_spin(void)
 {
+    s_auto = false; s_auto_ms = 0;
     if (s_pp != PP_SPIN) { s_pp = PP_IDLE; return; }
     for (int r = 0; r < NREEL; r++) { r_phase[r] = 0; r_pos[r] = (float)r_top[r]; }
     bool j; int win = line_wins(&j);
     g_balance += win; if (win > g_best_win) g_best_win = win;
-    s_pp = PP_IDLE; s_auto = false;
+    s_pp = PP_IDLE;
     cfg_write();
 }
 

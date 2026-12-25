@@ -25,6 +25,7 @@
 #include "nucleo_exclusive.h"
 #include "launcher_theme.h"
 #include "app_gfx.h"
+#include "game_file.h"
 #include "notify_synth.h"
 #include "nucleo_fx3d.h"
 #include "game_text.h"
@@ -516,16 +517,13 @@ static void ensure_dirs(void) { mkdir("/sd/data", 0777); mkdir(DIRR, 0777); }
 struct TkCfg { uint32_t m; int lang, audio, diff, manual, aimhelp, windvar; unsigned top[NTOP]; uint8_t ld[NWEAP]; };
 static void cfg_write(void) {
     ensure_dirs();
-    FILE *f = fopen(DIRR "/cfg.bin", "wb");
-    if (!f) return;
     TkCfg c = { CFG_MAGIC, 0, g_audio, s_diff, g_manual, g_aimhelp, g_windvar, { 0 }, { 0 } };
     for (int i = 0; i < NTOP; i++) c.top[i] = g_top[i];
     for (int w = 0; w < NWEAP; w++) c.ld[w] = s_ldpick[w] ? 1 : 0;
-    fwrite(&c, sizeof c, 1, f);
-    fclose(f);
+    game_file_save(DIRR "/cfg.bin", &c, sizeof c);
 }
 static void cfg_read(void) {
-    FILE *f = fopen(DIRR "/cfg.bin", "rb");
+    FILE *f = game_file_open(DIRR "/cfg.bin");
     if (!f) return;
     TkCfg c;
     size_t n = fread(&c, sizeof c, 1, f);
@@ -762,6 +760,7 @@ static void build_match(int mode, uint32_t seed, int wind, int t0x, int t1x, int
     start_turn();
 }
 static void new_match(void) {   // local vs CPU: random params
+    s_seat = 0;                 // (1 after a match as a guest)
     build_match(MODE_AI, esp_random(), (int)frnd(-70, 70), (int)frnd(70, 160), (int)frnd(WW - 160, WW - 70), esp_random() & 1);
 }
 
@@ -1373,6 +1372,7 @@ static void net_handle(const pnet_pkt_t *p) {
     // right here (peer + seat already known) and drop straight back into play, ACKing like a first join.
     if (type == TK_START && from_peer && s_screen == ST_OVER && s_seat == 1 && p->len >= (int)sizeof(TkStart)) {
         const TkStart *st = (const TkStart *)p->buf; s_haspeer = true;
+        if (s_wins[0] >= SERIES_TGT || s_wins[1] >= SERIES_TGT) s_wins[0] = s_wins[1] = 0;   // as the host does before it sends START
         build_match(MODE_GUEST, st->seed, st->wind, st->t0x, st->t1x, st->starter);
         net_ack(0); go(ST_PLAY); return;
     }
@@ -2376,6 +2376,7 @@ static void cycle_weapon(int dir) {
     s_tk[s_active].weap = w; s_wbar_t = now_ms() + 1700; sfx(1);
 }
 static void tab_handler(void) {
+    if (s_screen == ST_PLAY && s_mode != MODE_AI) { sfx(3); return; }   // the settings do not hear the rival: the match would drop
     if (s_screen == ST_PLAY) { s_optsel = 0; s_optguide = 0; s_opt_from = ST_PLAY; go(ST_OPT); sfx(2); }
     else if (s_screen == ST_OPT) { go(s_opt_from); sfx(3); }
 }
@@ -2858,8 +2859,8 @@ static void draw_companion(void) {
             d.setTextColor(WEAPS[s_tk[me].weap].col, BG); d.drawString(l, 8, y + 62);
         } else {
             int win = s_tk[0].dead ? 1 : 0; bool mywin = (s_mode == MODE_GUEST) ? (win == 1) : (win == 0);
-            lg::font(1); d.setTextColor(mywin ? COL_GREEN : COL_RED, BG);
-            d.drawString(mywin ? GT("Vittoria!", "Victory!") : GT("Sconfitta", "Defeat"), 8, y + 34);
+            lg::font(1); d.setTextColor(s_draw_flag ? COL_GOLD : mywin ? COL_GREEN : COL_RED, BG);
+            d.drawString(s_draw_flag ? GT("PAREGGIO!", "DRAW!") : mywin ? GT("Vittoria!", "Victory!") : GT("Sconfitta", "Defeat"), 8, y + 34);
             lg::font(0); d.setTextColor(0xFFFF, BG);
             snprintf(l, sizeof l, GT("Serie  %d - %d", "Series  %d - %d"), s_wins[0], s_wins[1]); d.drawString(l, 8, y + 56);
         }

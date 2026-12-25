@@ -162,6 +162,9 @@ static void settle_pose(int value, float *yaw, float *pitch, float *bank)
     *yaw = atan2f(-m[2][0], m[2][2]);
     *bank = atan2f(-m[0][1], m[1][1]);
 }
+// Turn a die to the face it already has (no new value, held stays held).
+static void rest(Die &dd) { settle_pose(dd.value, &dd.yaw, &dd.pitch, &dd.bank); dd.ye = dd.yaw; dd.pe = dd.pitch; dd.be = dd.bank; }
+static void rest_all(void) { for (int i = 0; i < MAXDICE; i++) rest(s_d[i]); }
 // Give every die a fresh value resting in its pose (launch, type change): the faces always match the total.
 static void pose_all(void)
 {
@@ -239,7 +242,7 @@ static void sim(float dt)
         }
     } else if (s_state == ST_CHARGE) {
         if (s_charge >= 0.12f) { throw_dice(s_charge); s_charge = 0; }   // input ended with enough -> THROW
-        else { s_charge *= 0.85f; if (s_charge < 0.01f) { s_charge = 0; s_state = ST_IDLE; } }
+        else { s_charge *= 0.85f; if (s_charge < 0.01f) { s_charge = 0; s_state = ST_IDLE; rest_all(); } }
     }
 }
 
@@ -467,7 +470,7 @@ static bool lg_key(int key, char ch)
             if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= rr * rr) hit = i;
         }
         if (hit < 0) throw_dice(0.5f);
-        else { bool &h = s_d[hit].held; h = !h; nucleo_audio_tone(h ? 1175 : 660, 25, 40); }
+        else { bool &h = s_d[hit].held; h = !h; if (h) rest(s_d[hit]); nucleo_audio_tone(h ? 1175 : 660, 25, 40); }
     }
     view(false);
     nucleo_app_request_draw();
@@ -506,7 +509,7 @@ static bool back(int key)
     return key == NK_LEFT;                                    // LEFT does nothing on the table; Esc leaves
 }
 
-static void tab(void) { if (s_state == ST_ROLL) return; s_settings = !s_settings; s_setm = {}; s_state = ST_IDLE; s_charge = 0; nucleo_app_request_draw(); }
+static void tab(void) { if (s_state == ST_ROLL) return; if (s_state == ST_CHARGE) rest_all(); s_settings = !s_settings; s_setm = {}; s_state = ST_IDLE; s_charge = 0; nucleo_app_request_draw(); }
 
 static void enter(void)
 {

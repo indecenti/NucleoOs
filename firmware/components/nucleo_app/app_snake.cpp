@@ -12,6 +12,7 @@
 // Built in, or (CONFIG_NUCLEO_STORE_SNAKE) only as the store's native module, built with NAP_MODULE.
 #if !CONFIG_NUCLEO_STORE_SNAKE || defined(NAP_MODULE)
 #include "app_gfx.h"
+#include "game_file.h"
 #include "game_sfx.h"
 #include "game_text.h"
 #include "game_ui.h"
@@ -192,9 +193,9 @@ static uint8_t  s_pu_type;
 static int8_t   s_pu_x, s_pu_y;
 static int      s_pu_life;
 static int      s_pu_next;
-static uint32_t s_rng;
+static uint32_t s_rng, s_seed;          // s_seed: what this match started from (a guest that asks again needs it)
 static uint8_t  s_tick;
-static int64_t  s_last_us, s_go_us, s_pause_us;
+static int64_t  s_last_us, s_go_us, s_pause_us, s_pu_us;   // s_pu_us: next tick of the power-up timers
 static int      s_winner;
 static int      s_wins1, s_wins2;       // persisted: matches won by you / by the rival
 static int      s_hisc;                 // persisted: most food in one match
@@ -239,12 +240,11 @@ static void txr(int rx,int y,int sz,uint16_t col,const char*s){ txt(rx-(int)strl
 #define STATS_MAGIC 0x534E4B31u    // 'SNK1'
 static void stats_save(void) {
     mkdir("/sd/data",0777); mkdir("/sd/data/snake",0777);
-    FILE *f=fopen(STATS_PATH,"wb"); if(!f) return;
-    int32_t v[4]={(int32_t)STATS_MAGIC,s_wins1,s_wins2,s_hisc}; fwrite(v,sizeof v,1,f); fclose(f);
+    int32_t v[4]={(int32_t)STATS_MAGIC,s_wins1,s_wins2,s_hisc}; game_file_save(STATS_PATH,v,sizeof v);
 }
 static void stats_load(void) {
     s_wins1=s_wins2=s_hisc=0;
-    FILE *f=fopen(STATS_PATH,"rb"); if(!f) return;
+    FILE *f=game_file_open(STATS_PATH); if(!f) return;
     int32_t v[4]; if(fread(v,sizeof v,1,f)==1&&(uint32_t)v[0]==STATS_MAGIC){ s_wins1=v[1]; s_wins2=v[2]; s_hisc=v[3]; }
     fclose(f);
 }
@@ -366,7 +366,7 @@ static int64_t snake_interval(const Snake& s) {
 // ─── step one snake (HOST only) ────────────────────────────────────────────
 static void eat(Snake& s, int8_t nx, int8_t ny, uint16_t col) {
     snake_grow(s,2);
-    s.score++; if(s.score>s_hisc)s_hisc=s.score;
+    s.score++; if(&s==&s_s1&&s.score>s_hisc)s_hisc=s.score;   // (this runs on the host: snake 1 is the player here)
     parts_spawn(wpx(nx), wpx(ny), col, 12);
     SFX(SX_EAT);
 }
@@ -476,10 +476,13 @@ static void on_death(void) {
 static void game_step(int64_t now) {
     if(now<s_go_us) return;                                   // 3-2-1: nobody moves yet
     if(s_mode==MODE_AI&&s_s2.alive) s_s2.next_dir=ai_choose();
-    if(s_s1.pu&&--s_s1.pu_t<=0) s_s1.pu=PU_NONE;
-    if(s_s2.pu&&--s_s2.pu_t<=0) s_s2.pu=PU_NONE;
-    if(s_pu_type&&--s_pu_life<=0) s_pu_type=PU_NONE;
-    if(!s_pu_type&&--s_pu_next<=0){ spawn_pu(); s_pu_next=rng_range(8,16); }
+    if(now>=s_pu_us){                                         // all counted in moves, not in frames
+        s_pu_us=now+MOVE_MS*1000LL;
+        if(s_s1.pu&&--s_s1.pu_t<=0) s_s1.pu=PU_NONE;
+        if(s_s2.pu&&--s_s2.pu_t<=0) s_s2.pu=PU_NONE;
+        if(s_pu_type&&--s_pu_life<=0) s_pu_type=PU_NONE;
+        if(!s_pu_type&&--s_pu_next<=0){ spawn_pu(); s_pu_next=rng_range(8,16); }
+    }
     // Save heads before the step to detect the swap (pass-through)
     int8_t old_h1x=s_s1.bx[0], old_h1y=s_s1.by[0];
     int8_t old_h2x=s_s2.bx[0], old_h2y=s_s2.by[0];
@@ -546,7 +549,7 @@ static void send_input(int8_t dir) {
 
 // ─── start match ─────────────────────────────────────────────────────────────
 static void start_game(uint32_t seed) {
-    s_rng=seed?seed:0xDEADBEEFu;
+    s_rng=s_seed=seed?seed:0xDEADBEEFu;
     gen_obstacles();
     const char* nm1=(s_mode==MODE_GUEST)?s_s1.name:pnet_name();
     const char* nm2=(s_mode==MODE_GUEST)?pnet_name():(s_mode==MODE_AI?"CPU":s_s2.name);
@@ -561,6 +564,7 @@ static void start_game(uint32_t seed) {
     s_go_us=now+READY_MS*1000LL;
     s_s1.move_next_us=s_go_us;
     s_s2.move_next_us=s_go_us;
+    s_pu_us=s_go_us;
     s_last_rx_us=now; s_last_tx_us=now;
     go(ST_PLAY);
     cam_update();
@@ -580,10 +584,11 @@ static void apply_state(const sn_state_t* st, int plen) {
     s_s2.len=n2; s_s2.dir=st->s2_dir&3; s_s2.alive=st->s2_alive;
     s_s2.pu=(st->s2_pu<PU_COUNT)?st->s2_pu:0; s_s2.pu_t=st->s2_put; s_s2.score=st->s2_score;
     for(int i=0;i<n2;i++){s_s2.bx[i]=st->segs[off+i*2];s_s2.by[i]=st->segs[off+i*2+1];}
+    if(s_s2.score>s_hisc) s_hisc=s_s2.score;                  // the guest is snake 2
     s_fx=st->fx; s_fy=st->fy; s_fx2=st->fx2; s_fy2=st->fy2;
     s_pu_type=(st->pu_type<PU_COUNT)?st->pu_type:0; s_pu_x=st->pu_x; s_pu_y=st->pu_y;   // indexes PU_COL/PU_SYM[PU_COUNT]
     if(st->phase==ST_OVER&&s_st==ST_PLAY) {
-        s_winner=(st->s1_alive)?1:2;
+        s_winner=st->s1_alive?1:st->s2_alive?2:(s_s1.score>=s_s2.score)?1:2;   // both dead: the score, as the host decides it
         if(i_won()) s_wins1++; else s_wins2++;
         stats_save();
         SFX(i_won()?SX_WIN:SX_DIE);
@@ -633,7 +638,7 @@ static void net_handle(const pnet_pkt_t* pkt) {
                 start_game(s_rng);
             } else if(s_st==ST_PLAY&&s_mode==MODE_HOST&&memcmp(pkt->mac,s_peer,6)==0) {
                 sn_accept_t ac; fill_hdr(&ac,SN_ACCEPT);
-                ac.seed=s_rng; strncpy(ac.host,pnet_name(),11); ac.host[11]=0;
+                ac.seed=s_seed; strncpy(ac.host,pnet_name(),11); ac.host[11]=0;
                 pnet_send(s_peer,&ac,sizeof(ac));
             }
             break;
@@ -1326,7 +1331,7 @@ static void on_key(int key, char ch) {
             break;
         case ST_PLAY:
             if(s_paused){
-                if(key==NK_ENTER){ s_paused=false; int64_t gap=esp_timer_get_time()-s_pause_us;   // the clock stood still
+                if(key==NK_ENTER){ s_paused=false; int64_t gap=s_mode==MODE_AI?esp_timer_get_time()-s_pause_us:0;   // the clock stood still (online it did not)
                     s_go_us+=gap; s_s1.move_next_us+=gap; s_s2.move_next_us+=gap; nucleo_app_request_draw(); }
                 break;
             }

@@ -166,7 +166,7 @@ static float s_scroll[3];
 
 static int  s_hubsel, s_mktsel, s_yardsel, s_evsel, s_target;
 static gui::Menu s_tmenu, s_smenu;     // title + settings lists (the console kit)
-static bool s_del_armed;              // "Delete save" asks once more before it wipes
+static bool s_del_armed;              // "Delete save" and "New game" over a save ask once more
 static bool s_save_bad;               // a save file is there but does not read back (never overwritten by Continue)
 static int64_t s_flee_until;          // combat: a second Esc before this disengages
 static int  s_cine, s_ev;
@@ -244,6 +244,7 @@ static int   s_throttle10;           // repurposed as BOOST 0..10
 static int   s_lock;                 // index of foe locked by the reticle, -1 = none
 static int64_t s_lock_since, s_fire_flash_until, s_pfire_ms;
 static int64_t s_hitmark_until;      // brief crosshair hitmarker window on confirmed damage (juice)
+static int8_t s_jx, s_jy;            // this step's shake offset (one for all the strips of the panel)
 static float s_shake, s_cy;          // screen-shake magnitude; vanishing-point y (set on reset)
 static int   s_shield, s_shieldmax, s_kills, s_mkills;
 static int   s_wave, s_wave_left;
@@ -706,6 +707,8 @@ static Mission s_genm;
 // Generate the mission in `slot` at the current system into s_genm, plus its flavor into s_fv. The
 // display/combat code reads s_genm exactly like a flash MISSIONS[] row; the board/brief painters read
 // s_fv for the rarity colour, named target, gang and modifiers.
+// 1..8 for the briefing's red pips: a generated mission has 18 (6 waves of 3) to about 50 ships.
+static int diff_pips(const Mission *m) { return clampi(1 + (m->waves * m->per_wave + (m->ace ? 2 : 0) - 18) / 4, 1, 8); }
 static const Mission *cur_mission(int slot)
 {
     int sf = SYSTEMS[g.sys].faction;
@@ -1206,12 +1209,14 @@ static void new_game(void)
     s_ingame = true; s_target = (g.sys + 1) % NSYS; s_hubsel = 0;
     start_cine(CINE_INTRO);
 }
+static void advance_sector(void);
 static void continue_game(void)
 {
     if (!save_read(&g)) { s_has_save = false; s_save_bad = true; s_tmenu.sel = 0; sfx(SFX_DENY); req(); return; }
     regen_sector();                                               // rebuild the saved sector
     if (g.sys < 0 || g.sys >= NSYS) g.sys = entry_slot(g.sector);
     s_ingame = true; s_target = (g.sys + 1) % NSYS; s_hubsel = 0;
+    if (beacons_total() > 0 && beacons_lit() >= beacons_total()) { advance_sector(); return; }   // cut off during the last Beacon's scene
     go(ST_SYSTEM);
 }
 
@@ -1242,6 +1247,7 @@ static bool choice_affordable(const Choice *c)
     const Effect *e = &c->eff;
     if (e->dcred < 0 && g.credits < -e->dcred) return false;
     if (e->good >= 0 && e->qty < 0 && e->qty != -99 && g.cargo[e->good] < -e->qty) return false;
+    if (e->dcred < 0 && e->good >= 0 && e->qty > 0 && cargo_used() + e->qty > g.cargo_max) return false;   // paid goods need room
     return true;
 }
 static void arrive(void)
@@ -1811,6 +1817,7 @@ static void combat_end(int result)   // 1 = win, -1 = fail/retreat, 2 = destroye
     s_result = result; s_earn_cr = 0;
     g.kills += s_mkills;
     if (result == 2) { g.hull = 0; s_ingame = false; save_wipe(); start_cine(CINE_LOSE); return; }
+    nucleo_audio_stop();                 // the fight's sounds end here, then the jingle
     if (result == 1) {
         s_earn_cr = s_cc.reward_cr + s_cc.kill_cr * s_mkills;
         g.credits = clampi(g.credits + s_earn_cr, 0, 9999999);
@@ -1821,7 +1828,6 @@ static void combat_end(int result)   // 1 = win, -1 = fail/retreat, 2 = destroye
         if (s_mission < 0) { s_earn_cr = s_cc.kill_cr * s_mkills; g.credits = clampi(g.credits + s_earn_cr, 0, 9999999); }
         sfx(SFX_LOSE);
     }
-    nucleo_audio_stop();
     save_write();
     go(ST_DEBRIEF);
 }
@@ -1968,7 +1974,7 @@ static void combat_reset_common(void)
     s_cy = (pf_top() + s_vh) * 0.5f;
     s_aimx = CX; s_aimy = s_cy; s_aim_hv = s_aim_vv = 0; s_aim_h_until = s_aim_v_until = 0;
     if (g_tilt && nucleo_imu_present()) nucleo_imu_recenter();   // "hold it as you like" -> capture neutral
-    s_throttle10 = 5; s_pfire_ms = 0; s_lock = -1; s_lock_since = 0; s_fire_flash_until = 0; s_shake = 0;
+    s_throttle10 = 5; s_pfire_ms = 0; s_lock = -1; s_lock_since = 0; s_fire_flash_until = 0; s_shake = 0; s_jx = s_jy = 0;
     for (int i = 0; i < NWARP; i++) respawn_warp(i);
     s_shieldmax = g.shield_max; s_shield = s_shieldmax; s_shield_hit_ms = 0; s_regen_acc = 0;
     s_kills = s_mkills = 0; s_wave = 0; s_result = 0; s_earn_cr = 0;
@@ -2130,6 +2136,7 @@ static void combat_step(float dt)
 
     // (b) screen-shake decay
     if (s_shake > 0) { s_shake -= dt * 24.0f; if (s_shake < 0) s_shake = 0; }
+    s_jx = s_shake > 0 ? rnd(3) - 1 : 0; s_jy = s_shake > 0 ? rnd(3) - 1 : 0;
 
     // (c) forward rail: the starfield streaks toward the camera
     float rail = RAIL + s_throttle10 * 3.0f;
@@ -2323,7 +2330,7 @@ static void draw_combat(void)
     const int W = s_vw;
     int ch = s_vh;
     float top = (float)pf_top();
-    int jx = s_shake > 0 ? (rnd(3) - 1) : 0, jy = s_shake > 0 ? (rnd(3) - 1) : 0;   // hit shake
+    const int jx = s_jx, jy = s_jy;   // hit shake
     int fac = s_cc.foe_fac & 3;
     G.fillRect(0, 0, W, ch, COL_SPACE);
     draw_backdrop(top, ch);
@@ -2619,7 +2626,7 @@ static void miss_row_fn(int idx, int bx, int by, int bw, int bh, int tier)
         draw_stars(xr, by + 4, s_fv.rarity, rc);                                        // rarity pips, top-right
         text_at(x0, by + 19, 1, COL_AMBER, rew);                                        // reward
         text_at(x0 + 46, by + 19, 1, COL_DIM, lp(FA_NAME[s_fv.arch]));                  // archetype tag
-        int diff = m->waves * m->per_wave + (m->ace ? 2 : 0);                           // difficulty pips, right
+        int diff = diff_pips(m);                                                        // difficulty pips, right
         for (int s = 0; s < diff && s < 8; s++) d.fillRect(xr - 3 - (7 - s) * 5, by + 21, 3, 3, COL_RED);
     } else {
         int rw = (int)strlen(rew) * 6;
@@ -2768,8 +2775,8 @@ static void draw_title(void)
     int act[4]; int n = title_items(act);
     const char *items[3];
     for (int i = 0; i < n; i++)
-        items[i] = act[i] == 0 ? GT("Continua", "Continue") : act[i] == 1 ? GT("Nuova partita", "New game") : GT("Impostazioni", "Settings");
-    gui::menu(s_tmenu, items, n, 46, ch - (s_save_bad ? 10 : 0), COL_GOLD);
+        items[i] = act[i] == 0 ? GT("Continua", "Continue") : act[i] == 1 ? (s_del_armed ? GT("Sicuro? INVIO cancella", "Sure? ENTER deletes") : GT("Nuova partita", "New game")) : GT("Impostazioni", "Settings");
+    gui::menu(s_tmenu, items, n, 46, ch - (s_save_bad ? 10 : 0), s_del_armed ? COL_RED : COL_GOLD);
     if (s_save_bad) center(ch - 10, 1, COL_RED, GT("Salvataggio illeggibile", "Save file unreadable"));
 }
 // Settings rows. The TILT row exists only on the Cardputer ADV (it owns a BMI270); on the original
@@ -3193,6 +3200,8 @@ static void title_enter(void)
 {
     int act[4]; int n = title_items(act);
     int a = act[clampi(s_tmenu.sel, 0, n - 1)];
+    if (a == 1 && s_has_save && !s_del_armed) { s_del_armed = true; sfx(SFX_DENY); req(); return; }   // it replaces the saved campaign: ask once
+    s_del_armed = false;
     sfx(SFX_OK);
     if (a == 0) continue_game();
     else if (a == 1) { s_save_bad = false; new_game(); }
@@ -3206,7 +3215,7 @@ static void settings_activate(void)
                         g_tilt ^= 1; cfg_write(); sfx(SFX_OK); break;
         default:        if (!s_has_save) { sfx(SFX_DENY); break; }
                         if (!s_del_armed) { s_del_armed = true; sfx(SFX_DENY); break; }   // ask once more
-                        save_wipe(); s_ingame = false; s_del_armed = false; sfx(SFX_BACK); break;
+                        save_wipe(); s_ingame = false; s_del_armed = false; s_tmenu.sel = 0; s_tmenu.pos = 0; sfx(SFX_BACK); break;
     }
     req();
 }
@@ -3244,7 +3253,7 @@ static void on_key(int k, char ch)
         case ST_CINE: cine_end(); return;
         case ST_TITLE: {
             int act[4]; int n = title_items(act);
-            if (gui::menu_key(s_tmenu, k, n)) { sfx(SFX_MOVE); req(); }
+            if (gui::menu_key(s_tmenu, k, n)) { s_del_armed = false; sfx(SFX_MOVE); req(); }
             else if (k == NK_ENTER || k == NK_RIGHT) title_enter();
             return;
         }
@@ -3455,13 +3464,14 @@ static void lp_title(void)
     int act[4]; int n = title_items(act);
     const int rh = 38, gap = 6, y0 = LH - (s_save_bad ? 22 : 10) - n * (rh + gap) + gap;
     for (int i = 0; i < n; i++) {
-        const char *it = act[i] == 0 ? GT("Continua", "Continue") : act[i] == 1 ? GT("Nuova partita", "New game") : GT("Impostazioni", "Settings");
-        const bool sel = i == s_tmenu.sel;
-        const int y = y0 + i * (rh + gap);
-        G.fillRoundRect(64, y, LW - 128, rh, 10, sel ? gui::mix(COL_SPACE, COL_GOLD, 120) : C565(20, 14, 44));
-        G.drawRoundRect(64, y, LW - 128, rh, 10, sel ? COL_GOLD : C565(70, 60, 110));
-        ltf(LW / 2, y + rh / 2 + 1, 1, sel ? COL_WHITE : COL_GREY, it, LW - 148, middle_center);
-        nucleo_touch_add(64, y, LW - 128, rh, NK_CHAR, (char)(NUCLEO_TOUCH_ROW + i));
+        const char *it = act[i] == 0 ? GT("Continua", "Continue") : act[i] == 1 ? (s_del_armed ? GT("Sicuro? Tocca ancora: cancella", "Sure? Tap again: delete") : GT("Nuova partita", "New game")) : GT("Impostazioni", "Settings");
+        const bool sel = i == s_tmenu.sel, ask = act[i] == 1 && s_del_armed;
+        const int y = y0 + i * (rh + gap), x = ask ? 8 : 64;                // the question needs the width
+        const uint16_t acc = ask ? COL_RED : COL_GOLD;
+        G.fillRoundRect(x, y, LW - 2 * x, rh, 10, sel ? gui::mix(COL_SPACE, acc, 120) : C565(20, 14, 44));
+        G.drawRoundRect(x, y, LW - 2 * x, rh, 10, sel ? acc : C565(70, 60, 110));
+        ltf(LW / 2, y + rh / 2 + 1, 1, sel ? COL_WHITE : COL_GREY, it, LW - 2 * x - 12, middle_center);
+        nucleo_touch_add(x, y, LW - 2 * x, rh, NK_CHAR, (char)(NUCLEO_TOUCH_ROW + i));
     }
     if (s_save_bad) ltf(LW / 2, LH - 18, 0, COL_RED, GT("Salvataggio illeggibile", "Save file unreadable"), LW - 20, top_center);
 }
@@ -3770,7 +3780,7 @@ static void lp_shipyard(void)
     snprintf(b, sizeof b, "%d cr", g.credits);
     lhead(GT("CANTIERE", "SHIPYARD"), b, COL_AMBER);
     const uint16_t acc = FAC_LOOK[cur_fac()].glow;
-    const int rh = 25, y0 = LHDR + 6;
+    const int rh = 24, y0 = LHDR + 5;
     for (int i = 0; i < 8; i++) {
         const int y = y0 + i * rh, vy = y + rh / 2;
         const bool sel = i == s_yardsel;
@@ -3887,7 +3897,7 @@ static void lp_missions(void)
         char b[24]; snprintf(b, sizeof b, "%d cr", m->reward_cr);
         int rw = ltf(40, y + 26, 0, COL_AMBER, b, 90);
         ltf(40 + rw + 12, y + 26, 0, COL_GREY, lp(FA_NAME[s_fv.arch]), 130);
-        int diff = m->waves * m->per_wave + (m->ace ? 2 : 0);
+        int diff = diff_pips(m);
         for (int sd = 0; sd < diff && sd < 8; sd++) G.fillRect(LW - 18 - (7 - sd) * 8, y + 31, 5, 5, COL_RED);
         nucleo_touch_add(6, y, LW - 12, rh - 4, NK_CHAR, (char)(NUCLEO_TOUCH_ROW + i));
     }
@@ -4091,7 +4101,7 @@ static bool lg_key(int k, char ch)
         case ST_TITLE: {
             int act[4]; int n = title_items(act);
             if (ri < 0 || ri >= n) return true;
-            if (s_tmenu.sel == ri) title_enter(); else { s_tmenu.sel = (int8_t)ri; sfx(SFX_MOVE); req(); }
+            if (s_tmenu.sel == ri) title_enter(); else { s_tmenu.sel = (int8_t)ri; s_del_armed = false; sfx(SFX_MOVE); req(); }
             return true;
         }
         case ST_SETTINGS:
@@ -4151,7 +4161,7 @@ static void draw_companion(void)
 {
     const int top = nucleo_app_content_top(), hc = nucleo_app_content_height();
     d.fillRect(0, top, W, hc, COL_SPACE);
-    int y = lg::comp_head("COSTELLAZIONI", COL_CYAN);
+    int y = lg::comp_head(GT("Costellazioni", "Constellations"), COL_CYAN);
     char b[48];
     gui::text(scr_name(), 8, y + 2, 0, gui::F_BODY, COL_WHITE, 0);
     if (s_ingame) {

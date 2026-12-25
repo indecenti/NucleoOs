@@ -294,8 +294,10 @@ static void play(void)
     sfx(SFX_START);
     go(GS_PLAY);
 }
+static void wake_up(void) { s_px = s_start_x; s_py = s_start_y; s_hp = HPMAX; s_gold /= 2; }   // after fainting: the village, full HP, half the gold
 static void leave_play(void)                           // save the run and return to the title
 {
+    if (s_gs == GS_OVER) wake_up();
     if (s_ingame) save_write();
     s_ingame = false;
     s_menu.sel = 0; s_menu.pos = 0;
@@ -318,6 +320,7 @@ static void on_enter(void)
 
 static void on_exit(void)
 {
+    if (s_ingame && s_gs == GS_OVER) wake_up();
     if (s_ingame) save_write();
     tile_cfg_save(&s_cfg, CFG_PATH);
     s_ingame = false;
@@ -915,7 +918,7 @@ static void on_key(int key, char ch)
             if (key == NK_ENTER) go(GS_PLAY);
             break;
         case GS_OVER:                                    // wake at the village with full HP and half the gold
-            if (key == NK_ENTER) { s_px = s_start_x; s_py = s_start_y; s_hp = HPMAX; s_gold /= 2; save_write(); play(); }
+            if (key == NK_ENTER) { wake_up(); save_write(); play(); }
             break;
     }
     nucleo_app_request_draw();

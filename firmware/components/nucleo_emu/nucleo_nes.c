@@ -27,6 +27,7 @@
 bool nucleo_cowork_run(void (*fn)(void *arg), void *arg);
 void nucleo_cowork_wait(void);
 void nucleo_cowork_stop(void);
+#include "emu_file.h"
 #include "emu_audio.h"
 #include "emu_romstore.h"     // the cartridge from internal flash (ABI level 8)
 #include "esp_log.h"
@@ -423,6 +424,7 @@ static void sav_load(nes_session_t *s)
     uint8_t *r = prg_ram(s);
     if (!r || !s->battery) return;
     char p[320]; snprintf(p, sizeof p, "%s.sav", s->save_base);
+    emu_file_recover(p, 8192);
     FILE *f = fopen(p, "rb");
     if (f) { if (fread(r, 1, 8192, f) != 8192) ESP_LOGW(TAG, "short save %s", p); fclose(f); }
     s->sav_sum = sum8k(r);
@@ -438,13 +440,14 @@ void nucleo_nes_save(void)
     if (h == s->sav_sum) return;
     char p[320], t[330];
     snprintf(p, sizeof p, "%s.sav", s->save_base);
-    snprintf(t, sizeof t, "%s.tmp", p);
+    emu_file_tmp(t, sizeof t, p);
+    emu_file_recover(p, 8192);                    // an earlier swap that failed: that .tmp is the only save, not scratch
     FILE *f = fopen(t, "wb");
     if (!f) return;
     bool ok = fwrite(r, 1, 8192, f) == 8192;
     ok = fclose(f) == 0 && ok;
-    if (ok) { remove(p); ok = rename(t, p) == 0; }
-    if (ok) s->sav_sum = h; else remove(t);
+    if (!ok) { remove(t); return; }
+    if (emu_file_swap(t, p)) s->sav_sum = h;      // (else the .tmp stays: the next save or the next run puts it in place)
 }
 // Every ~2 s while the game runs: cheap (one pass over 8 KB), and only a change reaches the card.
 bool nucleo_nes_autosave(void)
@@ -467,6 +470,13 @@ static void session_free(nes_session_t *s)
     free(s);
 }
 
+// Old dumps carry a ripper's signature from byte 7 on ("DiskDude!"), which reads as mapper 64 and more: when the tail
+// that must be zero is not and the header is not NES 2.0, the mapper's high half is junk.
+static void header_clean(uint8_t *h)
+{
+    if ((h[7] & 0x0C) != 0x08 && (h[12] | h[13] | h[14] | h[15])) h[7] = 0;
+}
+
 esp_err_t nucleo_nes_probe(const char *rom_path, int *mapper)
 {
     FILE *f = fopen(rom_path, "rb");
@@ -474,7 +484,8 @@ esp_err_t nucleo_nes_probe(const char *rom_path, int *mapper)
     uint8_t h[16];
     size_t got = fread(h, 1, sizeof h, f);
     fclose(f);
-    if (got != sizeof h || memcmp(h, "NES\x1A", 4)) return ESP_ERR_INVALID_SIZE;
+    if (got != sizeof h || memcmp(h, "NES\x1A", 4) || h[4] == 0) return ESP_ERR_INVALID_SIZE;   // (no PRG: nothing to run)
+    header_clean(h);
     int m = (h[6] >> 4) | (h[7] & 0xF0);
     if (mapper) *mapper = m;
     return (m == 0 || m == 1 || m == 2 || m == 4) ? ESP_OK : ESP_ERR_NOT_SUPPORTED;
@@ -509,6 +520,7 @@ esp_err_t nucleo_nes_open(const char *rom_path, nucleo_nes_line_fn line_cb, void
     fseek(s->fp, 0, SEEK_SET);
     uint8_t hdr[16];
     if (sz < 16 + 16384 || fread(hdr, 1, 16, s->fp) != 16) { session_free(s); return ESP_ERR_INVALID_SIZE; }
+    header_clean(hdr);
     s->rom_bytes = (uint32_t)sz;
     s->battery = (hdr[6] >> 1) & 1;
 
@@ -705,6 +717,7 @@ bool nucleo_nes_state_exists(int slot)
 {
     if (!S) return false;
     char p[320]; state_path(p, sizeof p, slot);
+    emu_file_recover(p, state_bytes());
     struct stat sb;
     return stat(p, &sb) == 0 && sb.st_size == state_bytes();
 }
@@ -713,8 +726,9 @@ esp_err_t nucleo_nes_state_save(int slot)
 {
     if (!S) return ESP_ERR_INVALID_STATE;
     lines_settle(S);
-    char p[320]; state_path(p, sizeof p, slot);
-    FILE *f = fopen(p, "wb");
+    char p[320], tmp[330]; state_path(p, sizeof p, slot);
+    emu_file_tmp(tmp, sizeof tmp, p);
+    FILE *f = fopen(tmp, "wb");                  // the slot's old state stays until the new one is whole
     if (!f) return ESP_FAIL;
     uint32_t magic = STATE_MAGIC;
     bool ok = fwrite(&magic, 1, 4, f) == 4 && fwrite(S->a, 1, sizeof(agnes_t), f) == sizeof(agnes_t)
@@ -724,8 +738,8 @@ esp_err_t nucleo_nes_state_save(int slot)
     if (ok && chr && *chr) ok = fwrite(*chr, 1, 8192, f) == 8192;
     if (ok && prg && *prg) ok = fwrite(*prg, 1, 8192, f) == 8192;
     ok = fclose(f) == 0 && ok;
-    if (!ok) { remove(p); return ESP_FAIL; }
-    return ESP_OK;
+    if (!ok) { remove(tmp); return ESP_FAIL; }
+    return emu_file_swap(tmp, p) ? ESP_OK : ESP_FAIL;
 }
 
 // Straight into the live console (no second 23 KB block exists), then every pointer comes back from this

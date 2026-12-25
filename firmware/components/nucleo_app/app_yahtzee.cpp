@@ -543,7 +543,7 @@ static void draw_roll(void)
     if (tnow < s_cele_us || tnow < s_toast_us) s_bgdirty = true;          // overlays repaint cleanly over the felt
 
     // ---- static felt + UI: painted ONLY when it changed ----
-    if (s_bgdirty) {
+    if (s_bgdirty || nucleo_app_is_buffered()) {        // (a canvas arrives here already cleared)
         topbar();
         gui::vgradient(0, TOPH, W, y0 - TOPH, RGB(0, 36, 0), RGB(0, 109, 36));
         d.fillRect(0, y0, W, H - y0, TRAY);
@@ -918,9 +918,14 @@ static bool poll(void)
     // Repaint ONLY while something moves: tumbling dice, a toast, the celebration / confetti, the scorecard
     // scroll, the CPU's turn, the pulsing suggestion, the mini-dice flash.
     bool scrolling = s_phase == PH_SCORE && fabsf(s_scroll - (float)clampi(s_sel - 2, 0, N_CAT - SC_VIS)) > 0.02f;
-    return s_anim || now < s_toast_us || now < s_cele_us || scrolling
+    static bool was;                                                 // one more frame once it all ends: it wipes the last toast
+    bool live = s_anim || now < s_toast_us || now < s_cele_us || scrolling
         || (s_phase == PH_ROLL && (s_pl[s_cur].cpu || now < s_suggest_us))
         || (s_phase == PH_SCORE && now < s_contrib_flash_us);
+    bool last = was && !live;
+    was = live;
+    if (last) s_bgdirty = true;
+    return live || last;
 }
 static void ptt(bool on)
 {

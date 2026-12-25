@@ -794,14 +794,14 @@ static void shot_start(void)
         struct stat sb;
         if (stat(p, &sb) != 0) f = fopen(p, "wb");
     }
-    if (!f) { toast("screenshot: SD?"); return; }
+    if (!f) { toast(TR5("errore scheda SD", "SD card error", "error de la SD", "erreur carte SD", "SD-Kartenfehler")); return; }
     const uint32_t w = (uint32_t)s_src_w, h = (uint32_t)s_src_h, img = w * h * 2, off = 14 + 40 + 12;
     uint8_t hd[66] = { 'B', 'M' };
     auto le32 = [&](int at, uint32_t v) { hd[at] = (uint8_t)v; hd[at + 1] = (uint8_t)(v >> 8); hd[at + 2] = (uint8_t)(v >> 16); hd[at + 3] = (uint8_t)(v >> 24); };
     le32(2, off + img); le32(10, off); le32(14, 40); le32(18, w); le32(22, (uint32_t)-(int32_t)h);   // negative: top-down
     hd[26] = 1; hd[28] = 16; le32(30, 3); le32(34, img);                                              // BI_BITFIELDS
     le32(54, 0xF800); le32(58, 0x07E0); le32(62, 0x001F);
-    if (fwrite(hd, 1, sizeof hd, f) != sizeof hd) { fclose(f); toast("screenshot: SD?"); return; }
+    if (fwrite(hd, 1, sizeof hd, f) != sizeof hd) { fclose(f); toast(TR5("errore scheda SD", "SD card error", "error de la SD", "erreur carte SD", "SD-Kartenfehler")); return; }
     st->shot = f;
     st->shot_next = -1;
 }
@@ -822,7 +822,7 @@ static void shot_line(const uint16_t *px16, const uint8_t *px8, int line)
         ok = fclose(st->shot) == 0 && ok;
         st->shot = nullptr;
         toast(ok ? TR5("screenshot salvato", "screenshot saved", "captura guardada", "capture enregistree", "Screenshot gespeichert")
-                 : "screenshot: SD?");
+                 : TR5("errore scheda SD", "SD card error", "error de la SD", "erreur carte SD", "SD-Kartenfehler"));
     }
 }
 
@@ -986,6 +986,7 @@ static void mq_free(void)
 static int wheel_offset(void);
 static int64_t s_wheel_t0_peek(void);
 static void play(const char *name);
+static void facts_forget(void);
 static bool shelf_poll(void)
 {
     // Opened from the Games gallery on one cartridge: start it here, once the run loop has set the surface up
@@ -1486,6 +1487,11 @@ static void menu_close(void)
     frame_clear();
     hud_draw();
     chrome_draw();
+    // The seconds spent paused are not slow frames: without a fresh window the first count after a menu read as a
+    // slow second, and two short pauses in a row switched the automatic frame-skip on for good.
+    st->fps_frames = 0; st->fps_t0 = esp_timer_get_time();
+    st->us_blit = 0; st->us_fe = 0;
+    SYS->reset_counters();
     // The volume the player just set is an OS-wide setting, so it is saved where every other surface
     // reads it — once, on the way out of the menu, never per keypress (that would be an SD write per
     // press). The view options go in the emulator's own one-line state file.
@@ -1555,6 +1561,7 @@ static void quick_save(void)
 static void quick_load(void)
 {
     esp_err_t e = SYS->state_load(0);
+    if (e == ESP_OK) st->crash_told = false;      // the console from before the crash: a new one is told again
     toast(e == ESP_OK ? TR5("caricato", "loaded", "cargado", "charge", "geladen")
                       : e == ESP_ERR_NOT_FOUND ? TR5("nessuno stato", "no state", "sin estado", "sans etat", "kein zustand")
                                                : TR5("stato non valido", "bad state", "estado malo", "etat mauvais", "Bad Zustand"));
@@ -1797,9 +1804,11 @@ static void play_session(const char *name)
     band_grow();
     geom_apply();
 
-    snprintf(st->resume, sizeof st->resume, "%s", name);
+    // By its file name, as the shelf lists it: the Games gallery opens a cartridge by its whole path.
+    const char *base = strrchr(name, '/');
+    snprintf(st->resume, sizeof st->resume, "%s", base ? base + 1 : name);
     st->have_resume = true;
-    state_save(name);
+    state_save(st->resume);
     st->state_ok = false;          // looked up when the menu first opens
 
     nucleo_gb_stats_t stt; SYS->get_stats(&stt);
@@ -1854,7 +1863,7 @@ static void play_session(const char *name)
     while (st->running) {
         const int64_t fe0 = esp_timer_get_time();
         esp_task_wdt_reset();
-        if (st->toast[0] && esp_timer_get_time() > st->toast_until) { st->toast[0] = '\0'; chrome_draw(); card_draw(false); }
+        if (st->toast[0] && esp_timer_get_time() > st->toast_until) { st->toast[0] = '\0'; if (!st->menu) chrome_draw(); card_draw(false); }
 
         // INPUT — read the keyboard's LIVE pressed set, not its key EVENTS.
         //
@@ -1875,7 +1884,8 @@ static void play_session(const char *name)
         // Cardputer's printed arrow cluster ; . , / stays live in parallel — it costs nothing and it
         // is the one set of keys the hardware itself labels, so a first-time player finds it blind.
         if (dn('e') || dn(';'))  b |= NUCLEO_GB_UP;
-        if (dn('s') || dn('.'))  b |= NUCLEO_GB_DOWN;
+        const bool fn = (nucleo_kbd_mods() & NK_MOD_FN) != 0;
+        if ((dn('s') && !fn) || dn('.')) b |= NUCLEO_GB_DOWN;   // Fn+S saves the state: it is not a step down
         if (dn('a') || dn(','))  b |= NUCLEO_GB_LEFT;
         if (dn('d') || dn('/'))  b |= NUCLEO_GB_RIGHT;
         if (dn('k'))             b |= NUCLEO_GB_A;
@@ -2003,7 +2013,7 @@ static void play_session(const char *name)
             if (SYS->autosave()) trace("  autosave");
             st->us_blit = 0; SYS->reset_counters();
             st->fps_frames = 0; st->fps_t0 = now;
-            hud_draw();
+            if (!st->menu) hud_draw();           // (the crash menu may have opened just above)
             card_draw(false);
 
             // AUTOMATIC RELIEF — one-way, and that is the whole point. The earlier version stepped back
@@ -2052,6 +2062,7 @@ static void play_session(const char *name)
     }
 
     nucleo_power_perf_end();
+    facts_forget();                        // the game may have saved: the gallery looks its card up again
     // One SD write per SESSION, on the way out: the in-game hotkeys change these live but must never
     // touch the card mid-frame (an SD write inside the 16.7 ms budget is a visible stutter).
     state_save(st->resume);
@@ -2457,6 +2468,7 @@ static void draw_large(void)
 // up once per selection (a few stat()s on the card), never per repaint.
 struct GameFacts { char key[PATHMAX]; uint32_t kb; bool sav, state; };
 static GameFacts s_facts;
+static void facts_forget(void) { s_facts.key[0] = '\0'; }
 static const GameFacts *facts_for(const char *name)
 {
     if (!strcmp(s_facts.key, name)) return &s_facts;

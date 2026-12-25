@@ -18,6 +18,7 @@
 //   EEPROM       the 128-byte 93C46 of the Sega sports cartridges, inside the machine struct
 #include "nucleo_gg.h"
 #include "nucleo_audio.h"
+#include "emu_file.h"
 #include "emu_audio.h"      // the speaker stage: low-pass and soft knee (the PSG centres itself, see psg_run)
 #include "emu_romstore.h"   // the cartridge from internal flash (ABI level 8)
 #include "esp_log.h"
@@ -109,6 +110,7 @@ typedef struct {
     uint32_t      pg_tag[PG_SLOTS];
     uint32_t      pg_age[PG_SLOTS];
     uint8_t       pg_mapped[PG_SLOTS];          // rmap entries pointing here — prefer evicting 0
+    uint8_t       pg_heat[PG_SLOTS];            // frames that used the page, fading by a quarter a frame (page_heat)
     int           pg_n, pg_pinned;
     const uint8_t *rom_map;                     // the cartridge mapped from flash (nucleo_rom_map), or NULL
     uint32_t      pg_clock, frame_clock;        // age stamps; frame_clock = pg_clock when this frame began
@@ -182,9 +184,20 @@ static void slot_unmap(gg_session_t *s, int slot)
     for (int zp = slot * 16; zp < slot * 16 + 16; zp++) map_clear(s, zp);
 }
 
+// How much a page is used, not only when: +63 for every frame that touches it, a quarter lost a frame. Age
+// alone treats a page read once (a level being unpacked) like one the game needs every other frame, and the
+// first kind pushes the second out. Chicago Syndicate at 53 pages: 1.95 misses/frame by age, 1.1 by heat;
+// Earthworm Jim and Sonic Chaos lose a third of theirs, and with 44 pages (less heap) a third to a half.
+// Called at the start of a frame, before frame_clock moves.
+static void page_heat(gg_session_t *s)
+{
+    for (int i = 0; i < s->pg_n; i++)
+        s->pg_heat[i] = (uint8_t)(s->pg_heat[i] - (s->pg_heat[i] >> 2) + (s->pg_age[i] > s->frame_clock ? 63 : 0));
+}
+
 // Victim for a new page. Never battery RAM, never a page mapped right now if there is any other.
-// Among the rest: the oldest one this frame has not touched — plain LRU — but if THIS frame has
-// touched them all, the pool is smaller than the frame's working set, and the pattern is a cycle (a
+// Among the rest: the coldest one this frame has not touched (page_heat; the oldest, between equals),
+// but if THIS frame has touched them all, the pool is smaller than the frame's working set, and the pattern is a cycle (a
 // game walks the same banks in the same order every frame). LRU is the worst possible policy for a
 // cycle one page larger than the cache: it evicts exactly the page needed next, and every access
 // misses. Evicting the most recently touched instead keeps the rest of the cycle resident, so the
@@ -199,6 +212,7 @@ static int pool_victim(gg_session_t *s)
         if (mi != mv) { if (!mi) v = i; continue; }
         bool oi = s->pg_age[i] <= s->frame_clock, ov = s->pg_age[v] <= s->frame_clock;
         if (oi != ov) { if (oi) v = i; continue; }
+        if (oi && s->pg_heat[i] != s->pg_heat[v]) { if (s->pg_heat[i] < s->pg_heat[v]) v = i; continue; }
         if (oi ? s->pg_age[i] < s->pg_age[v] : s->pg_age[i] > s->pg_age[v]) v = i;
     }
     if (v >= 0 && s->pg_mapped[v])
@@ -225,6 +239,7 @@ static int page_get(gg_session_t *s, uint32_t tag)
     }
     if (got < PG_SIZE) memset(s->pg[v] + got, 0xFF, PG_SIZE - got);
     s->pg_tag[v] = tag;
+    s->pg_heat[v] = 0;
     s->hint[h] = (int8_t)v;
     s->misses++;
     return v;
@@ -1507,6 +1522,7 @@ void nucleo_gg_run_frame(void)
     // the ROM mappings once a frame makes the next touch of each page a soft fault (a hint lookup, no
     // SD read) that stamps its age: eviction then sees what THIS frame actually used.
     for (int zp = 0; zp < 48; zp++) if (s->rslot[zp] >= 0) map_clear(s, zp);
+    page_heat(s);
     s->frame_clock = s->pg_clock;
     if (m->nmi) {                               // Pause (Master System mode) is the Z80's NMI
         m->nmi = 0;
@@ -1628,11 +1644,17 @@ static void state_path(char *out, size_t n, int slot)
     snprintf(out, n, "%s.st%d", S->save_base, slot < 0 ? 0 : (slot > 9 ? 9 : slot));
 }
 
+static bool state_header(const char *p, uint32_t *sram);
 bool nucleo_gg_state_exists(int slot)
 {
     if (!S) return false;
     char p[320]; state_path(p, sizeof p, slot);
     struct stat sb;
+    if (stat(p, &sb) != 0) {                    // a swap a power cut left half done: the .tmp, if it is a whole state
+        char tmp[330]; uint32_t sram;
+        emu_file_tmp(tmp, sizeof tmp, p);
+        if (state_header(tmp, &sram)) rename(tmp, p);
+    }
     return stat(p, &sb) == 0 && (size_t)sb.st_size >= 12 + sizeof(gg_machine_t);
 }
 
@@ -1655,8 +1677,10 @@ static esp_err_t state_write(const char *p)
 esp_err_t nucleo_gg_state_save(int slot)
 {
     if (!S) return ESP_ERR_INVALID_STATE;
-    char p[320]; state_path(p, sizeof p, slot);
-    return state_write(p);
+    char p[320], tmp[330]; state_path(p, sizeof p, slot);
+    emu_file_tmp(tmp, sizeof tmp, p);
+    esp_err_t e = state_write(tmp);             // the slot's old state stays until the new one is whole
+    return e != ESP_OK ? e : emu_file_swap(tmp, p) ? ESP_OK : ESP_FAIL;
 }
 
 // Header checks: right magic, a machine of THIS build's size, a length that adds up.
@@ -1696,6 +1720,7 @@ esp_err_t nucleo_gg_state_load(int slot)
     if (!S) return ESP_ERR_INVALID_STATE;
     char p[320]; state_path(p, sizeof p, slot);
     struct stat sb;
+    nucleo_gg_state_exists(slot);               // (finishes a swap a power cut left half done)
     if (stat(p, &sb) != 0) return ESP_ERR_NOT_FOUND;
     uint32_t sram = 0;
     if (!state_header(p, &sram)) { ESP_LOGW(TAG, "state %d: rejected", slot); return ESP_ERR_INVALID_CRC; }

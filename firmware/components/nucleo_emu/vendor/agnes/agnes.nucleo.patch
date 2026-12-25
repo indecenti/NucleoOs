@@ -483,7 +483,7 @@
      } else { // $2000 - $3EFF
          uint16_t mirrored_addr = mirror_address(ppu, addr);
          res = ppu->nametables[mirrored_addr];
-@@ -1425,6 +1709,328 @@
+@@ -1425,6 +1709,329 @@
      }
  }
  
@@ -521,7 +521,8 @@
 +            }
 +            break;
 +        case 2:
-+            p = agnes->mapper.m2.chr_ram + (addr & 0x1c00);
++            /* NUCLEO PATCH (A12): a header that gives UxROM a CHR ROM: read it, there is no CHR RAM to write */
++            p = agnes->mapper.m2.chr_ram ? agnes->mapper.m2.chr_ram + (addr & 0x1c00) : agnes_page(agnes, chr + (addr & 0x1fff));
 +            break;
 +        case 4: {
 +            unsigned off = agnes->mapper.m4.chr_bank_offsets[(addr >> 10) & 7];
@@ -812,7 +813,7 @@
  static uint16_t mirror_address(ppu_t *ppu, uint16_t addr) {
      switch (ppu->agnes->mirroring_mode)
      {
-@@ -1773,6 +2379,174 @@
+@@ -1773,6 +2380,174 @@
      return &instructions[opc];
  }
  
@@ -987,7 +988,7 @@
  uint8_t instruction_get_size(addr_mode_t mode) {
      switch (mode) {
          case ADDR_MODE_NONE:        return 0;
-@@ -2184,12 +2958,31 @@
+@@ -2184,12 +2959,31 @@
  
  bool mapper_init(agnes_t *agnes) {
      switch (agnes->gamepack.mapper) {
@@ -1023,7 +1024,7 @@
  }
  
  uint8_t mapper_read(agnes_t *agnes, uint16_t addr) {
-@@ -2238,14 +3031,14 @@
+@@ -2238,14 +3032,14 @@
          if (mapper->use_chr_ram) {
              res = mapper->chr_ram[addr];
          } else {
@@ -1040,7 +1041,7 @@
      }
      return res;
  }
-@@ -2293,7 +3086,7 @@
+@@ -2293,7 +3087,7 @@
              unsigned bank_offset = mapper->chr_bank_offsets[bank];
              unsigned addr_offset = addr & 0xfff;
              unsigned offset = mapper->agnes->gamepack.chr_rom_offset + bank_offset + addr_offset;
@@ -1049,7 +1050,7 @@
          }
      } else if (addr >= 0x6000 && addr < 0x8000) {
          res = mapper->prg_ram[addr - 0x6000];
-@@ -2302,7 +3095,7 @@
+@@ -2302,7 +3096,7 @@
          unsigned bank_offset = mapper->prg_bank_offsets[bank];
          unsigned addr_offset = addr & 0x3fff;
          unsigned offset = mapper->agnes->gamepack.prg_rom_offset + bank_offset + addr_offset;
@@ -1058,7 +1059,55 @@
      }
      return res;
  }
-@@ -2408,7 +3201,7 @@
+@@ -2354,11 +3148,14 @@
+     mapper->chr_mode = (val >> 4) & 0x1;
+ }
+ 
++/* NUCLEO PATCH (A11): the 8 KB CHR and 32 KB PRG modes count in the same units as the others (4 KB and 16 KB, the low
++ * bit ignored): upstream doubled the offset, so every bank but the first showed the wrong tiles or code. A bank past
++ * the end of the ROM wraps, as on a board without those address lines. */
+ static void mapper1_set_offsets(mapper1_t *mapper) {
+     switch (mapper->chr_mode) {
+         case 0: {
+-            mapper->chr_bank_offsets[0] = (mapper->chr_banks[0] & 0xfe) * (8 * 1024);
+-            mapper->chr_bank_offsets[1] = (mapper->chr_banks[0] & 0xfe) * (8 * 1024) + (4 * 1024);
++            mapper->chr_bank_offsets[0] = (mapper->chr_banks[0] & 0xfe) * (4 * 1024);
++            mapper->chr_bank_offsets[1] = (mapper->chr_banks[0] & 0xfe) * (4 * 1024) + (4 * 1024);
+             break;
+         }
+         case 1: {
+@@ -2370,8 +3167,8 @@
+ 
+     switch (mapper->prg_mode) {
+         case 0: case 1: {
+-            mapper->prg_bank_offsets[0] = (mapper->prg_bank & 0xe) * (32 * 1024);
+-            mapper->prg_bank_offsets[1] = (mapper->prg_bank & 0xe) * (32 * 1024) + (16 * 1024);
++            mapper->prg_bank_offsets[0] = (mapper->prg_bank & 0xe) * (16 * 1024);
++            mapper->prg_bank_offsets[1] = (mapper->prg_bank & 0xe) * (16 * 1024) + (16 * 1024);
+             break;
+         }
+         case 2: {
+@@ -2385,6 +3182,12 @@
+             break;
+         }
+     }
++    const unsigned prg = mapper->agnes->gamepack.prg_rom_banks_count * (16 * 1024);
++    const unsigned chr = mapper->agnes->gamepack.chr_rom_banks_count * (8 * 1024);
++    for (int i = 0; i < 2; i++) {
++        if (prg) mapper->prg_bank_offsets[i] %= prg;
++        if (chr) mapper->chr_bank_offsets[i] %= chr;
++    }
+ }
+ //FILE_END
+ //FILE_START:mapper2.c
+@@ -2402,20 +3205,20 @@
+ uint8_t mapper2_read(mapper2_t *mapper, uint16_t addr) {
+     uint8_t res = 0;
+     if (addr < 0x2000) {
+-        res = mapper->chr_ram[addr];
++        res = mapper->chr_ram ? mapper->chr_ram[addr] : AGNES_ROM(mapper->agnes, mapper->agnes->gamepack.chr_rom_offset + addr);   /* NUCLEO PATCH (A12) */
+     } else if (addr >= 0x8000) {
+         int bank = (addr >> 14) & 0x1;
          unsigned bank_offset = mapper->prg_bank_offsets[bank];
          unsigned addr_offset = addr & 0x3fff;
          unsigned offset = mapper->agnes->gamepack.prg_rom_offset + bank_offset + addr_offset;
@@ -1067,7 +1116,15 @@
      }
      return res;
  }
-@@ -2481,7 +3274,7 @@
+ 
+ void mapper2_write(mapper2_t *mapper, uint16_t addr, uint8_t val) {
+     if (addr < 0x2000) {
+-        mapper->chr_ram[addr] = val;
++        if (mapper->chr_ram) mapper->chr_ram[addr] = val;
+     } else if (addr >= 0x8000) {
+         int bank = val % (mapper->agnes->gamepack.prg_rom_banks_count);
+         mapper->prg_bank_offsets[0] = bank * (16 * 1024);
+@@ -2481,7 +3284,7 @@
          } else {
              unsigned chr_rom_size = (mapper->agnes->gamepack.chr_rom_banks_count * 8 * 1024);
              offset = offset % chr_rom_size;
@@ -1076,7 +1133,7 @@
          }
      } else if (addr >= 0x6000 && addr < 0x8000) {
          return mapper->prg_ram[addr - 0x6000];
-@@ -2490,7 +3283,7 @@
+@@ -2490,7 +3293,7 @@
          unsigned bank_offset = mapper->prg_bank_offsets[bank];
          unsigned addr_offset = addr & 0x1fff;
          unsigned offset = mapper->agnes->gamepack.prg_rom_offset + bank_offset + addr_offset;
@@ -1085,6 +1142,15 @@
      }
      return res;
  }
+@@ -2579,5 +3382,8 @@
+             break;
+         }
+     }
++    /* NUCLEO PATCH (A11): R6 and R7 have six bits, and a bank past the end wraps. */
++    const unsigned prg = mapper->agnes->gamepack.prg_rom_banks_count * (16 * 1024);
++    for (int i = 0; i < 4 && prg; i++) mapper->prg_bank_offsets[i] %= prg;
+ }
+ //FILE_END
 --- upstream/agnes.h
 +++ agnes.h
 @@ -77,7 +77,8 @@

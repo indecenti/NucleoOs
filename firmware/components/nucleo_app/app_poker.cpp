@@ -24,6 +24,7 @@
 #include "nucleo_kbd.h"
 #include "launcher_theme.h"
 #include "app_gfx.h"
+#include "game_file.h"
 #include "nucleo_exclusive.h"   // NX_NET_APP: dedicate RAM + free the shared I2S line so SFX play
 #include "game_text.h"
 #include "game_ui.h"
@@ -181,15 +182,12 @@ struct Cfg { uint32_t m; int lang_unused, a, fa, hi, bal, best, bet, dr; };   //
 static void cfg_write(void)
 {
     mkdir("/sd/data", 0777); mkdir(DIRR, 0777);
-    FILE *f = fopen(DIRR "/cfg.bin", "wb");
-    if (!f) return;
     Cfg c = { CFG_MAGIC, 0, g_audio, g_fast, g_hint, g_balance, g_best, g_bet, g_draws };
-    fwrite(&c, sizeof c, 1, f);
-    fclose(f);
+    game_file_save(DIRR "/cfg.bin", &c, sizeof c);
 }
 static void cfg_read(void)
 {
-    FILE *f = fopen(DIRR "/cfg.bin", "rb");
+    FILE *f = game_file_open(DIRR "/cfg.bin");
     if (!f) return;
     Cfg c;
     size_t n = fread(&c, sizeof c, 1, f);
@@ -868,6 +866,7 @@ static void tab_handler(void)
 static void bet_step(int dir) { g_bet += dir; if (g_bet < 1) g_bet = 5; if (g_bet > 5) g_bet = 1; sfx(SFX_BET); }
 static void settings_change(int dir)
 {
+    if (s_setm.sel < 2 && s_pp != PP_READY && s_pp != PP_RESULT) { sfx(SFX_BACK); return; }   // a hand is on the table: its stake stands
     switch (s_setm.sel) {
         case 0: bet_step(dir); break;
         case 1: g_draws = g_draws == 2 ? 3 : 2; sfx(SFX_SEL); break;

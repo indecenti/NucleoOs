@@ -30,6 +30,7 @@ extern "C" {
 }
 #include "game_text.h"
 #include "game_ui.h"
+#include "game_file.h"          // like the kit: once, outside the two namespaces
 #include "tanks_host_kit.h"   // the two-screen kit as no-ops (the gate runs the Cardputer view)
 extern "C" const char *nucleo_i18n_lang(void) { return "it"; }
 extern "C" uint32_t nucleo_i18n_gen(void) { return 1; }
@@ -58,11 +59,15 @@ static int jitter(int n) { jit_rng = jit_rng * 1103515245u + 12345u; return (int
 #undef fopen
 #undef stat
 #undef mkdir
+#undef remove
+#undef rename
 static int g_cur;                                   // which device is running right now (0 = A, 1 = B)
 static void sandbox(const char *p, char *out, size_t n) { while (*p == '/') p++; snprintf(out, n, "dev%c/%s", 'A' + g_cur, p); }
 extern "C" FILE *host_fopen(const char *p, const char *m) { char q[256]; sandbox(p, q, sizeof q); return fopen(q, m); }
 extern "C" int host_stat(const char *p, struct stat *st) { char q[256]; sandbox(p, q, sizeof q); return stat(q, st); }
 extern "C" int host_mkdir(const char *p) { char q[256]; sandbox(p, q, sizeof q); return _mkdir(q); }
+extern "C" int host_remove(const char *p) { char q[256]; sandbox(p, q, sizeof q); return remove(q); }
+extern "C" int host_rename(const char *a, const char *b) { char q[256], r[256]; sandbox(a, q, sizeof q); sandbox(b, r, sizeof r); return rename(q, r); }
 
 static M5GFX g_panel;
 static M5Canvas g_canvas(&g_panel);
@@ -242,6 +247,8 @@ static void sc_mp(uint32_t seed, int loss) {
     check(compare("START", true) || terrain_diff() == 0, "START: the two boards differ");
     compare("START");
     g_loss = loss;
+    for (int k = 0; k < 2; k++) tap(k, '\t');           // the settings do not hear the rival: online they stay closed
+    check(both_play(), "TAB online opened the settings (screens %d / %d): the rival gives the match up", TA::s_screen, TB::s_screen);
 
     int turns = 0, desyncs = 0, wp = (int)(seed % 29), matches = 0;   // the seed picks where the weapon cycle starts
     while (turns < 160) {
@@ -274,6 +281,14 @@ static void sc_mp(uint32_t seed, int loss) {
         if (!compare(ctx)) desyncs++;
         turns++; wp++;
     }
+    if (TA::s_screen == TA::ST_OVER && TB::s_screen == TB::ST_OVER) {   // the series is decided: the rematch opens a new one
+        TA::s_wins[0] = TB::s_wins[0] = SERIES_TGT; TA::s_wins[1] = TB::s_wins[1] = 1;
+        tap(0, '\n'); run_until(both_play, 5000);
+        check(both_play() && !TA::s_wins[0] && !TA::s_wins[1] && !TB::s_wins[0] && !TB::s_wins[1],
+              "new series: A counts from %d-%d, B from %d-%d", TA::s_wins[0], TA::s_wins[1], TB::s_wins[0], TB::s_wins[1]);
+    }
+    g_cur = 1; TB::new_match(); g_cur = 0;             // the guest then plays the CPU: seat 0 again
+    check(TB::s_seat == 0, "vs CPU after a match as a guest: the player sits at %d", TB::s_seat);
     check(desyncs == 0, "mp: %d turn(s) left the two devices disagreeing", desyncs);
     note("%d turns, %d matches, %d packets sent, %d dropped", turns, matches, g_sent, g_dropped);
     close_dev(0); close_dev(1);

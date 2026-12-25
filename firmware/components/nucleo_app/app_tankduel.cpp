@@ -699,7 +699,7 @@ static void shop_apply(Tank &t, int item_type){
         case SI_SPEED:  t.spd*=1.20f; break;
         case SI_REPAIR: t.hp=t.hp_max; break;
         case SI_SHIELD: t.pu=PU_SHIELD; t.pu_ms=0; break;
-        case SI_EMP:    t.pu=PU_EMP;    t.pu_ms=3000; break;
+        case SI_EMP:    t.pu=PU_EMP;    t.pu_ms=0; break;   // held until used, like one picked up
         case SI_REGEN:  t.pu=PU_REGEN;  t.pu_ms=0; break;
         case SI_WP_MG:  t.weapon=WP_MG;     break;
         case SI_WP_RAIL:t.weapon=WP_RAIL;   break;
@@ -1039,7 +1039,7 @@ static void net_handle(const pnet_pkt_t *p){
             s_shop_zone[0]=s_shop_zone[1]=-1; s_shop_done[0]=s_shop_done[1]=-1;
             s_flash=0; s_shake=0;
             s_match_ms=180000; s_winner=-1;
-            s_rxseq=0; s_txseq=0; s_last_rx=s_last_tx=s_now;
+            s_rxseq=0; s_txseq=0; s_last_rx=s_last_tx=s_now; s_peerleft=false;
             cam_update();
             go(GS_PLAY);
         }
@@ -2372,8 +2372,8 @@ static void draw_companion(void){
         d.setTextColor(COL_WHITE,BG); d.drawString(l,8,y+46);
         if(s_nplayers>=2){ snprintf(l,sizeof l,GT("Rivale HP %d","Rival HP %d"),s_tanks[1-s_local].hp<0?0:s_tanks[1-s_local].hp);
             d.setTextColor(s_local==0?COL_P2:COL_P1,BG); d.drawString(l,8,y+62); }
-        if(s_state==GS_OVER){ bool won=local_won(); lg::font(1); d.setTextColor(won?COL_GREEN:COL_RED,BG);
-            d.drawString(won?GT("Vittoria!","You win!"):GT("Sconfitta","You lose"),8,y+78); }
+        if(s_state==GS_OVER){ bool won=local_won(), draw=s_match_type!=MT_COOP&&s_winner<0; lg::font(1); d.setTextColor(draw?COL_GOLD:won?COL_GREEN:COL_RED,BG);
+            d.drawString(draw?GT("Pareggio","Draw"):won?GT("Vittoria!","You win!"):GT("Sconfitta","You lose"),8,y+78); }
         else if(s_state==GS_PAUSE){ lg::font(1); d.setTextColor(COL_GOLD,BG); d.drawString(GT("PAUSA","PAUSED"),8,y+78); }
         lg::comp_keys(s_state==GS_SHOP?GT("A/D scheda  frecce  INVIO  Esc","A/D tab  arrows  ENTER  Esc")
                       : s_state==GS_PLAY?GT("WASD muovi  K fuoco  L power  Esc","WASD move  K fire  L power  Esc")
@@ -2682,6 +2682,7 @@ static bool poll(void){
             }
             if(mvx||mvy) tank_drive(s_local,mvx,mvy,(float)dt);  // local prediction
             if(fire) tank_fire(s_local);
+            if(lt.fire_cd>0) lt.fire_cd-=dt;                      // predicted, like the shot
             for(int p=0;p<2;p++) if(s_tanks[p].flash_ms>0) s_tanks[p].flash_ms-=dt;
             for(int p=0;p<2;p++) if(s_tanks[p].hurt_ms>0) s_tanks[p].hurt_ms-=dt;
             if(s_now-s_last_tx>25){ send_input(fire,s_pu_req>0,mvx,mvy); if(s_pu_req>0) s_pu_req--; if(fire) s_tfire_ms=0; }

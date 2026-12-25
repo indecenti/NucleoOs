@@ -14,9 +14,13 @@ extern "C" {
 FILE *host_fopen(const char *p, const char *m);
 int   host_stat(const char *p, struct stat *st);
 int   host_mkdir(const char *p);
+int   host_remove(const char *p);
+int   host_rename(const char *a, const char *b);
 #ifdef __cplusplus
 }
 #endif
 #define fopen(p, m)  host_fopen(p, m)
 #define stat(p, st)  host_stat(p, st)
 #define mkdir(p, m)  host_mkdir(p)
+#define remove(p)     host_remove(p)
+#define rename(a, b)  host_rename(a, b)

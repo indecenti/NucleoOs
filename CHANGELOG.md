@@ -11,6 +11,13 @@ All notable user-facing changes to NucleoOS. Format loosely follows
   the firmware gets room for what everybody uses. After the update they are missing until you install them from the
   Store on the device; pins, settings and history on the card stay. Asked to open the Stopwatch or Pomodoro when it is
   not installed, ANIMA offers to open the Store.
+- **Nucleo Code uses both screens**: the conversation on the panel, the model, the plan and the cost on the Cardputer;
+  larger text, accents shown.
+- **The launcher's search has its own field**, and with a second screen the whole path in the top bar goes back.
+- **Calculator remembers the last five sums** (arrow up recalls one); **Mail asks before it deletes an account**; the
+  QR code is larger, with what it holds beside it.
+- **IR remote, Music and Video follow the language and the theme**; Weather, Clock, Torch, Settings, Notes and Files no
+  longer cut or overlap text.
 - **SSH remembers the last server** (host, user and key, never the password), accepts `host:port`, and says why a
   connection failed.
 
@@ -24,6 +31,12 @@ All notable user-facing changes to NucleoOS. Format loosely follows
   only the bar and the file name, on both screens. A full-screen app no longer leaves a black bar on the second screen.
 - **No more repeated failed allocations while memory is short**: the shared canvas asks the heap first, and the log
   gets one line per shortage.
+- **Emulators: a save is replaced only by a whole one**, even with a full card or a power cut. Game Gear reads the card
+  less, NES MMC1 and MMC3 cartridges show the right graphics, damaged NES and PC Engine files no longer crash, and Fn+S
+  no longer presses Down in the game.
+- **Games: records, credits and settings survive a full card and a power cut**; Garden keeps the game in progress and
+  Constellations asks before it replaces a campaign. Online matches no longer freeze, drop or end differently on the
+  two devices (Pong, Snake, Tanks, Tank Duel, Brawler), with rule and display fixes in the other games.
 - **SSH refuses a server whose key it cannot check**: when the check itself failed (no memory, unreadable list) the
   connection went on as if the key were known. A new key that cannot be saved is now reported too.
 - **SSH login with a private key works**: RSA keys were sent damaged and always refused, ECDSA keys were never accepted.

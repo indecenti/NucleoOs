@@ -21,6 +21,7 @@
 #include "nucleo_kbd.h"
 #include "launcher_theme.h"
 #include "app_gfx.h"
+#include "game_file.h"
 #include "game_text.h"
 #include "game_ui.h"
 #include "app_large.h"          // two screens: the reactor gauges on the 320x240 panel, the Cardputer companion
@@ -104,15 +105,12 @@ static void ensure_dirs(void) { mkdir("/sd/data", 0777); mkdir(DIRR, 0777); }
 static void cfg_write(void)
 {
     ensure_dirs();
-    FILE *f = fopen(DIRR "/cfg.bin", "wb");
-    if (!f) return;
     struct { uint32_t m; int l, a, df, b; } c = { 0x52454143u, 0, g_audio, g_diff, g_best };   // l: retired language slot
-    fwrite(&c, sizeof c, 1, f);
-    fclose(f);
+    game_file_save(DIRR "/cfg.bin", &c, sizeof c);
 }
 static void cfg_read(void)
 {
-    FILE *f = fopen(DIRR "/cfg.bin", "rb");
+    FILE *f = game_file_open(DIRR "/cfg.bin");
     if (!f) return;
     struct { uint32_t m; int l, a, df, b; } c;
     size_t n = fread(&c, sizeof c, 1, f);
@@ -1018,7 +1016,9 @@ static bool poll(void)
         int e1 = s_over_total - s_over_ms;
         if (s_over_reason == 0 && e0 < 620 && e1 >= 620) sfx(8);          // aftershock rumble
         if (s_over_ms == 0 && s_newbest && !s_bestplayed) { s_bestplayed = true; sfx(2); }
-        animated = e0 < s_over_total + 200;                               // the spectacle, then a still card
+        static int tail;                                                  // the spectacle, its last frame, then a still card
+        if (s_over_ms > 0) tail = 200; else dec(&tail, dt);
+        animated = tail > 0;
     } else if (s_screen == ST_MENU || s_screen == ST_SET) {
         animated = gui::menu_tick(s_menu, dt) || s_screen == ST_MENU;     // the title core pulses
     } else if (s_screen == ST_NAME) animated = true;                      // the blinking caret

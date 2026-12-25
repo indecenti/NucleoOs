@@ -37,6 +37,7 @@ static int enemy_hp(VS *w, uint8_t ty)
     return 2 + ty + bonus;
 }
 
+static long sqd(vfix ax, vfix ay, vfix bx, vfix by);
 static void spawn_gem(VS *w, vfix x, vfix y, int val)
 {
     for (int i = 0; i < VS_MAX_GEM; i++) if (!w->galive[i]) {
@@ -44,6 +45,10 @@ static void spawn_gem(VS *w, vfix x, vfix y, int val)
         w->gval[i] = (uint8_t)(val < 1 ? 1 : (val > 250 ? 250 : val));
         w->gem_count++; return;
     }
+    int far = 0; long fd = -1;                    // all in use: the farthest gem moves here, worth both
+    for (int i = 0; i < VS_MAX_GEM; i++) { long g = sqd(w->gx[i], w->gy[i], w->ppx, w->ppy); if (g > fd) { fd = g; far = i; } }
+    val += w->gval[far];
+    w->gx[far] = x; w->gy[far] = y; w->gval[far] = (uint8_t)(val > 250 ? 250 : val);
 }
 
 static void spawn_pickup(VS *w, vfix x, vfix y, int type)
@@ -379,14 +384,19 @@ void vs_step(VS *w)
 
     grid_build(w);
 
-    // 1) enemies steer toward the player. Far-off-camera enemies are NOT updated (RAM/CPU discipline).
+    // 1) enemies steer toward the player. One left far behind would hold its place in the horde for ever, so it
+    //    comes back in just outside the window, as a new one would.
     //    Ranged (ring-wave) enemies also fire a bolt at the player on their own cooldown. Elites crawl.
     const int CULL = 640;
     int ppx = VS_TOINT(w->ppx), ppy = VS_TOINT(w->ppy);
     for (int i = 0; i < VS_MAX_EN; i++) {
         if (!w->ealive[i]) continue;
         int ax = VS_TOINT(w->ex[i]) - ppx, ay = VS_TOINT(w->ey[i]) - ppy;
-        if (ax < -CULL || ax > CULL || ay < -CULL || ay > CULL) continue;
+        if (ax < -CULL || ax > CULL || ay < -CULL || ay > CULL) {
+            int a = rnd(w) & 31;
+            w->ex[i] = w->ppx + VS_COS[a] * 290; w->ey[i] = w->ppy + VS_SIN[a] * 290;
+            continue;
+        }
         if (w->ehflash[i]) w->ehflash[i]--;                // hit-flash decay
         vfix ES = w->eboss[i] ? 84 : (w->eelite[i] ? 108 : 154);   // boss crawls, elites slower
         vfix ox, oy; steer(w->ppx - w->ex[i], w->ppy - w->ey[i], ES, &ox, &oy);

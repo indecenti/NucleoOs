@@ -22,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "nucleo_gb.h"
+#include "save_model.h"
 /* The cartridge from internal flash (firmware nucleo_romstore, ABI 8): not on the host, so the cores keep their
  * RAM / page-cache paths, which is what these tests measure. */
 const uint8_t *nucleo_rom_map(const char *p, uint32_t *s, void (*f)(uint32_t, uint32_t, void *), void *u)
@@ -145,15 +146,14 @@ static int state_roundtrip(const char *rom)
     for (int f = 0; f < REPLAY; f++) { nucleo_gb_set_buttons(demo_buttons(WARMUP + f)); nucleo_gb_run_frame(); }
     unsigned long second = g_hash;
 
-    /* Leave no litter in the user's ROM folder. */
-    char sp[400]; snprintf(sp, sizeof sp, "%s.st0", rom); remove(sp);
-
     if (first != second) {
         printf("    FAIL: state round-trip diverged (%lu vs %lu)\n", first, second);
         return 1;
     }
     printf("    state: round-trip exact over %d frames\n", REPLAY);
-    return 0;
+    int bad = state_survives(rom, nucleo_gb_state_save, nucleo_gb_state_load, nucleo_gb_state_exists);
+    char sp[700]; save_file(sp, sizeof sp, rom, ".st0"); remove(sp);      /* leave no litter in the library */
+    return bad;
 }
 
 int main(int argc, char **argv)

@@ -21,6 +21,7 @@
 #include <string.h>
 #include <stdint.h>
 #include "nucleo_gg.h"
+#include "save_model.h"
 
 /* What play() holds while a Game Gear runs: two DMA band buffers of 1600 B (app_gbemu.cpp:
  * band_bytes(): 5 rows x 160 px, or 3 x 240 / 3 x 180 for the filled and Master System views). */
@@ -223,16 +224,10 @@ static const char *base_name(const char *p)
     return a ? a + 1 : p;
 }
 
-/* The round-trip's state file lives beside the game's saves ("<root>/Saves/<sys>/<name>.st0" for
- * "<root>/ROMs/<sys>/<name>.<ext>"): leave no litter in the library the simulator serves. */
+/* Leave no litter in the library the simulator serves. */
 static void remove_state(const char *rom)
 {
-    char p[600];
-    const char *r = strstr(rom, "ROMs");
-    const char *dot = strrchr(rom, '.');
-    if (!r || !dot || dot < r) return;
-    snprintf(p, sizeof p, "%.*sSaves%.*s.st0", (int)(r - rom), rom, (int)(dot - (r + 4)), r + 4);
-    remove(p);
+    char p[700]; save_file(p, sizeof p, rom, ".st0"); remove(p);
 }
 
 /* Pages the pool holds on the modelled heap since the speaker's 3-frame queue took two of the 55 it had. The
@@ -299,7 +294,7 @@ static int gate(int argc, char **argv)
         hm_init();
         band0 = nucleo_hm_malloc(GG_BAND); band1 = nucleo_hm_malloc(GG_BAND);
         if (nucleo_gg_open(rom, on_line, NULL) == ESP_OK) {
-            int bad = state_roundtrip();
+            int bad = state_roundtrip() || state_survives(rom, nucleo_gg_state_save, nucleo_gg_state_load, nucleo_gg_state_exists);
             nucleo_gg_close();
             remove_state(rom);
             if (bad) { failures++; nucleo_hm_free(band0); nucleo_hm_free(band1); continue; }

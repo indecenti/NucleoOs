@@ -25,6 +25,7 @@
 #include "nucleo_kbd.h"
 #include "launcher_theme.h"
 #include "app_gfx.h"
+#include "game_file.h"
 #include "game_text.h"
 #include "game_ui.h"
 #include "app_large.h"
@@ -270,16 +271,13 @@ static void ensure_dirs(void) { mkdir("/sd/data", 0777); mkdir(DIRR, 0777); }
 static void cfg_write(void)
 {
     ensure_dirs();
-    FILE *f = fopen(DIRR "/cfg.bin", "wb");
-    if (!f) return;
     struct { uint32_t m, hi; int l, a, n; unsigned top[NTOP]; } c = { CFG_MAGIC, g_hi, 0, g_audio, g_nudge, { 0 } };   // l: retired language slot
     for (int i = 0; i < NTOP; i++) c.top[i] = g_top[i];
-    fwrite(&c, sizeof c, 1, f);
-    fclose(f);
+    game_file_save(DIRR "/cfg.bin", &c, sizeof c);
 }
 static void cfg_read(void)
 {
-    FILE *f = fopen(DIRR "/cfg.bin", "rb");
+    FILE *f = game_file_open(DIRR "/cfg.bin");
     if (!f) return;
     struct { uint32_t m, hi; int l, a, n; unsigned top[NTOP]; } c;
     size_t n = fread(&c, sizeof c, 1, f);
@@ -450,6 +448,7 @@ static void ball_to_lane(void)             // park the ball at the bottom of the
 {
     bx = CHX; by = BWALL - 7; vx = 0; vy = 0; s_plunge = 0; s_inchute = false; s_charging = false; s_atmax = 0; s_bp = BP_READY;
     s_targets_hit = 0;  // reset target counter for new ball
+    s_tilt = 0; s_tilt_warn = 0; s_warn_ms = 0;  // a tilt costs one ball, not the next
     s_fl.hits = 0; s_fr.hits = 0;  // reset flipper consecutive hits
 }
 
