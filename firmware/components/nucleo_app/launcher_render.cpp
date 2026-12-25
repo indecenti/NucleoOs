@@ -668,6 +668,12 @@ static void ui_icon(lgfx::v1::LGFXBase *g, int cx, int cy, int r, const char *id
         IBX(cx - Tk * 0.45f, cy - s * 0.4f, Tk * 0.9f, s * 0.46f, col);           // download arrow: stem
         ITR(cx - s * 0.36f, cy + s * 0.04f, cx + s * 0.36f, cy + s * 0.04f, cx, cy + s * 0.46f, col);   // head
 
+    } else if (!strcmp(id, "keydeck")) {                                        // macro pad: 3x3 keys, the middle one pressed (hollow)
+        for (int ry = 0; ry < 3; ry++) for (int k = 0; k < 3; k++)
+            IRR(cx - s + k * s * 0.72f, cy - s + ry * s * 0.72f, s * 0.56f, s * 0.56f, s * 0.14f, col);
+        const int kx = ri(cx - s * 0.28f), ky = ri(cy - s * 0.28f), b = ri(Tk * 0.45f), h = ri(s * 0.56f) - 2 * b;
+        IRR(kx + b, ky + b, h, h, h > 6 ? 2 : 0, bg);                            // on the key's own pixels: an even rim at any size
+
     } else if (!strcmp(id, "pixel-fix")) {                                      // display frame + 2×2 pixel grid (3 lit + 1 stuck)
         IRR(cx - s, cy - s * 0.82f, 2 * s, s * 1.64f, s * 0.2f, col);          // monitor bezel
         IRR(cx - s + Tk, cy - s * 0.82f + Tk, 2 * s - 2 * Tk, s * 1.28f, 2, bg); // screen area

@@ -483,6 +483,12 @@ export function drawIcon(g, id, cx, cy, s) {
       break;
     }
 
+    case 'keydeck':                                  // macro pad: 3x3 keys, the middle one pressed (hollow)
+      for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++)
+        g.frr(cx - s + k * s * 0.72, cy - s + r * s * 0.72, s * 0.56, s * 0.56, s * 0.14);
+      g.frr(cx - s * 0.28 + T * 0.45, cy - s * 0.28 + T * 0.45, s * 0.56 - T * 0.9, s * 0.56 - T * 0.9, 2, g.bg);
+      break;
+
     case 'poker':                                    // playing card with a heart pip
       g.frr(cx - s * 0.68, cy - s, s * 1.36, 2 * s, s * 0.18);
       g.fc(cx - s * 0.2, cy - s * 0.18, s * 0.22, g.bg); g.fc(cx + s * 0.2, cy - s * 0.18, s * 0.22, g.bg);
@@ -554,5 +560,5 @@ export const ICON_IDS = [
   'photos', 'recorder', 'micspec', 'info', 'Connect', 'sysmon', 'System', 'radio', 'remote',
   'ir', 'qr', 'notify', 'torch', 'theme', 'wifi', 'link', 'swarm', 'ssh', 'ethernet', 'beacon', 'wifiatk',
   'evilportal', 'sentinel', 'fido', 'airspace', 'Security', 'Games', 'reactor', 'pong', 'tanks', 'stelle',
-  'giardino', 'slots', 'Tools', 'Office', 'device', 'poker',
+  'giardino', 'slots', 'Tools', 'Office', 'device', 'poker', 'keydeck',
 ];
