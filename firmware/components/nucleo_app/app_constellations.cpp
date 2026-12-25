@@ -1244,6 +1244,7 @@ static bool choice_affordable(const Choice *c)
     const Effect *e = &c->eff;
     if (e->dcred < 0 && g.credits < -e->dcred) return false;
     if (e->good >= 0 && e->qty < 0 && e->qty != -99 && g.cargo[e->good] < -e->qty) return false;
+    if (e->dcred < 0 && e->good >= 0 && e->qty > 0 && cargo_used() + e->qty > g.cargo_max) return false;   // paid goods need room
     return true;
 }
 static void arrive(void)
