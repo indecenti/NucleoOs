@@ -192,7 +192,7 @@ static uint8_t  s_pu_type;
 static int8_t   s_pu_x, s_pu_y;
 static int      s_pu_life;
 static int      s_pu_next;
-static uint32_t s_rng;
+static uint32_t s_rng, s_seed;          // s_seed: what this match started from (a guest that asks again needs it)
 static uint8_t  s_tick;
 static int64_t  s_last_us, s_go_us, s_pause_us, s_pu_us;   // s_pu_us: next tick of the power-up timers
 static int      s_winner;
@@ -549,7 +549,7 @@ static void send_input(int8_t dir) {
 
 // ─── start match ─────────────────────────────────────────────────────────────
 static void start_game(uint32_t seed) {
-    s_rng=seed?seed:0xDEADBEEFu;
+    s_rng=s_seed=seed?seed:0xDEADBEEFu;
     gen_obstacles();
     const char* nm1=(s_mode==MODE_GUEST)?s_s1.name:pnet_name();
     const char* nm2=(s_mode==MODE_GUEST)?pnet_name():(s_mode==MODE_AI?"CPU":s_s2.name);
@@ -637,7 +637,7 @@ static void net_handle(const pnet_pkt_t* pkt) {
                 start_game(s_rng);
             } else if(s_st==ST_PLAY&&s_mode==MODE_HOST&&memcmp(pkt->mac,s_peer,6)==0) {
                 sn_accept_t ac; fill_hdr(&ac,SN_ACCEPT);
-                ac.seed=s_rng; strncpy(ac.host,pnet_name(),11); ac.host[11]=0;
+                ac.seed=s_seed; strncpy(ac.host,pnet_name(),11); ac.host[11]=0;
                 pnet_send(s_peer,&ac,sizeof(ac));
             }
             break;
