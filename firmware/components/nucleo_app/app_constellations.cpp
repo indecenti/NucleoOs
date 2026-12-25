@@ -3777,7 +3777,7 @@ static void lp_shipyard(void)
     snprintf(b, sizeof b, "%d cr", g.credits);
     lhead(GT("CANTIERE", "SHIPYARD"), b, COL_AMBER);
     const uint16_t acc = FAC_LOOK[cur_fac()].glow;
-    const int rh = 25, y0 = LHDR + 6;
+    const int rh = 24, y0 = LHDR + 5;
     for (int i = 0; i < 8; i++) {
         const int y = y0 + i * rh, vy = y + rh / 2;
         const bool sel = i == s_yardsel;
