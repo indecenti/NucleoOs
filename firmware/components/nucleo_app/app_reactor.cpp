@@ -1016,7 +1016,9 @@ static bool poll(void)
         int e1 = s_over_total - s_over_ms;
         if (s_over_reason == 0 && e0 < 620 && e1 >= 620) sfx(8);          // aftershock rumble
         if (s_over_ms == 0 && s_newbest && !s_bestplayed) { s_bestplayed = true; sfx(2); }
-        animated = e0 < s_over_total + 200;                               // the spectacle, then a still card
+        static int tail;                                                  // the spectacle, its last frame, then a still card
+        if (s_over_ms > 0) tail = 200; else dec(&tail, dt);
+        animated = tail > 0;
     } else if (s_screen == ST_MENU || s_screen == ST_SET) {
         animated = gui::menu_tick(s_menu, dt) || s_screen == ST_MENU;     // the title core pulses
     } else if (s_screen == ST_NAME) animated = true;                      // the blinking caret
