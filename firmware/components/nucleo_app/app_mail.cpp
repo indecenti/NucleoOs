@@ -334,10 +334,10 @@ static void draw_wizard(void) {
         return;
     }
     draw_header(TR("Conferma", "Confirm")); draw_dots(HDR + 8, s_wi, s_wn);
-    int y = HDR + 18; char l[64];
-    snprintf(l, sizeof l, "%s", M->edit.name[0] ? M->edit.name : M->edit.host); txt(8, y, l, 2, ACC); y += 20;
-    snprintf(l, sizeof l, "%.30s", M->edit.user); txt(8, y, l, 2, FG); y += 18;
-    snprintf(l, sizeof l, "%s:%d", M->edit.host, M->edit.port); txt(8, y, l, 1, MUTED); y += 14;
+    int y = HDR + 14; char l[80];
+    snprintf(l, sizeof l, "%s", M->edit.name[0] ? M->edit.name : M->edit.host); txtfit(8, y, l, W - 16, ACC); y += 17;
+    txtfit(8, y, M->edit.user, W - 16, FG); y += 18;
+    snprintf(l, sizeof l, "%s:%d", M->edit.host, M->edit.port); txt(8, y, l, 1, MUTED); y += 11;
     txt(8, y, M->edit.pass[0] ? TR("Password: impostata", "Password: set")
                              : (s_edit_idx < 0 ? TR("Password: MANCANTE", "Password: MISSING") : TR("Password: invariata", "Password: unchanged")),
         1, (M->edit.pass[0] || s_edit_idx >= 0) ? C_GREEN : C_RED);
