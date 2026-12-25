@@ -366,7 +366,7 @@ static int64_t snake_interval(const Snake& s) {
 // ─── step one snake (HOST only) ────────────────────────────────────────────
 static void eat(Snake& s, int8_t nx, int8_t ny, uint16_t col) {
     snake_grow(s,2);
-    s.score++; if(s.score>s_hisc)s_hisc=s.score;
+    s.score++; if(&s==&s_s1&&s.score>s_hisc)s_hisc=s.score;   // (this runs on the host: snake 1 is the player here)
     parts_spawn(wpx(nx), wpx(ny), col, 12);
     SFX(SX_EAT);
 }
@@ -584,6 +584,7 @@ static void apply_state(const sn_state_t* st, int plen) {
     s_s2.len=n2; s_s2.dir=st->s2_dir&3; s_s2.alive=st->s2_alive;
     s_s2.pu=(st->s2_pu<PU_COUNT)?st->s2_pu:0; s_s2.pu_t=st->s2_put; s_s2.score=st->s2_score;
     for(int i=0;i<n2;i++){s_s2.bx[i]=st->segs[off+i*2];s_s2.by[i]=st->segs[off+i*2+1];}
+    if(s_s2.score>s_hisc) s_hisc=s_s2.score;                  // the guest is snake 2
     s_fx=st->fx; s_fy=st->fy; s_fx2=st->fx2; s_fy2=st->fy2;
     s_pu_type=(st->pu_type<PU_COUNT)?st->pu_type:0; s_pu_x=st->pu_x; s_pu_y=st->pu_y;   // indexes PU_COL/PU_SYM[PU_COUNT]
     if(st->phase==ST_OVER&&s_st==ST_PLAY) {
