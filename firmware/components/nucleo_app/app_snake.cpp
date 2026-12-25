@@ -194,7 +194,7 @@ static int      s_pu_life;
 static int      s_pu_next;
 static uint32_t s_rng;
 static uint8_t  s_tick;
-static int64_t  s_last_us, s_go_us, s_pause_us;
+static int64_t  s_last_us, s_go_us, s_pause_us, s_pu_us;   // s_pu_us: next tick of the power-up timers
 static int      s_winner;
 static int      s_wins1, s_wins2;       // persisted: matches won by you / by the rival
 static int      s_hisc;                 // persisted: most food in one match
@@ -476,10 +476,13 @@ static void on_death(void) {
 static void game_step(int64_t now) {
     if(now<s_go_us) return;                                   // 3-2-1: nobody moves yet
     if(s_mode==MODE_AI&&s_s2.alive) s_s2.next_dir=ai_choose();
-    if(s_s1.pu&&--s_s1.pu_t<=0) s_s1.pu=PU_NONE;
-    if(s_s2.pu&&--s_s2.pu_t<=0) s_s2.pu=PU_NONE;
-    if(s_pu_type&&--s_pu_life<=0) s_pu_type=PU_NONE;
-    if(!s_pu_type&&--s_pu_next<=0){ spawn_pu(); s_pu_next=rng_range(8,16); }
+    if(now>=s_pu_us){                                         // all counted in moves, not in frames
+        s_pu_us=now+MOVE_MS*1000LL;
+        if(s_s1.pu&&--s_s1.pu_t<=0) s_s1.pu=PU_NONE;
+        if(s_s2.pu&&--s_s2.pu_t<=0) s_s2.pu=PU_NONE;
+        if(s_pu_type&&--s_pu_life<=0) s_pu_type=PU_NONE;
+        if(!s_pu_type&&--s_pu_next<=0){ spawn_pu(); s_pu_next=rng_range(8,16); }
+    }
     // Save heads before the step to detect the swap (pass-through)
     int8_t old_h1x=s_s1.bx[0], old_h1y=s_s1.by[0];
     int8_t old_h2x=s_s2.bx[0], old_h2y=s_s2.by[0];
@@ -561,6 +564,7 @@ static void start_game(uint32_t seed) {
     s_go_us=now+READY_MS*1000LL;
     s_s1.move_next_us=s_go_us;
     s_s2.move_next_us=s_go_us;
+    s_pu_us=s_go_us;
     s_last_rx_us=now; s_last_tx_us=now;
     go(ST_PLAY);
     cam_update();
