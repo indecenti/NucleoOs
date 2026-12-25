@@ -932,7 +932,7 @@ static void draw(void)
     if (s_mode == M_LIST) draw_list();
     else draw_text();
     if (s_mode == M_LIST && s_confirm_del && s_sel > 0)
-        app_ui_confirm(TR5("Eliminare la nota?", "Delete note?", "Borrar la nota?", "Supprimer note?", "Notiz loeschen?"), s_names[s_sel - 1], s_del_yes);
+        app_ui_confirm(TR5("Elimina nota?", "Delete note?", "Borrar la nota?", "Supprimer note?", "Notiz loeschen?"), s_names[s_sel - 1], s_del_yes);
     if (s_mode == M_SET) draw_settings_card();
 }
 

@@ -1101,12 +1101,12 @@ static void draw_panel(int y0, int list_h)
 
     const int BTN_H = 14;
     bool p0 = (s_tab_page == 0);
-    d.fillRoundRect(4,   y0+1, 114, BTN_H, 3, p0 ? DIRC : DIM);
-    d.fillRoundRect(122, y0+1, 114, BTN_H, 3, p0 ? DIM : DIRC);
+    d.fillRoundRect(4,   y0+1, 114, BTN_H, 3, p0 ? DIRC : LINE);
+    d.fillRoundRect(122, y0+1, 114, BTN_H, 3, p0 ? LINE : DIRC);
     d.setTextSize(1);
-    d.setTextColor(p0 ? INK : MUTED, p0 ? DIRC : DIM);
+    d.setTextColor(p0 ? INK : MUTED, p0 ? DIRC : LINE);
     d.setCursor(20, y0+4); d.print(TR5("RECENTI", "RECENT", "RECIENTE", "RECENT", "ZULETZT"));
-    d.setTextColor(p0 ? MUTED : INK, p0 ? DIM : DIRC);
+    d.setTextColor(p0 ? MUTED : INK, p0 ? LINE : DIRC);
     d.setCursor(148, y0+4); d.print(TR5("CERCA", "SEARCH", "BUSCA", "CHERCHE", "SUCHE"));
 
     int cy = y0 + BTN_H + 2;
@@ -1270,7 +1270,7 @@ static void draw(void)
     else                     draw_list(y0, list_h);
 
     if (s_del_arm >= 0 && !s_tab_open && !s_act_open && !s_details_open)
-        app_ui_confirm(s_del_isdir ? TR5("Elimina cartella?","Delete folder?", "Elimina carpeta?", "Supp. dossier?", "Ordner loeschen?") : TR5("Elimina file?","Delete file?", "Elimina archiv?", "Supp. fichier?", "Datei loeschen?"),
+        app_ui_confirm(s_del_isdir ? TR5("Elimina cartella","Delete folder?", "Borrar carpeta?", "Supp. dossier?", "Ordner loeschen?") : TR5("Elimina file?","Delete file?", "Elimina archiv?", "Supp. fichier?", "Datei loeschen?"),
                        s_del_name, s_del_yes);
 }
 

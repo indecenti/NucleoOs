@@ -1898,12 +1898,12 @@ static void lg_net_pane(int top, int H2, int sel)
     }
     if (known && !s_onboard) {                                       // prefer (the star) / forget: the saved net's own actions
         const bool pref = prio_of(ss) > 0;
-        d.fillRoundRect(px + pw - 36, top + 104, 28, 26, 7, pref ? GOOD : LINE);
-        ui_glyph(&d, UG_STAR, px + pw - 22, top + 117, 5, pref ? INK : MUTED, pref ? GOOD : LINE);
-        nucleo_touch_add(px + pw - 40, top + 100, 36, 34, NK_CHAR, 'p');
-        lg::button(px + 8, top + ph - 84, pw - 16, 34, TR5("Dimentica", "Forget", "Olvidar", "Oublier", "Vergessen"), LINE, BAD, NK_DEL, 0);
+        d.fillRoundRect(px + pw - 36, top + 98, 28, 26, 7, pref ? GOOD : LINE);
+        ui_glyph(&d, UG_STAR, px + pw - 22, top + 111, 5, pref ? INK : MUTED, pref ? GOOD : LINE);
+        nucleo_touch_add(px + pw - 40, top + 92, 36, 34, NK_CHAR, 'p');
+        lg::button(px + 8, top + ph - (cur ? 40 : 72), pw - 16, cur ? 34 : 30, TR5("Dimentica", "Forget", "Olvidar", "Oublier", "Vergessen"), LINE, BAD, NK_DEL, 0);
     }
-    if (!cur) lg::button(px + 8, top + ph - 44, pw - 16, 38, TR5("Collegati", "Join", "Conectar", "Rejoindre", "Verbinden"), ACC, INK, NK_ENTER, 0);
+    if (!cur) lg::button(px + 8, top + ph - 38, pw - 16, 32, TR5("Collegati", "Join", "Conectar", "Rejoindre", "Verbinden"), ACC, INK, NK_ENTER, 0);
 }
 
 static void lg_nets(int top, int H2)
@@ -1963,23 +1963,23 @@ static void confirm_card(void)
                            "L'appareil redemarre.", "Das Geraet startet jetzt neu."), s_cf_yes); break;
     case R_LAUNCHER:
         // Launcher's splash auto-boots the selected app (us) after its timer: ENTER there opens its menu.
-        app_ui_confirm(TR5("Tornare a M5Launcher?", "Back to M5Launcher?", "Volver a M5Launcher?", "Retour a M5Launcher?", "Zu M5Launcher?"),
+        app_ui_confirm(TR5("A M5Launcher?", "To M5Launcher?", "A M5Launcher?", "Vers M5Launcher?", "Zu M5Launcher?"),
                        TR5("Premi INVIO sul suo avvio.", "Press ENTER on its splash.", "Pulsa ENTER en su inicio.",
                            "ENTREE sur son demarrage.", "ENTER im Startbild druecken."), s_cf_yes); break;
     case R_FORGET_ALL:
         snprintf(msg, sizeof msg, TR5("%d reti e le loro password.", "%d networks and passwords.", "%d redes y sus claves.",
                                       "%d reseaux et mots de passe.", "%d Netze und Passwoerter."), nucleo_setup_net_count());
-        app_ui_confirm(TR5("Dimenticare tutte?", "Forget all?", "Olvidar todas?", "Tout oublier?", "Alle vergessen?"), msg, s_cf_yes); break;
+        app_ui_confirm(TR5("Dimentica tutte?", "Forget all?", "Olvidar todas?", "Tout oublier?", "Alle vergessen?"), msg, s_cf_yes); break;
     case R_AP_ON:
-        if (ap_on()) app_ui_confirm(TR5("Spegnere hotspot?", "Hotspot off?", "Apagar hotspot?", "Couper hotspot?", "Hotspot aus?"),
+        if (ap_on()) app_ui_confirm(TR5("Spegni hotspot?", "Hotspot off?", "Apagar hotspot?", "Couper hotspot?", "Hotspot aus?"),
                                     TR5("Chi e collegato perde la rete.", "Connected devices will drop.", "Los conectados pierden la red.",
                                         "Les clients perdent le reseau.", "Verbundene verlieren das Netz."), s_cf_yes);
-        else         app_ui_confirm(TR5("Accendere hotspot?", "Hotspot on?", "Activar hotspot?", "Activer hotspot?", "Hotspot an?"),
+        else         app_ui_confirm(TR5("Accendi hotspot?", "Hotspot on?", "Activar hotspot?", "Activer hotspot?", "Hotspot an?"),
                                     TR5("Il Wi-Fi attuale si disconnette.", "Your Wi-Fi link will drop.", "El Wi-Fi actual se desconecta.",
                                         "Le Wi-Fi actuel se deconnecte.", "Das aktuelle Wi-Fi trennt sich."), s_cf_yes);
         break;
     case R_OB_SKIP:
-        app_ui_confirm(TR5("Saltare il Wi-Fi?", "Skip Wi-Fi?", "Omitir el Wi-Fi?", "Sans Wi-Fi ?", "Ohne WLAN?"),
+        app_ui_confirm(TR5("Saltare Wi-Fi?", "Skip Wi-Fi?", "Omitir el Wi-Fi?", "Sans Wi-Fi ?", "Ohne WLAN?"),
                        TR5("Userai il suo hotspot.", "You will use its hotspot.", "Usaras su hotspot.",
                            "Tu utiliseras son hotspot.", "Du nutzt seinen Hotspot."), s_cf_yes); break;
     case R_SDC:
@@ -2004,7 +2004,7 @@ static void confirm_card(void)
                            "Il faudra associer a nouveau.", "Browser muessen neu koppeln."), s_cf_yes); break;
     default:
         app_ui_ascii_fold(s_cf_ssid, msg, sizeof msg);
-        app_ui_confirm(TR5("Dimenticare rete?", "Forget network?", "Olvidar red?", "Oublier reseau?", "Netz vergessen?"), msg, s_cf_yes);
+        app_ui_confirm(TR5("Dimentica rete?", "Forget network?", "Olvidar red?", "Oublier reseau?", "Netz vergessen?"), msg, s_cf_yes);
         break;
     }
 }
