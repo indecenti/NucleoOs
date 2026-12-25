@@ -3465,12 +3465,13 @@ static void lp_title(void)
     const int rh = 38, gap = 6, y0 = LH - (s_save_bad ? 22 : 10) - n * (rh + gap) + gap;
     for (int i = 0; i < n; i++) {
         const char *it = act[i] == 0 ? GT("Continua", "Continue") : act[i] == 1 ? (s_del_armed ? GT("Sicuro? Tocca ancora: cancella", "Sure? Tap again: delete") : GT("Nuova partita", "New game")) : GT("Impostazioni", "Settings");
-        const bool sel = i == s_tmenu.sel;
-        const int y = y0 + i * (rh + gap);
-        G.fillRoundRect(64, y, LW - 128, rh, 10, sel ? gui::mix(COL_SPACE, COL_GOLD, 120) : C565(20, 14, 44));
-        G.drawRoundRect(64, y, LW - 128, rh, 10, sel ? COL_GOLD : C565(70, 60, 110));
-        ltf(LW / 2, y + rh / 2 + 1, 1, sel ? COL_WHITE : COL_GREY, it, LW - 148, middle_center);
-        nucleo_touch_add(64, y, LW - 128, rh, NK_CHAR, (char)(NUCLEO_TOUCH_ROW + i));
+        const bool sel = i == s_tmenu.sel, ask = act[i] == 1 && s_del_armed;
+        const int y = y0 + i * (rh + gap), x = ask ? 8 : 64;                // the question needs the width
+        const uint16_t acc = ask ? COL_RED : COL_GOLD;
+        G.fillRoundRect(x, y, LW - 2 * x, rh, 10, sel ? gui::mix(COL_SPACE, acc, 120) : C565(20, 14, 44));
+        G.drawRoundRect(x, y, LW - 2 * x, rh, 10, sel ? acc : C565(70, 60, 110));
+        ltf(LW / 2, y + rh / 2 + 1, 1, sel ? COL_WHITE : COL_GREY, it, LW - 2 * x - 12, middle_center);
+        nucleo_touch_add(x, y, LW - 2 * x, rh, NK_CHAR, (char)(NUCLEO_TOUCH_ROW + i));
     }
     if (s_save_bad) ltf(LW / 2, LH - 18, 0, COL_RED, GT("Salvataggio illeggibile", "Save file unreadable"), LW - 20, top_center);
 }
