@@ -14,6 +14,7 @@
 #include "nucleo_audio.h"      // soft click when toggling an option
 #include <time.h>
 #include <math.h>
+#include "nucleo_board.h"   // NUCLEO_SD_MOUNT
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -66,7 +67,7 @@ static bool s_settings;        // options card open
 static int  s_set_sel;         // selected options row
 static int  s_last_unit = -1;  // last drawn second/minute, for change-detection in tick()
 
-#define CFG "/sd/system/config/clock.json"
+#define CFG NUCLEO_SD_MOUNT "/system/config/clock.json"
 
 // Localised day/month names — strftime() only yields English in newlib's C locale, so map by hand.
 static const char *DOW_IT[7] = { "Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab" };
@@ -97,7 +98,7 @@ static void load_cfg(void)
 }
 static void save_cfg(void)
 {
-    mkdir("/sd/system", 0775); mkdir("/sd/system/config", 0775);
+    mkdir(NUCLEO_SD_MOUNT "/system", 0775); mkdir(NUCLEO_SD_MOUNT "/system/config", 0775);
     FILE *f = fopen(CFG, "wb"); if (!f) return;
     fprintf(f, "{\"face\":%d,\"h24\":%d,\"secs\":%d}\n", s_face, s_h24 ? 1 : 0, s_secs ? 1 : 0);
     fclose(f);
@@ -207,26 +208,25 @@ static const char *opt_label(int i, void *)
 static const char *opt_value(int i, void *)
 {
     return i == 0 ? (s_face == FACE_ANALOG ? s5(5 /* Analog */) : s5(6 /* Digital */))
-         : i == 1 ? (s_h24 ? "24h" : "12h") : (s_secs ? "On" : "Off");
+         : i == 1 ? (s_h24 ? "24h" : "12h") : (s_secs ? TR5("Si'", "On", "Si", "Oui", "An") : TR5("No", "Off", "No", "Non", "Aus"));
 }
 static void draw_settings(int top, int h)
 {
     LovyanGFX &G = d;
-    int bw = 204, bx = (W - bw) / 2, by = top + 3, bh = h - 6;
+    int bw = 228, bx = (W - bw) / 2, by = top + 3, bh = h - 6;
     G.fillRoundRect(bx, by, bw, bh, 8, INK);
     G.drawRoundRect(bx, by, bw, bh, 8, C_BLUE);
     G.setTextSize(2); G.setTextColor(C_BLUE, INK);
-    G.setCursor(bx + 12, by + 6); G.print(s5(7 /* Options */));
+    G.setCursor(bx + 12, by + 8); G.print(s5(7 /* Options */));
 
-    for (int i = 0; i < 3; i++) {
-        char row[32]; snprintf(row, sizeof row, "%s: %s", opt_label(i, nullptr), opt_value(i, nullptr));
-        bool sel = (i == s_set_sel); int ry = by + 28 + i * 20;
-        if (sel) G.fillRoundRect(bx + 6, ry - 2, bw - 12, 18, 5, C_BLUE);
+    for (int i = 0; i < 3; i++) {                                // the name on the left, its value on the right
+        const char *v = opt_value(i, nullptr);
+        bool sel = (i == s_set_sel); int ry = by + 34 + i * 25;
+        if (sel) G.fillRoundRect(bx + 5, ry - 4, bw - 10, 24, 6, C_BLUE);
         G.setTextSize(2); G.setTextColor(sel ? INK : FG, sel ? C_BLUE : INK);
-        G.setCursor(bx + 12, ry); G.print(row);
+        G.setCursor(bx + 12, ry); G.print(opt_label(i, nullptr));
+        G.setCursor(bx + bw - 12 - (int)strlen(v) * 12, ry); G.print(v);
     }
-    G.setTextSize(1); G.setTextColor(MUTED, INK);
-    G.setCursor(bx + 12, by + bh - 10); G.print(s5(8 /* up/dn  </>  ENTER close */));
 }
 
 // ===== two screens ==============================================================================================
