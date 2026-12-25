@@ -22,6 +22,9 @@ All notable user-facing changes to NucleoOS. Format loosely follows
   connection failed.
 
 ### Fixed
+- **Searching in Files on a full card no longer restarts the device.**
+- **A game that looks for another Cardputer no longer crashes when it starts without Wi-Fi** (Tanks, installed new from
+  the Store).
 - **The clock screensaver no longer flickers on the second screen**: when memory was too fragmented for the shared
   canvas, every tick cleared and repainted the whole panel. The kit now composes in small strips and redraws only what
   changed.
