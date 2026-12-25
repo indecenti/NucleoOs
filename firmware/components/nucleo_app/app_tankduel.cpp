@@ -2682,6 +2682,7 @@ static bool poll(void){
             }
             if(mvx||mvy) tank_drive(s_local,mvx,mvy,(float)dt);  // local prediction
             if(fire) tank_fire(s_local);
+            if(lt.fire_cd>0) lt.fire_cd-=dt;                      // predicted, like the shot
             for(int p=0;p<2;p++) if(s_tanks[p].flash_ms>0) s_tanks[p].flash_ms-=dt;
             for(int p=0;p<2;p++) if(s_tanks[p].hurt_ms>0) s_tanks[p].hurt_ms-=dt;
             if(s_now-s_last_tx>25){ send_input(fire,s_pu_req>0,mvx,mvy); if(s_pu_req>0) s_pu_req--; if(fire) s_tfire_ms=0; }
