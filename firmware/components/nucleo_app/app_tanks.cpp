@@ -1373,6 +1373,7 @@ static void net_handle(const pnet_pkt_t *p) {
     // right here (peer + seat already known) and drop straight back into play, ACKing like a first join.
     if (type == TK_START && from_peer && s_screen == ST_OVER && s_seat == 1 && p->len >= (int)sizeof(TkStart)) {
         const TkStart *st = (const TkStart *)p->buf; s_haspeer = true;
+        if (s_wins[0] >= SERIES_TGT || s_wins[1] >= SERIES_TGT) s_wins[0] = s_wins[1] = 0;   // as the host does before it sends START
         build_match(MODE_GUEST, st->seed, st->wind, st->t0x, st->t1x, st->starter);
         net_ack(0); go(ST_PLAY); return;
     }
