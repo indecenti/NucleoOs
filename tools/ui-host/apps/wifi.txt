@@ -1,4 +1,5 @@
 @host settings_stubs.cpp
+@src ../nucleo_setup/clock_zones.c
 root adv
 wifi adv TAB
 hotspot adv TAB TAB
