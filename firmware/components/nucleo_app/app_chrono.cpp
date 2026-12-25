@@ -11,6 +11,9 @@
 // (~20 fps for the stopwatch centiseconds, slower for the countdown, a 4 Hz flash on finish), so an
 // idle screen stops repainting. Monotonic esp_timer_get_time() drives both clocks; zero heap.
 // Built in, or (CONFIG_NUCLEO_STORE_CHRONO) only as the store's native module, built with NAP_MODULE.
+#if __has_include("sdkconfig.h")       // the host harnesses compile this file without one
+#include "sdkconfig.h"
+#endif
 #if !CONFIG_NUCLEO_STORE_CHRONO || defined(NAP_MODULE)
 #include "nucleo_app.h"
 #include "app_ui.h"

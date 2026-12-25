@@ -5,6 +5,9 @@
 // without a reflash), pick units (°/%), set the "in bolla" tolerance, and hold a reading. ADV-only.
 // Level MATH shared with the Goniometro (nucleo_imu_level → lx,ly = screen-plane gravity, deg = tilt).
 // Built in, or (CONFIG_NUCLEO_STORE_LEVEL) only as the store's native module, built with NAP_MODULE.
+#if __has_include("sdkconfig.h")       // the host harnesses compile this file without one
+#include "sdkconfig.h"
+#endif
 #if !CONFIG_NUCLEO_STORE_LEVEL || defined(NAP_MODULE)
 #include "nucleo_app.h"
 #include "app_ui.h"

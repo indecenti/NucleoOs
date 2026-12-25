@@ -13,6 +13,9 @@
 
 // Built in, or (CONFIG_NUCLEO_STORE_SSH) only as the store's native module, built with NAP_MODULE: then libssh2 and
 // its crypto come inside the module (components/libssh2/nap_*). The network is nucleo_tcp in both.
+#if __has_include("sdkconfig.h")       // the host harnesses compile this file without one
+#include "sdkconfig.h"
+#endif
 #if !CONFIG_NUCLEO_STORE_SSH || defined(NAP_MODULE)
 #include "nucleo_app.h"
 #include "nucleo_kbd.h"

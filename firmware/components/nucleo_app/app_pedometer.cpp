@@ -3,6 +3,9 @@
 // step total, cadence (passi/min) and estimated distance. TAB opens options (obiettivo, lunghezza passo,
 // azzera). Counts while the app is foreground — open it and carry the device while you walk. ADV-only.
 // Built in, or (CONFIG_NUCLEO_STORE_PEDOMETER) only as the store's native module, built with NAP_MODULE.
+#if __has_include("sdkconfig.h")       // the host harnesses compile this file without one
+#include "sdkconfig.h"
+#endif
 #if !CONFIG_NUCLEO_STORE_PEDOMETER || defined(NAP_MODULE)
 #include "nucleo_app.h"
 #include "app_ui.h"

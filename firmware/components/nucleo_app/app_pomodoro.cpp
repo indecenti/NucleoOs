@@ -22,6 +22,9 @@
 // default: a poll handler asks for a redraw only while a phase runs or a banner blinks. Monotonic
 // esp_timer drives the clock; wall-clock time() only rolls the daily stats. Zero heap — all state .bss.
 // Built in, or (CONFIG_NUCLEO_STORE_POMODORO) only as the store's native module, built with NAP_MODULE.
+#if __has_include("sdkconfig.h")       // the host harnesses compile this file without one
+#include "sdkconfig.h"
+#endif
 #if !CONFIG_NUCLEO_STORE_POMODORO || defined(NAP_MODULE)
 #include "nucleo_app.h"
 #include "app_ui.h"

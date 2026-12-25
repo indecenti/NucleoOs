@@ -5,6 +5,9 @@
 // in sequence; sweep stress-tests scanline response. Run a mode for a few minutes and
 // check if stuck pixels have cleared. NX_NET_APP frees ~47 KB so the fill DMA has room.
 // Built in, or (CONFIG_NUCLEO_STORE_PIXELFIX) only as the store's native module, built with NAP_MODULE.
+#if __has_include("sdkconfig.h")       // the host harnesses compile this file without one
+#include "sdkconfig.h"
+#endif
 #if !CONFIG_NUCLEO_STORE_PIXELFIX || defined(NAP_MODULE)
 #include "nucleo_app.h"
 #include "app_gfx.h"

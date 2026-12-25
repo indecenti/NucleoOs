@@ -5,6 +5,9 @@
 // (registered behind nucleo_ui_is_adv). The angle sign mirrors the IMU tilt mapping — flip ROLL_SIGN if
 // a unit reads inverted after a flash. The level MATH is shared with the Livella (nucleo_imu_level).
 // Built in, or (CONFIG_NUCLEO_STORE_GONIOMETER) only as the store's native module, built with NAP_MODULE.
+#if __has_include("sdkconfig.h")       // the host harnesses compile this file without one
+#include "sdkconfig.h"
+#endif
 #if !CONFIG_NUCLEO_STORE_GONIOMETER || defined(NAP_MODULE)
 #include "nucleo_app.h"
 #include "app_ui.h"
