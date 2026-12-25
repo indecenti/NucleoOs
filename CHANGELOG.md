@@ -7,15 +7,21 @@ All notable user-facing changes to NucleoOS. Format loosely follows
 ## [Unreleased]
 
 ### Changed
-- **Stopwatch, Pomodoro, Level, Protractor, Pedometer and PixelFix now ship from the Store** (Native C), like the games:
+- **Stopwatch, Pomodoro, Level, Protractor, Pedometer, PixelFix and SSH now ship from the Store** (Native C), like the games:
   the firmware gets room for what everybody uses. After the update they are missing until you install them from the
   Store on the device; pins, settings and history on the card stay. Asked to open the Stopwatch or Pomodoro when it is
   not installed, ANIMA offers to open the Store.
+- **SSH remembers the last server** (host, user and key, never the password), accepts `host:port`, and says why a
+  connection failed.
 
 ### Fixed
 - **The clock screensaver no longer flickers on the second screen**: when memory was too fragmented for the shared
   canvas, every tick cleared and repainted the whole panel. The kit now composes in small strips and redraws only what
   changed.
+- **SSH refuses a server whose key it cannot check**: when the check itself failed (no memory, unreadable list) the
+  connection went on as if the key were known. A new key that cannot be saved is now reported too.
+- **SSH login with a private key works**: RSA keys were sent damaged and always refused, ECDSA keys were never accepted.
+  RSA in PEM format, and ECDSA with its `.pub` beside it.
 
 ## [0.8.13] — 2026-12-22
 

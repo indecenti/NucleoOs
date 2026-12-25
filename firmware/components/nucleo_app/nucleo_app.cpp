@@ -669,7 +669,10 @@ void nucleo_app_register_builtins(void)
 #endif
     }
     // Connect: the Cardputer as a peripheral or terminal of another machine (USB keyboard/disk, SSH)
-    nucleo_register_usbkbd(); nucleo_register_usb(); nucleo_register_keydeck(); nucleo_register_ssh();
+    nucleo_register_usbkbd(); nucleo_register_usb(); nucleo_register_keydeck();
+#if !CONFIG_NUCLEO_STORE_SSH
+    nucleo_register_ssh();
+#endif
     // Messaging: device-to-device / mail
     nucleo_register_mail(); nucleo_register_link(); nucleo_register_swarm();
     // System (settings, device, voice control)

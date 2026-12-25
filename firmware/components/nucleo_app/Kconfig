@@ -149,6 +149,13 @@ config NUCLEO_STORE_PIXELFIX
     help
         Leaves app_pixelfix.cpp out of the firmware image (about 5 KB).
 
+config NUCLEO_STORE_SSH
+    bool "SSH (ssh): from the store, not in the firmware"
+    default y
+    help
+        Leaves app_ssh.cpp and libssh2 out of the firmware image (about 86 KB). The module carries libssh2 and its
+        own crypto (components/libssh2/nap_*).
+
 endmenu
 
 endmenu

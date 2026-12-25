@@ -1,6 +1,7 @@
 # NucleoOS native app ABI, level 11 = level 10 + what the timers and the measuring tools use (Stopwatch, Pomodoro, Level,
 # Protractor, Pedometer, PixelFix): the app_ui tabs and pacing helpers, lg::setting, the IMU level and step counter,
-# notifications and the language. Same rules as v1.txt.
+# notifications and the language; and what SSH uses: the typing handler and the size of the second core's stack.
+# Same rules as v1.txt.
 THEME_BG
 THEME_DIM
 THEME_FG
@@ -364,3 +365,5 @@ nucleo_imu_steps
 nucleo_imu_steps_reset
 nucleo_notify_emit
 nucleo_tr
+nucleo_app_set_typing_handler
+nucleo_cowork_stack

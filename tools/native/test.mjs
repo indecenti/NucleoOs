@@ -150,7 +150,9 @@ if (existsSync(fwElf)) {
 }
 const store = join(root, '..', 'nucleoos-cardputer-store', 'apps', 'native');
 if (existsSync(store)) {
-  for (const id of readdirSync(store)) {
+  const only = process.argv.slice(2);       // npm run native:test -- ssh level: only these packages
+  for (const id of only) if (!existsSync(join(store, id, 'files', 'app.nap'))) { console.error(`native: no package ${id} in the store checkout`); process.exit(1); }
+  for (const id of only.length ? only : readdirSync(store)) {
     const nap = join(store, id, 'files', 'app.nap');
     if (!existsSync(nap)) continue;
     const b = readFileSync(nap);

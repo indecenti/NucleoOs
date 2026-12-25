@@ -1393,6 +1393,9 @@ static bool only_in_store(const char *id)
 #if CONFIG_NUCLEO_STORE_POMODORO
         "pomodoro",
 #endif
+#if CONFIG_NUCLEO_STORE_SSH
+        "ssh",
+#endif
         nullptr };
     for (int i = 0; IDS[i]; i++) if (!strcmp(IDS[i], id)) {
         char p[64]; snprintf(p, sizeof p, NUCLEO_SD_MOUNT "/apps/%s/app.nap", id);

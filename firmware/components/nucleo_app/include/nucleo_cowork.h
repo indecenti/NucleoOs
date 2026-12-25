@@ -8,7 +8,7 @@
 //
 // The job runs in another task: it must not touch what the caller changes meanwhile (hand it a snapshot), and a
 // driver it uses (the panel, for instance) must be used only from the worker while the job may be running.
-// Exported to store modules at ABI level 6.
+// Exported to store modules at ABI level 6; nucleo_cowork_stack at level 11.
 #pragma once
 #include <stdbool.h>
 
@@ -19,6 +19,9 @@ extern "C" {
 // Run fn(arg) on the other core. Waits for the previous job first. False when the worker cannot be created
 // (no memory): the caller then runs fn itself.
 bool nucleo_cowork_run(void (*fn)(void *arg), void *arg);
+// The stack of the next worker, in bytes (4 KB unless set; 4-20 KB). For a job that calls deep code, like an SSH
+// session's key exchange. Call it before the first run(); stop() goes back to the default.
+void nucleo_cowork_stack(int bytes);
 // Block until the current job (if any) has finished.
 void nucleo_cowork_wait(void);
 // Wait for the current job, then remove the worker and give its stack back.

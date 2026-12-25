@@ -11,6 +11,9 @@
 //   • History: persisted to /sd/data/ssh/history.txt across reboots.
 //   • On connect enters nucleo_exclusive mode (~70 KB freed; Wi-Fi STA stays); restored on exit.
 
+// Built in, or (CONFIG_NUCLEO_STORE_SSH) only as the store's native module, built with NAP_MODULE: then libssh2 and
+// its crypto come inside the module (components/libssh2/nap_*). The network is nucleo_tcp in both.
+#if !CONFIG_NUCLEO_STORE_SSH || defined(NAP_MODULE)
 #include "nucleo_app.h"
 #include "nucleo_kbd.h"
 #include "nucleo_exclusive.h"
@@ -23,12 +26,10 @@
 #include <M5GFX.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "freertos/semphr.h"
-#include "freertos/stream_buffer.h"
 #include "esp_log.h"
 #include "esp_heap_caps.h"
-#include "lwip/sockets.h"
-#include "lwip/netdb.h"
+#include "nucleo_cowork.h"  // the session runs on the other core
+#include "nucleo_tcp.h"
 #include <libssh2.h>
 #include <string.h>
 #include <stdio.h>
@@ -36,6 +37,10 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <sys/stat.h>
+
+// components/libssh2/nap_shim.c: libssh2 talks through a nucleo_tcp handle; abort ends every wait within 100 ms.
+extern "C" void nssh_open(int handle);
+extern "C" void nssh_abort(bool on);
 
 [[maybe_unused]] static const char *TAG = "app.ssh";   // used by ESP_LOGI on-device; no-op (unused) on the host
 
@@ -48,6 +53,7 @@
 #define SSH_DIR   NUCLEO_SD_MOUNT "/data/ssh"
 #define HIST_PATH SSH_DIR "/history.txt"
 #define KH_PATH   SSH_DIR "/known_hosts"
+#define LAST_PATH SSH_DIR "/last.txt"
 #define KEYS_DIR  SSH_DIR "/keys"
 
 static bool s_en = false;   // mirrors the OS language; seeded from nucleo_i18n in on_enter (bilingual strings throughout)
@@ -80,7 +86,9 @@ static uint8_t s_fgbase = DEF_FG; static bool s_bold = false;
 static int   s_scroll = 0;
 static bool  s_mask = false;
 static bool  s_cr = false;          // CR seen: erase the line only if TEXT follows (so "\r\n" keeps it)
-static SemaphoreHandle_t s_lock = nullptr;
+static volatile int s_lk = 0;       // the scrollback: written by the session (other core), read by the draws. Held for microseconds.
+static void lock()   { while (__atomic_exchange_n(&s_lk, 1, __ATOMIC_ACQUIRE)) vTaskDelay(1); }
+static void unlock() { __atomic_store_n(&s_lk, 0, __ATOMIC_RELEASE); }
 static volatile bool s_dirty = true;
 
 static int row_of(int logicalIdx) { return (s_head - s_count + logicalIdx + SB_LINES * 8) % SB_LINES; }
@@ -114,8 +122,8 @@ static void apply_sgr() {
     }
 }
 static void sb_feed(const char *b, int n) {
-    if (!s_lock || !s_sb) return;
-    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (!s_sb) return;
+    lock();
     bool following = (s_scroll == 0);
     for (int i = 0; i < n; i++) {
         unsigned char c = (unsigned char)b[i];
@@ -123,7 +131,7 @@ static void sb_feed(const char *b, int n) {
             if (c == 0x1b) s_aesc = 1;
             else if (c == '\n') { s_cr = false; sb_commit(); }
             else if (c == '\r') s_cr = true;   // deferred: servers end EVERY line with \r\n; erasing here blanked all output
-            else if (c == '\t') { int t = (s_curlen / 8 + 1) * 8; if (t > SB_W-1) t = SB_W-1; while (s_curlen < t) sb_putc(' '); }  // clamp: sb_putc caps at SB_W-1, so an unclamped target near EOL spins forever holding s_lock
+            else if (c == '\t') { int t = (s_curlen / 8 + 1) * 8; if (t > SB_W-1) t = SB_W-1; while (s_curlen < t) sb_putc(' '); }  // clamp: sb_putc caps at SB_W-1, so an unclamped target near EOL spins forever holding the lock
             else if (c == '\b') { if (s_curlen > 0) { s_curlen--; s_cur[s_curlen] = 0; } }
             else if (c >= 0x20 && c < 0x7f) sb_putc((char)c);
             else if (c >= 0x80) sb_putc('?');
@@ -136,7 +144,7 @@ static void sb_feed(const char *b, int n) {
     }
     if (following) s_scroll = 0;
     s_dirty = true;
-    xSemaphoreGive(s_lock);
+    unlock();
 }
 static void sb_info(const char *s) { sb_feed(s, strlen(s)); sb_feed("\n", 1); }   // push an info line
 
@@ -184,10 +192,12 @@ static char s_host[80] = "", s_user[32] = "", s_pass[80] = "", s_passph[80] = ""
 static int  s_auth = AUTH_PW;
 static int  s_field = 0;
 #define STATUS_W 96
-static char *s_status;                 // STATUS_W, APP_RAM (ssh_task writes it, but on_exit stops/deletes the task first)
+static char *s_status;                 // STATUS_W, APP_RAM (ssh_job writes it, but on_exit ends the worker first)
 static volatile bool s_quit = false;
-static TaskHandle_t s_task = nullptr;
-static StreamBufferHandle_t s_in = nullptr;
+static bool s_worker = false;          // the session's worker exists (nucleo_cowork)
+#define INQ 1024                       // keys on their way to the server: one writer (UI), one reader (session)
+static char *s_inq; static unsigned s_inw = 0, s_inr = 0;   // INQ, APP_RAM
+static char s_addr[80] = ""; static int s_port = 22;        // s_host split: "host" or "host:port"
 static int  s_zoom = 1;
 static bool s_manual = false;
 // key files
@@ -198,7 +208,18 @@ static char (*s_keys)[KEY_W]; static int s_keysN = 0, s_keyIdx = 0;   // MAX_KEY
 static const char **s_cand;            // CAND_MAX Tab-completion candidates (do_complete scratch), APP_RAM
 
 static void set_status(const char *s) { snprintf(s_status, STATUS_W, "%s", s); s_dirty = true; nucleo_app_request_draw(); }
-static void send_bytes(const char *b, int n) { if (s_in) xStreamBufferSend(s_in, b, n, 0); }
+static void send_bytes(const char *b, int n) {
+    unsigned w = s_inw;
+    if (n > (int)(INQ - (w - __atomic_load_n(&s_inr, __ATOMIC_ACQUIRE)))) return;   // full: a whole line or nothing
+    for (int i = 0; i < n; i++) s_inq[w++ % INQ] = b[i];
+    __atomic_store_n(&s_inw, w, __ATOMIC_RELEASE);
+}
+static int take_bytes(char *b, int cap) {
+    unsigned r = s_inr; const unsigned w = __atomic_load_n(&s_inw, __ATOMIC_ACQUIRE);
+    int n = 0; while (r != w && n < cap) b[n++] = s_inq[r++ % INQ];
+    __atomic_store_n(&s_inr, r, __ATOMIC_RELEASE);
+    return n;
+}
 static void scan_keys() { s_keysN = 0; ensure_dirs(); DIR *dp = opendir(KEYS_DIR); if (!dp) return;
     struct dirent *e; while ((e = readdir(dp)) && s_keysN < MAX_KEYS) { if (e->d_name[0] == '.') continue; if (strstr(e->d_name, ".pub")) continue; snprintf(s_keys[s_keysN++], KEY_W, "%s", e->d_name); } closedir(dp); }
 static int form_nfields() { return s_auth == AUTH_PW ? 4 : 5; }   // host,user,auth,(pass | key,passph)
@@ -223,53 +244,83 @@ static int pin_hostkey(LIBSSH2_SESSION *sess) {
     char fline[100]; int o = snprintf(fline, sizeof fline, "host key SHA256 ");
     if (fp) for (int i = 0; i < 32 && o < (int)sizeof(fline) - 3; i++) o += snprintf(fline + o, sizeof fline - o, "%02x", (unsigned char)fp[i]);
     sb_info(fline);
-    if (!hkey) return 0;
-    LIBSSH2_KNOWNHOSTS *kh = libssh2_knownhost_init(sess);
-    if (!kh) return 0;
+    // Whatever cannot be checked is refused: the password goes out right after this.
+    LIBSSH2_KNOWNHOSTS *kh = hkey ? libssh2_knownhost_init(sess) : nullptr;
+    if (!kh) { set_status(s_en ? "host key not verifiable" : "host key non verificabile"); return -1; }
     ensure_dirs(); libssh2_knownhost_readfile(kh, KH_PATH, LIBSSH2_KNOWNHOST_FILE_OPENSSH);
-    int chk = libssh2_knownhost_checkp(kh, s_host, 22, hkey, klen,
+    int chk = libssh2_knownhost_checkp(kh, s_addr, s_port, hkey, klen,
                                        LIBSSH2_KNOWNHOST_TYPE_PLAIN | LIBSSH2_KNOWNHOST_KEYENC_RAW, NULL);
     int rc = 0;
-    if (chk == LIBSSH2_KNOWNHOST_CHECK_MISMATCH) { sb_info(s_en ? "!! HOST KEY CHANGED - possible MITM, aborting" : "!! HOST KEY CHANGED - possibile MITM, annullo"); set_status(s_en ? "host key changed - aborted" : "host key cambiata - annullato"); rc = -1; }
+    if (chk == LIBSSH2_KNOWNHOST_CHECK_MATCH) sb_info(s_en ? "host key OK (known)" : "host key OK (conosciuta)");
     else if (chk == LIBSSH2_KNOWNHOST_CHECK_NOTFOUND) {
-        libssh2_knownhost_addc(kh, s_host, NULL, hkey, klen, "nucleoos", 8,
-                               LIBSSH2_KNOWNHOST_TYPE_PLAIN | LIBSSH2_KNOWNHOST_KEYENC_RAW | kh_keybit(ktype), NULL);
-        libssh2_knownhost_writefile(kh, KH_PATH, LIBSSH2_KNOWNHOST_FILE_OPENSSH);
-        sb_info(s_en ? "new host - trusted (TOFU), saved" : "host nuovo - fidato (TOFU), salvato");
-    } else sb_info(s_en ? "host key OK (known)" : "host key OK (conosciuta)");
+        char name[96];                                    // OpenSSH's form: the port is part of the name unless 22
+        if (s_port == 22) snprintf(name, sizeof name, "%s", s_addr); else snprintf(name, sizeof name, "[%s]:%d", s_addr, s_port);
+        const bool saved = libssh2_knownhost_addc(kh, name, NULL, hkey, klen, "nucleoos", 8,
+                               LIBSSH2_KNOWNHOST_TYPE_PLAIN | LIBSSH2_KNOWNHOST_KEYENC_RAW | kh_keybit(ktype), NULL) == 0
+                           && libssh2_knownhost_writefile(kh, KH_PATH, LIBSSH2_KNOWNHOST_FILE_OPENSSH) == 0;
+        if (saved) sb_info(s_en ? "new host - trusted (TOFU), saved" : "host nuovo - fidato (TOFU), salvato");
+        else       sb_info(s_en ? "new host - trusted, NOT saved (SD?)" : "host nuovo - fidato, NON salvato (SD?)");
+    } else if (chk == LIBSSH2_KNOWNHOST_CHECK_MISMATCH) {
+        sb_info(s_en ? "!! HOST KEY CHANGED - possible MITM, aborting" : "!! HOST KEY CHANGED - possibile MITM, annullo");
+        set_status(s_en ? "host key changed - aborted" : "host key cambiata - annullato"); rc = -1;
+    } else { set_status(s_en ? "host key not verifiable" : "host key non verificabile"); rc = -1; }
     libssh2_knownhost_free(kh);
     return rc;
 }
 
 // ── SSH worker ──
-static int tcp_connect(const char *host, int port) {
-    char ps[8]; snprintf(ps, sizeof ps, "%d", port);
-    struct addrinfo hints; memset(&hints, 0, sizeof hints); hints.ai_family = AF_INET; hints.ai_socktype = SOCK_STREAM;
-    struct addrinfo *res = nullptr;
-    if (getaddrinfo(host, ps, &hints, &res) != 0 || !res) return -1;
-    int s = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
-    if (s < 0) { freeaddrinfo(res); return -1; }
-    if (connect(s, res->ai_addr, res->ai_addrlen) != 0) { close(s); freeaddrinfo(res); return -1; }
-    freeaddrinfo(res); return s;
+// "host" or "host:port" -> s_addr, s_port
+static bool split_host() {
+    snprintf(s_addr, sizeof s_addr, "%s", s_host); s_port = 22;
+    char *c = strrchr(s_addr, ':');
+    if (c) { *c = 0; s_port = atoi(c + 1); }
+    return s_addr[0] && s_port > 0 && s_port <= 65535;
+}
+// The last server that let us in, so the form is not empty at every start (never the password).
+static void last_save() {
+    FILE *f = fopen(LAST_PATH, "w"); if (!f) return;
+    fprintf(f, "%s\n%s\n%s\n", s_host, s_user, s_auth == AUTH_KEY && s_keysN ? s_keys[s_keyIdx] : "");
+    fclose(f);
+}
+static void last_load() {
+    if (s_host[0]) return;
+    FILE *f = fopen(LAST_PATH, "r"); if (!f) return;
+    char key[KEY_W] = ""; struct { char *b; int cap; } L[3] = { { s_host, sizeof s_host }, { s_user, sizeof s_user }, { key, sizeof key } };
+    for (auto &l : L) { if (!fgets(l.b, l.cap, f)) break; int n = strlen(l.b); while (n > 0 && (l.b[n-1] == '\n' || l.b[n-1] == '\r')) l.b[--n] = 0; }
+    fclose(f);
+    if (key[0]) for (int i = 0; i < s_keysN; i++) if (!strcmp(s_keys[i], key)) { s_auth = AUTH_KEY; s_keyIdx = i; }
+    if (s_host[0] && s_user[0]) s_field = 3;          // straight to the password / the key
 }
 static int term_cols() { return s_zoom == 2 ? 19 : 39; }
 
-static void ssh_task(void *arg) {
-    int sock = -1; LIBSSH2_SESSION *sess = nullptr; LIBSSH2_CHANNEL *chan = nullptr; int authok = 0;
+static void ssh_job(void *arg) {               // the whole session, on the other core
+    int sock = 0; LIBSSH2_SESSION *sess = nullptr; LIBSSH2_CHANNEL *chan = nullptr; int authok = 0;
     set_status(s_en ? "resolving host..." : "risolvo host...");
-    sock = tcp_connect(s_host, 22);
-    if (sock < 0) { set_status(s_en ? "host unreachable" : "host non raggiungibile"); goto done; }
+    sock = nucleo_tcp_connect(s_addr, s_port, 8000);
+    if (sock <= 0) {
+        set_status(sock == NUCLEO_TCP_NONET ? (s_en ? "no Wi-Fi" : "Wi-Fi non connesso") : sock == NUCLEO_TCP_NOHOST ? (s_en ? "unknown host name" : "nome host sconosciuto")
+                   : sock == NUCLEO_TCP_DENIED ? (s_en ? "address not allowed" : "indirizzo non ammesso") : (s_en ? "host unreachable" : "host non raggiungibile"));
+        goto done;
+    }
+    if (s_quit) goto done;
+    nssh_open(sock);
     if (libssh2_init(0) != 0) { set_status("libssh2 init failed"); goto done; }
     sess = libssh2_session_init();
     if (!sess) { set_status("session failed"); goto done; }
     libssh2_session_set_blocking(sess, 1);
+    libssh2_session_set_timeout(sess, 20000);                        // a mute server must not hold the app
     set_status(s_en ? "handshake..." : "handshake...");
     if (libssh2_session_handshake(sess, sock) != 0) { set_status(s_en ? "handshake failed" : "handshake fallito"); goto done; }
     if (pin_hostkey(sess) < 0) goto done;                            // abort on a changed host key
     set_status(s_en ? "authenticating..." : "autenticazione...");
     if (s_auth == AUTH_KEY) {
         char priv[160]; snprintf(priv, sizeof priv, "%s/%s", KEYS_DIR, s_keysN ? s_keys[s_keyIdx] : "");
-        authok = (libssh2_userauth_publickey_fromfile_ex(sess, s_user, strlen(s_user), NULL, priv, s_passph[0] ? s_passph : NULL) == 0);
+        // An ECDSA key needs its .pub beside it (libssh2 works the public half out of an RSA key only).
+        char pub[168]; struct stat st; snprintf(pub, sizeof pub, "%s.pub", priv);
+        const int kr = libssh2_userauth_publickey_fromfile_ex(sess, s_user, strlen(s_user), stat(pub, &st) == 0 ? pub : NULL, priv, s_passph[0] ? s_passph : NULL);
+        if (kr == LIBSSH2_ERROR_FILE || kr == LIBSSH2_ERROR_METHOD_NONE) {
+            set_status(s_en ? "key not usable: RSA in PEM format, or ECDSA with its .pub" : "chiave non usabile: RSA in formato PEM, o ECDSA col suo .pub"); goto done; }
+        authok = (kr == 0);
     } else {
         authok = (libssh2_userauth_password(sess, s_user, s_pass) == 0);
     }
@@ -279,6 +330,7 @@ static void ssh_task(void *arg) {
     libssh2_channel_request_pty_ex(chan, "vt100", 5, NULL, 0, term_cols(), 14, 0, 0);
     if (libssh2_channel_shell(chan) != 0) { set_status("shell failed"); goto done; }
     memset(s_pass, 0, sizeof s_pass); memset(s_passph, 0, sizeof s_passph);
+    last_save();
     s_state = ST_SHELL; set_status(s_en ? "connected" : "connesso");
     libssh2_session_set_blocking(sess, 0);
     while (!s_quit) {
@@ -287,46 +339,53 @@ static void ssh_task(void *arg) {
         if (n > 0) { sb_feed(buf, n); nucleo_app_request_draw(); }
         else if (n == 0) { if (libssh2_channel_eof(chan)) { set_status(s_en ? "closed by server" : "chiuso dal server"); break; } }
         else if (n != LIBSSH2_ERROR_EAGAIN) { set_status(s_en ? "read error" : "errore lettura"); break; }
-        char ib[256]; size_t got = s_in ? xStreamBufferReceive(s_in, ib, sizeof ib, 0) : 0;
-        if (got > 0) { int off = 0; while (off < (int)got) { int w = libssh2_channel_write(chan, ib + off, got - off); if (w > 0) off += w; else break; } }
+        char ib[256]; const int got = take_bytes(ib, sizeof ib);
+        for (int off = 0; off < got && !s_quit; ) {
+            int w = libssh2_channel_write(chan, ib + off, got - off);
+            if (w > 0) off += w;
+            else if (w == LIBSSH2_ERROR_EAGAIN) {     // the window is full: what the server sends reopens it
+                int m = libssh2_channel_read(chan, buf, sizeof buf);
+                if (m > 0) sb_feed(buf, m);
+                else if ((m < 0 && m != LIBSSH2_ERROR_EAGAIN) || libssh2_channel_eof(chan)) break;
+                else vTaskDelay(pdMS_TO_TICKS(12));
+            }
+            else break;
+        }
         if (n == LIBSSH2_ERROR_EAGAIN && got == 0) vTaskDelay(pdMS_TO_TICKS(12));
     }
 done:
-    s_state = ST_CLOSED;
+    if (sess) libssh2_session_set_blocking(sess, 1);  // the goodbyes go out (bounded by the timeout, or by nssh_abort)
     if (chan) { libssh2_channel_close(chan); libssh2_channel_free(chan); }
     if (sess) { libssh2_session_disconnect(sess, "bye"); libssh2_session_free(sess); }
-    if (sock >= 0) close(sock);
+    if (sock > 0) nucleo_tcp_close(sock);
     libssh2_exit();
-    s_dirty = true; nucleo_app_request_draw();
-    s_task = nullptr; vTaskDelete(nullptr);
+    s_state = ST_CLOSED; s_dirty = true; nucleo_app_request_draw();
 }
 
 static void start_connect() {
     if (!s_host[0] || !s_user[0]) { set_status(s_en ? "host and user required" : "host e utente obbligatori"); return; }
     if (s_auth == AUTH_KEY && !s_keysN) { set_status(s_en ? "no key in /sd/data/ssh/keys" : "nessuna chiave in /sd/data/ssh/keys"); return; }
-    // Exclusive is already active (declarative, entered at app open). This idempotent re-enter just
-    // re-reads the live heap into inf for the RAM gate — it adds no flags and never exits on failure
-    // here (the framework owns the lifetime and restores on close).
-    nucleo_exclusive_info_t inf; nucleo_exclusive_enter(NX_NET_APP, &inf);
-    ESP_LOGI(TAG, "exclusive: free=%u largest=%u", (unsigned)inf.free_after, (unsigned)inf.largest_after);
+    if (!split_host()) { set_status(s_en ? "port: host:2222" : "porta: host:2222"); return; }
+    const size_t freeb = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT), largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    ESP_LOGI(TAG, "heap: free=%u largest=%u", (unsigned)freeb, (unsigned)largest);
     if (s_sb)    { free(s_sb);    s_sb = nullptr; }     // free stale buffers if a prior attempt failed after malloc
     if (s_sbcol) { free(s_sbcol); s_sbcol = nullptr; }
     s_sb = (char *)malloc((size_t)SB_LINES * SB_W);
-    if (!s_sb || inf.largest_after < 34 * 1024) {
+    if (!s_sb || largest < 34 * 1024) {
         free(s_sb); s_sb = nullptr;
         set_status(s_en ? "not enough RAM for SSH" : "RAM insufficiente per SSH"); s_state = ST_CLOSED; return;
     }
     // colour plane only when RAM is comfortable; otherwise run monochrome
-    s_sbcol = (inf.free_after > 90 * 1024) ? (uint8_t *)malloc((size_t)SB_LINES * SB_W) : nullptr;
+    s_sbcol = (freeb > 90 * 1024) ? (uint8_t *)malloc((size_t)SB_LINES * SB_W) : nullptr;
     s_head = s_count = s_curlen = s_scroll = 0; s_aesc = s_pn = 0; s_mask = false; s_cr = false; s_cur[0] = 0;
     s_fgbase = DEF_FG; s_bold = false;
-    if (!s_lock) s_lock = xSemaphoreCreateMutex();
-    if (!s_in) s_in = xStreamBufferCreate(1024, 1);
+    s_inw = s_inr = 0;
+    nssh_abort(false);
     s_quit = false; s_line[0] = 0; s_linelen = s_cur_x = 0;
     s_state = ST_CONNECTING; set_status(s_en ? "starting..." : "avvio...");
-    if (xTaskCreate(ssh_task, "ssh", 16384, nullptr, tskIDLE_PRIORITY + 2, &s_task) != pdPASS) {
-        set_status("task failed"); s_state = ST_CLOSED;   // exclusive stays (declarative); freed on app close
-    }
+    nucleo_cowork_stack(16384);                        // the key exchange and the signatures go deep
+    s_worker = nucleo_cowork_run(ssh_job, nullptr);
+    if (!s_worker) { set_status(s_en ? "not enough RAM for SSH" : "RAM insufficiente per SSH"); s_state = ST_CLOSED; }
 }
 
 // ── input editing ──
@@ -396,7 +455,6 @@ static void ssh_demo_shell() {
     if (!s_sb) s_sb = (char *)calloc((size_t)SB_LINES * SB_W, 1);
     if (!s_sbcol) s_sbcol = (uint8_t *)calloc((size_t)SB_LINES * SB_W, 1);
     if (!s_sb) return;
-    if (!s_lock) s_lock = (SemaphoreHandle_t)1;   // non-null so sb_feed() runs (host sem calls are no-ops)
     snprintf(s_host, sizeof s_host, "server.local");
     snprintf(s_user, sizeof s_user, "user");
     s_head = s_count = s_curlen = s_scroll = 0; s_aesc = s_pn = 0; s_cur[0] = 0;
@@ -491,11 +549,11 @@ static const char *form_field(int i, char *val, int cap) {
 }
 static const char *const HELP_IT[] = { "Invio  esegui comando", "Ctrl+Su/Giu  cronologia", "Tab  completa (cmd+storia)",
     "Ctrl+Sin/Des  cursore", "Esc  cancella riga", "Fn+Su/Giu  scorri output", "Fn+Z  zoom font",
-    "Fn+H  guida", "Fn+Esc  esci", "Auth: Password o Chiave", "Chiavi in /sd/data/ssh/keys",
+    "Fn+H  guida", "Fn+Esc  esci", "Host: nome o nome:porta", "keys/: RSA PEM, ECDSA+.pub",
     "host key fidata al 1o uso", "(no editor full-screen)", nullptr };
 static const char *const HELP_EN[] = { "Enter  run command", "Ctrl+Up/Down  history", "Tab  complete (cmd+hist)",
     "Ctrl+Left/Right  cursor", "Esc  clear line", "Fn+Up/Down  scroll output", "Fn+Z  zoom font",
-    "Fn+H  help", "Fn+Esc  quit", "Auth: Password or Key", "Keys in /sd/data/ssh/keys",
+    "Fn+H  help", "Fn+Esc  quit", "Host: name or name:port", "keys/: RSA PEM, ECDSA+.pub",
     "host key trusted on 1st use", "(no full-screen editors)", nullptr };
 static void draw_form() {
     int top = nucleo_app_content_top();
@@ -526,7 +584,7 @@ static void draw_shell() {
     d.fillRect(0, top, 240, H, C_BG);
     char st[80]; snprintf(st, sizeof st, "%s %s@%s%s", s_scroll ? "^scroll" : "*", s_user, s_host, s_sbcol ? "" : " [mono]");
     draw_text(2, top, st, s_scroll ? C_WARN : ACCENT, C_BG, 1);
-    if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
+    lock();
     int li = s_count - 1 - s_scroll; int y = sbTop + (rows - 1) * rowH;
     while (li >= 0 && y >= sbTop) {
         const char *ln = sb_line(li); const uint8_t *cl = sb_col(li);
@@ -539,7 +597,7 @@ static void draw_shell() {
         }
         li--;
     }
-    if (s_lock) xSemaphoreGive(s_lock);
+    unlock();
     int iy = top + H - inH; d.fillRect(0, iy, 240, inH, C_INBG);
     int icw = 6, icols = (228 - 12) / icw, from = s_cur_x > icols ? s_cur_x - icols : 0;
     char shown[SB_W]; int k = 0; for (int i = from; i < s_linelen && k < icols; i++, k++) shown[k] = s_mask ? '*' : s_line[i]; shown[k] = 0;
@@ -604,7 +662,7 @@ static void draw_shell_large() {
     d.setFont(&fonts::Font0); d.setTextSize(1, 2); d.setTextColor(s_scroll ? C_WARN : ACCENT, C_BG); d.setCursor(4, 1); d.print(st);
     d.fillRect(4 + (int)strlen(st) * 6, 0, W, hdrH, C_BG); d.fillRect(0, 0, 4, H, C_BG);
     s_big = true;
-    if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
+    lock();
     int li = s_count - 1 - s_scroll, yy = sbBot - rowH;
     while (li >= 0 && yy >= sbTop) {
         const char *ln = sb_line(li); const uint8_t *cl = sb_col(li);
@@ -618,7 +676,7 @@ static void draw_shell_large() {
         }
         li--;
     }
-    if (s_lock) xSemaphoreGive(s_lock);
+    unlock();
     if (yy >= sbTop) d.fillRect(4, sbTop, W - 4, yy + rowH - sbTop, C_BG);     // above the oldest line
     if (sbBot < H - inH) d.fillRect(4, sbBot, W - 4, H - inH - sbBot, C_BG);
     const int iy = H - inH, icols = (W - 24) / 8, from = s_cur_x > icols ? s_cur_x - icols : 0;
@@ -727,7 +785,7 @@ static void on_tick() { if (s_dirty) nucleo_app_request_draw(); }
 // (next field in the connect form, completion in the shell).
 static void ssh_tab() { on_key(NK_TAB, 0); }
 static void on_enter() {
-    s_en = !nucleo_i18n_is_it();   // follow the OS language (English floor for es/fr/de)
+    s_en = strcmp(nucleo_i18n_lang(), "it") != 0;   // follow the OS language (English floor for es/fr/de)
     s_state = ST_FORM; s_field = 0; s_status[0] = 0; s_dirty = true; s_zoom = 1; s_manual = false;
     s_auth = AUTH_PW; s_keyIdx = 0;
     s_linelen = s_cur_x = 0; s_curlen = 0; s_compIdx = -1;   // their APP_RAM buffers come back zeroed
@@ -737,7 +795,7 @@ static void on_enter() {
     // sees it). close_app() re-acquires the canvas and clears the flag on exit. Mirrors app_anima.
     nucleo_screen_release();
     nucleo_app_set_direct_draw(true);
-    scan_keys(); hist_load();
+    scan_keys(); hist_load(); last_load();
     nucleo_app_set_hint(s_en ? "arrows/Tab  </>auth/key  Enter go  Fn+H" : "frecce/Tab  </>auth  invio vai  Fn+H");
     nucleo_app_set_back_handler(back_handler);
     nucleo_app_set_typing_handler(typing_now);
@@ -746,9 +804,8 @@ static void on_enter() {
 }
 static void on_exit() {
     s_quit = true;
-    for (int i = 0; i < 220 && s_task; i++) vTaskDelay(pdMS_TO_TICKS(10));
-    if (s_task) { vTaskDelete(s_task); s_task = nullptr; }
-    if (s_in) { vStreamBufferDelete(s_in); s_in = nullptr; }
+    nssh_abort(true);
+    if (s_worker) { nucleo_cowork_stop(); s_worker = false; }   // back only when the session is over: nothing of it survives the app
     if (s_sb) { free(s_sb); s_sb = nullptr; }
     if (s_sbcol) { free(s_sbcol); s_sbcol = nullptr; }
     memset(s_pass, 0, sizeof s_pass); memset(s_passph, 0, sizeof s_passph);
@@ -756,7 +813,7 @@ static void on_exit() {
 }
 
 // Per-app working RAM: allocated (zeroed) before on_enter, freed after on_exit. All of it is UI-only
-// or touched by ssh_task, which on_exit stops/deletes before returning. s_host/s_user stay static on
+// or touched by ssh_job, whose worker on_exit ends before returning. s_host/s_user stay static on
 // purpose: the form keeps the last target across sessions.
 static const nucleo_app_ram_t APP_RAM[] = {
     { (void **)&s_hist,       HIST_MAX * SB_W },
@@ -767,14 +824,20 @@ static const nucleo_app_ram_t APP_RAM[] = {
     { (void **)&s_line,       SB_W },
     { (void **)&s_compPrefix, SB_W },
     { (void **)&s_status,     STATUS_W },
+    { (void **)&s_inq,        INQ },
     { nullptr, 0 } };
 
 extern "C" void nucleo_register_ssh(void) {
     static const nucleo_app_def_t app = {
         "ssh", "SSH", "Connect", "Terminale SSH nativo (modalita dedicata)",
         's', 0x2EE0, on_enter, on_key, on_tick, on_draw, on_exit,
+#ifdef NAP_MODULE
+        NX_SOLO,     // the store's network apps boot alone, with Wi-Fi up
+#else
         NX_NET_APP,  // declarative: dedicated RAM for the whole SSH session; framework restores on close
+#endif
         APP_RAM, draw_large
     };
     nucleo_app_register(&app);
 }
+#endif  // !CONFIG_NUCLEO_STORE_SSH || NAP_MODULE

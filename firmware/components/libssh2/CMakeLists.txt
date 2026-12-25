@@ -7,8 +7,12 @@ file(GLOB LIBSSH2_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/upstream/src/*.c")
 # keep mbedtls.c; drop the other crypto backends and platform-specific files
 list(FILTER LIBSSH2_SRCS EXCLUDE REGEX ".*/(openssl|libgcrypt|wincng|os400qc3|agent_win)\\.c$")
 
+# nap_shim.c: the transport (nucleo_tcp). nap_crypto_*.c: mbedTLS for the store module, empty in the firmware
+# (listed here so tools/native_build.py finds their compile flags).
+file(GLOB NAP_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/nap_*.c")
+
 idf_component_register(
-    SRCS ${LIBSSH2_SRCS}
+    SRCS ${LIBSSH2_SRCS} ${NAP_SRCS}
     INCLUDE_DIRS "upstream/include"
     PRIV_INCLUDE_DIRS "upstream/src" "."
     REQUIRES mbedtls lwip

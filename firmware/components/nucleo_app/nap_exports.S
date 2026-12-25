@@ -8,7 +8,7 @@ nap_abi_level:
     .word 11
     .global nap_exports_count
 nap_exports_count:
-    .word 363
+    .word 365
     .global nap_exports
 nap_exports:
     .word .Lnap_n0, THEME_ACC
@@ -247,133 +247,135 @@ nap_exports:
     .word .Lnap_n233, nucleo_app_set_poll_handler
     .word .Lnap_n234, nucleo_app_set_ptt_handler
     .word .Lnap_n235, nucleo_app_set_tab_handler
-    .word .Lnap_n236, nucleo_app_take_open_file
-    .word .Lnap_n237, nucleo_app_two_screens
-    .word .Lnap_n238, nucleo_audio_is_muted
-    .word .Lnap_n239, nucleo_audio_is_playing
-    .word .Lnap_n240, nucleo_audio_pcm_close
-    .word .Lnap_n241, nucleo_audio_pcm_open
-    .word .Lnap_n242, nucleo_audio_pcm_open_ex
-    .word .Lnap_n243, nucleo_audio_pcm_write
-    .word .Lnap_n244, nucleo_audio_play
-    .word .Lnap_n245, nucleo_audio_set_volume
-    .word .Lnap_n246, nucleo_audio_stop
-    .word .Lnap_n247, nucleo_audio_tone
-    .word .Lnap_n248, nucleo_audio_volume
-    .word .Lnap_n249, nucleo_ble_radio_present
-    .word .Lnap_n250, nucleo_cowork_run
-    .word .Lnap_n251, nucleo_cowork_stop
-    .word .Lnap_n252, nucleo_cowork_wait
-    .word .Lnap_n253, nucleo_exclusive_active
-    .word .Lnap_n254, nucleo_exclusive_exit
-    .word .Lnap_n255, nucleo_extdisp_hud_overlay
-    .word .Lnap_n256, nucleo_extdisp_internal_gfx
-    .word .Lnap_n257, nucleo_extdisp_screen_row
-    .word .Lnap_n258, nucleo_extdisp_screen_size
-    .word .Lnap_n259, nucleo_i18n_lang
-    .word .Lnap_n260, nucleo_imu_debug
-    .word .Lnap_n261, nucleo_imu_energy
-    .word .Lnap_n262, nucleo_imu_gravity_screen
-    .word .Lnap_n263, nucleo_imu_level
-    .word .Lnap_n264, nucleo_imu_motion
-    .word .Lnap_n265, nucleo_imu_present
-    .word .Lnap_n266, nucleo_imu_recenter
-    .word .Lnap_n267, nucleo_imu_sample
-    .word .Lnap_n268, nucleo_imu_steps
-    .word .Lnap_n269, nucleo_imu_steps_reset
-    .word .Lnap_n270, nucleo_imu_tilt
-    .word .Lnap_n271, nucleo_kbd_char_down
-    .word .Lnap_n272, nucleo_kbd_mods
-    .word .Lnap_n273, nucleo_kbd_read
-    .word .Lnap_n274, nucleo_llm_busy
-    .word .Lnap_n275, nucleo_llm_cancel
-    .word .Lnap_n276, nucleo_llm_config
-    .word .Lnap_n277, nucleo_llm_read
-    .word .Lnap_n278, nucleo_llm_start
-    .word .Lnap_n279, nucleo_llm_status
-    .word .Lnap_n280, nucleo_mic_close
-    .word .Lnap_n281, nucleo_mic_level
-    .word .Lnap_n282, nucleo_mic_open
-    .word .Lnap_n283, nucleo_mic_read
-    .word .Lnap_n284, nucleo_notify_emit
-    .word .Lnap_n285, nucleo_power_battery_pct
-    .word .Lnap_n286, nucleo_power_perf_begin
-    .word .Lnap_n287, nucleo_power_perf_end
-    .word .Lnap_n288, nucleo_prefs_save
-    .word .Lnap_n289, nucleo_rom_map
-    .word .Lnap_n290, nucleo_rom_unmap
-    .word .Lnap_n291, nucleo_secret_get
-    .word .Lnap_n292, nucleo_secret_set
-    .word .Lnap_n293, nucleo_setup_mode
-    .word .Lnap_n294, nucleo_surface_large
-    .word .Lnap_n295, nucleo_surface_large_ok
-    .word .Lnap_n296, nucleo_surface_set_large
-    .word .Lnap_n297, nucleo_tcp_close
-    .word .Lnap_n298, nucleo_tcp_connect
-    .word .Lnap_n299, nucleo_tcp_connect_tls
-    .word .Lnap_n300, nucleo_tcp_network_up
-    .word .Lnap_n301, nucleo_tcp_readable
-    .word .Lnap_n302, nucleo_tcp_recv
-    .word .Lnap_n303, nucleo_tcp_send
-    .word .Lnap_n304, nucleo_touch_add
-    .word .Lnap_n305, nucleo_touch_add_pad
-    .word .Lnap_n306, nucleo_touch_add_scroll
-    .word .Lnap_n307, nucleo_touch_clear
-    .word .Lnap_n308, nucleo_touch_commit
-    .word .Lnap_n309, nucleo_touch_last
-    .word .Lnap_n310, nucleo_touch_raw
-    .word .Lnap_n311, nucleo_touch_raw_read
-    .word .Lnap_n312, nucleo_tr
-    .word .Lnap_n313, nucleo_tr5
-    .word .Lnap_n314, nucleo_ui_is_adv
-    .word .Lnap_n315, nucleo_ui_panel_size
-    .word .Lnap_n316, nucleo_ui_read_row
-    .word .Lnap_n317, opendir
-    .word .Lnap_n318, pnet_channel
-    .word .Lnap_n319, pnet_name
-    .word .Lnap_n320, pnet_recv
-    .word .Lnap_n321, pnet_send
-    .word .Lnap_n322, pnet_start
-    .word .Lnap_n323, pnet_stop
-    .word .Lnap_n324, powf
-    .word .Lnap_n325, qsort
-    .word .Lnap_n326, readdir
-    .word .Lnap_n327, realloc
-    .word .Lnap_n328, remove
-    .word .Lnap_n329, rename
-    .word .Lnap_n330, rewind
-    .word .Lnap_n331, roundf
-    .word .Lnap_n332, setjmp
-    .word .Lnap_n333, sinf
-    .word .Lnap_n334, snprintf
-    .word .Lnap_n335, sqrtf
-    .word .Lnap_n336, sscanf
-    .word .Lnap_n337, stat
-    .word .Lnap_n338, strcasecmp
-    .word .Lnap_n339, strcasestr
-    .word .Lnap_n340, strcat
-    .word .Lnap_n341, strchr
-    .word .Lnap_n342, strcmp
-    .word .Lnap_n343, strcpy
-    .word .Lnap_n344, strlen
-    .word .Lnap_n345, strncasecmp
-    .word .Lnap_n346, strncat
-    .word .Lnap_n347, strncmp
-    .word .Lnap_n348, strncpy
-    .word .Lnap_n349, strrchr
-    .word .Lnap_n350, strstr
-    .word .Lnap_n351, strtof
-    .word .Lnap_n352, strtol
-    .word .Lnap_n353, strtoul
-    .word .Lnap_n354, tanf
-    .word .Lnap_n355, time
-    .word .Lnap_n356, tinfl_decompress
-    .word .Lnap_n357, tolower
-    .word .Lnap_n358, toupper
-    .word .Lnap_n359, unlink
-    .word .Lnap_n360, vTaskDelay
-    .word .Lnap_n361, vfprintf
-    .word .Lnap_n362, vsnprintf
+    .word .Lnap_n236, nucleo_app_set_typing_handler
+    .word .Lnap_n237, nucleo_app_take_open_file
+    .word .Lnap_n238, nucleo_app_two_screens
+    .word .Lnap_n239, nucleo_audio_is_muted
+    .word .Lnap_n240, nucleo_audio_is_playing
+    .word .Lnap_n241, nucleo_audio_pcm_close
+    .word .Lnap_n242, nucleo_audio_pcm_open
+    .word .Lnap_n243, nucleo_audio_pcm_open_ex
+    .word .Lnap_n244, nucleo_audio_pcm_write
+    .word .Lnap_n245, nucleo_audio_play
+    .word .Lnap_n246, nucleo_audio_set_volume
+    .word .Lnap_n247, nucleo_audio_stop
+    .word .Lnap_n248, nucleo_audio_tone
+    .word .Lnap_n249, nucleo_audio_volume
+    .word .Lnap_n250, nucleo_ble_radio_present
+    .word .Lnap_n251, nucleo_cowork_run
+    .word .Lnap_n252, nucleo_cowork_stack
+    .word .Lnap_n253, nucleo_cowork_stop
+    .word .Lnap_n254, nucleo_cowork_wait
+    .word .Lnap_n255, nucleo_exclusive_active
+    .word .Lnap_n256, nucleo_exclusive_exit
+    .word .Lnap_n257, nucleo_extdisp_hud_overlay
+    .word .Lnap_n258, nucleo_extdisp_internal_gfx
+    .word .Lnap_n259, nucleo_extdisp_screen_row
+    .word .Lnap_n260, nucleo_extdisp_screen_size
+    .word .Lnap_n261, nucleo_i18n_lang
+    .word .Lnap_n262, nucleo_imu_debug
+    .word .Lnap_n263, nucleo_imu_energy
+    .word .Lnap_n264, nucleo_imu_gravity_screen
+    .word .Lnap_n265, nucleo_imu_level
+    .word .Lnap_n266, nucleo_imu_motion
+    .word .Lnap_n267, nucleo_imu_present
+    .word .Lnap_n268, nucleo_imu_recenter
+    .word .Lnap_n269, nucleo_imu_sample
+    .word .Lnap_n270, nucleo_imu_steps
+    .word .Lnap_n271, nucleo_imu_steps_reset
+    .word .Lnap_n272, nucleo_imu_tilt
+    .word .Lnap_n273, nucleo_kbd_char_down
+    .word .Lnap_n274, nucleo_kbd_mods
+    .word .Lnap_n275, nucleo_kbd_read
+    .word .Lnap_n276, nucleo_llm_busy
+    .word .Lnap_n277, nucleo_llm_cancel
+    .word .Lnap_n278, nucleo_llm_config
+    .word .Lnap_n279, nucleo_llm_read
+    .word .Lnap_n280, nucleo_llm_start
+    .word .Lnap_n281, nucleo_llm_status
+    .word .Lnap_n282, nucleo_mic_close
+    .word .Lnap_n283, nucleo_mic_level
+    .word .Lnap_n284, nucleo_mic_open
+    .word .Lnap_n285, nucleo_mic_read
+    .word .Lnap_n286, nucleo_notify_emit
+    .word .Lnap_n287, nucleo_power_battery_pct
+    .word .Lnap_n288, nucleo_power_perf_begin
+    .word .Lnap_n289, nucleo_power_perf_end
+    .word .Lnap_n290, nucleo_prefs_save
+    .word .Lnap_n291, nucleo_rom_map
+    .word .Lnap_n292, nucleo_rom_unmap
+    .word .Lnap_n293, nucleo_secret_get
+    .word .Lnap_n294, nucleo_secret_set
+    .word .Lnap_n295, nucleo_setup_mode
+    .word .Lnap_n296, nucleo_surface_large
+    .word .Lnap_n297, nucleo_surface_large_ok
+    .word .Lnap_n298, nucleo_surface_set_large
+    .word .Lnap_n299, nucleo_tcp_close
+    .word .Lnap_n300, nucleo_tcp_connect
+    .word .Lnap_n301, nucleo_tcp_connect_tls
+    .word .Lnap_n302, nucleo_tcp_network_up
+    .word .Lnap_n303, nucleo_tcp_readable
+    .word .Lnap_n304, nucleo_tcp_recv
+    .word .Lnap_n305, nucleo_tcp_send
+    .word .Lnap_n306, nucleo_touch_add
+    .word .Lnap_n307, nucleo_touch_add_pad
+    .word .Lnap_n308, nucleo_touch_add_scroll
+    .word .Lnap_n309, nucleo_touch_clear
+    .word .Lnap_n310, nucleo_touch_commit
+    .word .Lnap_n311, nucleo_touch_last
+    .word .Lnap_n312, nucleo_touch_raw
+    .word .Lnap_n313, nucleo_touch_raw_read
+    .word .Lnap_n314, nucleo_tr
+    .word .Lnap_n315, nucleo_tr5
+    .word .Lnap_n316, nucleo_ui_is_adv
+    .word .Lnap_n317, nucleo_ui_panel_size
+    .word .Lnap_n318, nucleo_ui_read_row
+    .word .Lnap_n319, opendir
+    .word .Lnap_n320, pnet_channel
+    .word .Lnap_n321, pnet_name
+    .word .Lnap_n322, pnet_recv
+    .word .Lnap_n323, pnet_send
+    .word .Lnap_n324, pnet_start
+    .word .Lnap_n325, pnet_stop
+    .word .Lnap_n326, powf
+    .word .Lnap_n327, qsort
+    .word .Lnap_n328, readdir
+    .word .Lnap_n329, realloc
+    .word .Lnap_n330, remove
+    .word .Lnap_n331, rename
+    .word .Lnap_n332, rewind
+    .word .Lnap_n333, roundf
+    .word .Lnap_n334, setjmp
+    .word .Lnap_n335, sinf
+    .word .Lnap_n336, snprintf
+    .word .Lnap_n337, sqrtf
+    .word .Lnap_n338, sscanf
+    .word .Lnap_n339, stat
+    .word .Lnap_n340, strcasecmp
+    .word .Lnap_n341, strcasestr
+    .word .Lnap_n342, strcat
+    .word .Lnap_n343, strchr
+    .word .Lnap_n344, strcmp
+    .word .Lnap_n345, strcpy
+    .word .Lnap_n346, strlen
+    .word .Lnap_n347, strncasecmp
+    .word .Lnap_n348, strncat
+    .word .Lnap_n349, strncmp
+    .word .Lnap_n350, strncpy
+    .word .Lnap_n351, strrchr
+    .word .Lnap_n352, strstr
+    .word .Lnap_n353, strtof
+    .word .Lnap_n354, strtol
+    .word .Lnap_n355, strtoul
+    .word .Lnap_n356, tanf
+    .word .Lnap_n357, time
+    .word .Lnap_n358, tinfl_decompress
+    .word .Lnap_n359, tolower
+    .word .Lnap_n360, toupper
+    .word .Lnap_n361, unlink
+    .word .Lnap_n362, vTaskDelay
+    .word .Lnap_n363, vfprintf
+    .word .Lnap_n364, vsnprintf
 
     .section .rodata.nap_export_names, "aMS", @progbits, 1
 .Lnap_n0: .asciz "THEME_ACC"
@@ -612,130 +614,132 @@ nap_exports:
 .Lnap_n233: .asciz "nucleo_app_set_poll_handler"
 .Lnap_n234: .asciz "nucleo_app_set_ptt_handler"
 .Lnap_n235: .asciz "nucleo_app_set_tab_handler"
-.Lnap_n236: .asciz "nucleo_app_take_open_file"
-.Lnap_n237: .asciz "nucleo_app_two_screens"
-.Lnap_n238: .asciz "nucleo_audio_is_muted"
-.Lnap_n239: .asciz "nucleo_audio_is_playing"
-.Lnap_n240: .asciz "nucleo_audio_pcm_close"
-.Lnap_n241: .asciz "nucleo_audio_pcm_open"
-.Lnap_n242: .asciz "nucleo_audio_pcm_open_ex"
-.Lnap_n243: .asciz "nucleo_audio_pcm_write"
-.Lnap_n244: .asciz "nucleo_audio_play"
-.Lnap_n245: .asciz "nucleo_audio_set_volume"
-.Lnap_n246: .asciz "nucleo_audio_stop"
-.Lnap_n247: .asciz "nucleo_audio_tone"
-.Lnap_n248: .asciz "nucleo_audio_volume"
-.Lnap_n249: .asciz "nucleo_ble_radio_present"
-.Lnap_n250: .asciz "nucleo_cowork_run"
-.Lnap_n251: .asciz "nucleo_cowork_stop"
-.Lnap_n252: .asciz "nucleo_cowork_wait"
-.Lnap_n253: .asciz "nucleo_exclusive_active"
-.Lnap_n254: .asciz "nucleo_exclusive_exit"
-.Lnap_n255: .asciz "nucleo_extdisp_hud_overlay"
-.Lnap_n256: .asciz "nucleo_extdisp_internal_gfx"
-.Lnap_n257: .asciz "nucleo_extdisp_screen_row"
-.Lnap_n258: .asciz "nucleo_extdisp_screen_size"
-.Lnap_n259: .asciz "nucleo_i18n_lang"
-.Lnap_n260: .asciz "nucleo_imu_debug"
-.Lnap_n261: .asciz "nucleo_imu_energy"
-.Lnap_n262: .asciz "nucleo_imu_gravity_screen"
-.Lnap_n263: .asciz "nucleo_imu_level"
-.Lnap_n264: .asciz "nucleo_imu_motion"
-.Lnap_n265: .asciz "nucleo_imu_present"
-.Lnap_n266: .asciz "nucleo_imu_recenter"
-.Lnap_n267: .asciz "nucleo_imu_sample"
-.Lnap_n268: .asciz "nucleo_imu_steps"
-.Lnap_n269: .asciz "nucleo_imu_steps_reset"
-.Lnap_n270: .asciz "nucleo_imu_tilt"
-.Lnap_n271: .asciz "nucleo_kbd_char_down"
-.Lnap_n272: .asciz "nucleo_kbd_mods"
-.Lnap_n273: .asciz "nucleo_kbd_read"
-.Lnap_n274: .asciz "nucleo_llm_busy"
-.Lnap_n275: .asciz "nucleo_llm_cancel"
-.Lnap_n276: .asciz "nucleo_llm_config"
-.Lnap_n277: .asciz "nucleo_llm_read"
-.Lnap_n278: .asciz "nucleo_llm_start"
-.Lnap_n279: .asciz "nucleo_llm_status"
-.Lnap_n280: .asciz "nucleo_mic_close"
-.Lnap_n281: .asciz "nucleo_mic_level"
-.Lnap_n282: .asciz "nucleo_mic_open"
-.Lnap_n283: .asciz "nucleo_mic_read"
-.Lnap_n284: .asciz "nucleo_notify_emit"
-.Lnap_n285: .asciz "nucleo_power_battery_pct"
-.Lnap_n286: .asciz "nucleo_power_perf_begin"
-.Lnap_n287: .asciz "nucleo_power_perf_end"
-.Lnap_n288: .asciz "nucleo_prefs_save"
-.Lnap_n289: .asciz "nucleo_rom_map"
-.Lnap_n290: .asciz "nucleo_rom_unmap"
-.Lnap_n291: .asciz "nucleo_secret_get"
-.Lnap_n292: .asciz "nucleo_secret_set"
-.Lnap_n293: .asciz "nucleo_setup_mode"
-.Lnap_n294: .asciz "nucleo_surface_large"
-.Lnap_n295: .asciz "nucleo_surface_large_ok"
-.Lnap_n296: .asciz "nucleo_surface_set_large"
-.Lnap_n297: .asciz "nucleo_tcp_close"
-.Lnap_n298: .asciz "nucleo_tcp_connect"
-.Lnap_n299: .asciz "nucleo_tcp_connect_tls"
-.Lnap_n300: .asciz "nucleo_tcp_network_up"
-.Lnap_n301: .asciz "nucleo_tcp_readable"
-.Lnap_n302: .asciz "nucleo_tcp_recv"
-.Lnap_n303: .asciz "nucleo_tcp_send"
-.Lnap_n304: .asciz "nucleo_touch_add"
-.Lnap_n305: .asciz "nucleo_touch_add_pad"
-.Lnap_n306: .asciz "nucleo_touch_add_scroll"
-.Lnap_n307: .asciz "nucleo_touch_clear"
-.Lnap_n308: .asciz "nucleo_touch_commit"
-.Lnap_n309: .asciz "nucleo_touch_last"
-.Lnap_n310: .asciz "nucleo_touch_raw"
-.Lnap_n311: .asciz "nucleo_touch_raw_read"
-.Lnap_n312: .asciz "nucleo_tr"
-.Lnap_n313: .asciz "nucleo_tr5"
-.Lnap_n314: .asciz "nucleo_ui_is_adv"
-.Lnap_n315: .asciz "nucleo_ui_panel_size"
-.Lnap_n316: .asciz "nucleo_ui_read_row"
-.Lnap_n317: .asciz "opendir"
-.Lnap_n318: .asciz "pnet_channel"
-.Lnap_n319: .asciz "pnet_name"
-.Lnap_n320: .asciz "pnet_recv"
-.Lnap_n321: .asciz "pnet_send"
-.Lnap_n322: .asciz "pnet_start"
-.Lnap_n323: .asciz "pnet_stop"
-.Lnap_n324: .asciz "powf"
-.Lnap_n325: .asciz "qsort"
-.Lnap_n326: .asciz "readdir"
-.Lnap_n327: .asciz "realloc"
-.Lnap_n328: .asciz "remove"
-.Lnap_n329: .asciz "rename"
-.Lnap_n330: .asciz "rewind"
-.Lnap_n331: .asciz "roundf"
-.Lnap_n332: .asciz "setjmp"
-.Lnap_n333: .asciz "sinf"
-.Lnap_n334: .asciz "snprintf"
-.Lnap_n335: .asciz "sqrtf"
-.Lnap_n336: .asciz "sscanf"
-.Lnap_n337: .asciz "stat"
-.Lnap_n338: .asciz "strcasecmp"
-.Lnap_n339: .asciz "strcasestr"
-.Lnap_n340: .asciz "strcat"
-.Lnap_n341: .asciz "strchr"
-.Lnap_n342: .asciz "strcmp"
-.Lnap_n343: .asciz "strcpy"
-.Lnap_n344: .asciz "strlen"
-.Lnap_n345: .asciz "strncasecmp"
-.Lnap_n346: .asciz "strncat"
-.Lnap_n347: .asciz "strncmp"
-.Lnap_n348: .asciz "strncpy"
-.Lnap_n349: .asciz "strrchr"
-.Lnap_n350: .asciz "strstr"
-.Lnap_n351: .asciz "strtof"
-.Lnap_n352: .asciz "strtol"
-.Lnap_n353: .asciz "strtoul"
-.Lnap_n354: .asciz "tanf"
-.Lnap_n355: .asciz "time"
-.Lnap_n356: .asciz "tinfl_decompress"
-.Lnap_n357: .asciz "tolower"
-.Lnap_n358: .asciz "toupper"
-.Lnap_n359: .asciz "unlink"
-.Lnap_n360: .asciz "vTaskDelay"
-.Lnap_n361: .asciz "vfprintf"
-.Lnap_n362: .asciz "vsnprintf"
+.Lnap_n236: .asciz "nucleo_app_set_typing_handler"
+.Lnap_n237: .asciz "nucleo_app_take_open_file"
+.Lnap_n238: .asciz "nucleo_app_two_screens"
+.Lnap_n239: .asciz "nucleo_audio_is_muted"
+.Lnap_n240: .asciz "nucleo_audio_is_playing"
+.Lnap_n241: .asciz "nucleo_audio_pcm_close"
+.Lnap_n242: .asciz "nucleo_audio_pcm_open"
+.Lnap_n243: .asciz "nucleo_audio_pcm_open_ex"
+.Lnap_n244: .asciz "nucleo_audio_pcm_write"
+.Lnap_n245: .asciz "nucleo_audio_play"
+.Lnap_n246: .asciz "nucleo_audio_set_volume"
+.Lnap_n247: .asciz "nucleo_audio_stop"
+.Lnap_n248: .asciz "nucleo_audio_tone"
+.Lnap_n249: .asciz "nucleo_audio_volume"
+.Lnap_n250: .asciz "nucleo_ble_radio_present"
+.Lnap_n251: .asciz "nucleo_cowork_run"
+.Lnap_n252: .asciz "nucleo_cowork_stack"
+.Lnap_n253: .asciz "nucleo_cowork_stop"
+.Lnap_n254: .asciz "nucleo_cowork_wait"
+.Lnap_n255: .asciz "nucleo_exclusive_active"
+.Lnap_n256: .asciz "nucleo_exclusive_exit"
+.Lnap_n257: .asciz "nucleo_extdisp_hud_overlay"
+.Lnap_n258: .asciz "nucleo_extdisp_internal_gfx"
+.Lnap_n259: .asciz "nucleo_extdisp_screen_row"
+.Lnap_n260: .asciz "nucleo_extdisp_screen_size"
+.Lnap_n261: .asciz "nucleo_i18n_lang"
+.Lnap_n262: .asciz "nucleo_imu_debug"
+.Lnap_n263: .asciz "nucleo_imu_energy"
+.Lnap_n264: .asciz "nucleo_imu_gravity_screen"
+.Lnap_n265: .asciz "nucleo_imu_level"
+.Lnap_n266: .asciz "nucleo_imu_motion"
+.Lnap_n267: .asciz "nucleo_imu_present"
+.Lnap_n268: .asciz "nucleo_imu_recenter"
+.Lnap_n269: .asciz "nucleo_imu_sample"
+.Lnap_n270: .asciz "nucleo_imu_steps"
+.Lnap_n271: .asciz "nucleo_imu_steps_reset"
+.Lnap_n272: .asciz "nucleo_imu_tilt"
+.Lnap_n273: .asciz "nucleo_kbd_char_down"
+.Lnap_n274: .asciz "nucleo_kbd_mods"
+.Lnap_n275: .asciz "nucleo_kbd_read"
+.Lnap_n276: .asciz "nucleo_llm_busy"
+.Lnap_n277: .asciz "nucleo_llm_cancel"
+.Lnap_n278: .asciz "nucleo_llm_config"
+.Lnap_n279: .asciz "nucleo_llm_read"
+.Lnap_n280: .asciz "nucleo_llm_start"
+.Lnap_n281: .asciz "nucleo_llm_status"
+.Lnap_n282: .asciz "nucleo_mic_close"
+.Lnap_n283: .asciz "nucleo_mic_level"
+.Lnap_n284: .asciz "nucleo_mic_open"
+.Lnap_n285: .asciz "nucleo_mic_read"
+.Lnap_n286: .asciz "nucleo_notify_emit"
+.Lnap_n287: .asciz "nucleo_power_battery_pct"
+.Lnap_n288: .asciz "nucleo_power_perf_begin"
+.Lnap_n289: .asciz "nucleo_power_perf_end"
+.Lnap_n290: .asciz "nucleo_prefs_save"
+.Lnap_n291: .asciz "nucleo_rom_map"
+.Lnap_n292: .asciz "nucleo_rom_unmap"
+.Lnap_n293: .asciz "nucleo_secret_get"
+.Lnap_n294: .asciz "nucleo_secret_set"
+.Lnap_n295: .asciz "nucleo_setup_mode"
+.Lnap_n296: .asciz "nucleo_surface_large"
+.Lnap_n297: .asciz "nucleo_surface_large_ok"
+.Lnap_n298: .asciz "nucleo_surface_set_large"
+.Lnap_n299: .asciz "nucleo_tcp_close"
+.Lnap_n300: .asciz "nucleo_tcp_connect"
+.Lnap_n301: .asciz "nucleo_tcp_connect_tls"
+.Lnap_n302: .asciz "nucleo_tcp_network_up"
+.Lnap_n303: .asciz "nucleo_tcp_readable"
+.Lnap_n304: .asciz "nucleo_tcp_recv"
+.Lnap_n305: .asciz "nucleo_tcp_send"
+.Lnap_n306: .asciz "nucleo_touch_add"
+.Lnap_n307: .asciz "nucleo_touch_add_pad"
+.Lnap_n308: .asciz "nucleo_touch_add_scroll"
+.Lnap_n309: .asciz "nucleo_touch_clear"
+.Lnap_n310: .asciz "nucleo_touch_commit"
+.Lnap_n311: .asciz "nucleo_touch_last"
+.Lnap_n312: .asciz "nucleo_touch_raw"
+.Lnap_n313: .asciz "nucleo_touch_raw_read"
+.Lnap_n314: .asciz "nucleo_tr"
+.Lnap_n315: .asciz "nucleo_tr5"
+.Lnap_n316: .asciz "nucleo_ui_is_adv"
+.Lnap_n317: .asciz "nucleo_ui_panel_size"
+.Lnap_n318: .asciz "nucleo_ui_read_row"
+.Lnap_n319: .asciz "opendir"
+.Lnap_n320: .asciz "pnet_channel"
+.Lnap_n321: .asciz "pnet_name"
+.Lnap_n322: .asciz "pnet_recv"
+.Lnap_n323: .asciz "pnet_send"
+.Lnap_n324: .asciz "pnet_start"
+.Lnap_n325: .asciz "pnet_stop"
+.Lnap_n326: .asciz "powf"
+.Lnap_n327: .asciz "qsort"
+.Lnap_n328: .asciz "readdir"
+.Lnap_n329: .asciz "realloc"
+.Lnap_n330: .asciz "remove"
+.Lnap_n331: .asciz "rename"
+.Lnap_n332: .asciz "rewind"
+.Lnap_n333: .asciz "roundf"
+.Lnap_n334: .asciz "setjmp"
+.Lnap_n335: .asciz "sinf"
+.Lnap_n336: .asciz "snprintf"
+.Lnap_n337: .asciz "sqrtf"
+.Lnap_n338: .asciz "sscanf"
+.Lnap_n339: .asciz "stat"
+.Lnap_n340: .asciz "strcasecmp"
+.Lnap_n341: .asciz "strcasestr"
+.Lnap_n342: .asciz "strcat"
+.Lnap_n343: .asciz "strchr"
+.Lnap_n344: .asciz "strcmp"
+.Lnap_n345: .asciz "strcpy"
+.Lnap_n346: .asciz "strlen"
+.Lnap_n347: .asciz "strncasecmp"
+.Lnap_n348: .asciz "strncat"
+.Lnap_n349: .asciz "strncmp"
+.Lnap_n350: .asciz "strncpy"
+.Lnap_n351: .asciz "strrchr"
+.Lnap_n352: .asciz "strstr"
+.Lnap_n353: .asciz "strtof"
+.Lnap_n354: .asciz "strtol"
+.Lnap_n355: .asciz "strtoul"
+.Lnap_n356: .asciz "tanf"
+.Lnap_n357: .asciz "time"
+.Lnap_n358: .asciz "tinfl_decompress"
+.Lnap_n359: .asciz "tolower"
+.Lnap_n360: .asciz "toupper"
+.Lnap_n361: .asciz "unlink"
+.Lnap_n362: .asciz "vTaskDelay"
+.Lnap_n363: .asciz "vfprintf"
+.Lnap_n364: .asciz "vsnprintf"

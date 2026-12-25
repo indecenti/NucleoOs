@@ -75,7 +75,9 @@ The rules that keep an installed app working across OS updates:
    WebSocket + Opus over `wss://`).
    Level 11 = level 10 + what the timers and the measuring tools use: `app_ui_tabs`, `app_ui_list_key`, `app_ui_step`,
    `app_ui_frame_due`, `lg::setting`, the big-digit font (`Font7`), the IMU level and step counter (`nucleo_imu_level` /
-   `_steps` / `_steps_reset` / `_debug`), `nucleo_notify_emit` and the language (`nucleo_tr`, `nucleo_i18n_lang`).
+   `_steps` / `_steps_reset` / `_debug`), `nucleo_notify_emit` and the language (`nucleo_tr`, `nucleo_i18n_lang`); and
+   what SSH uses: `nucleo_app_set_typing_handler` and `nucleo_cowork_stack` (4 to 20 KB for the helper task's stack,
+   set before `nucleo_cowork_start`, back to the default when it stops).
 
 Not in v1, on purpose: the web server (`httpd_*`: a module's handlers would outlive it, and the web OS's
 catch-all route is registered last, so a late endpoint is never reached), task creation, raw radio, OTA,
@@ -303,8 +305,20 @@ it offers the Store (`only_in_store` in `app_anima.cpp`).
 | Protractor (`goniometer`) | 16 KB (12 KB, 0.3 KB RAM) | `CONFIG_NUCLEO_STORE_GONIOMETER` |
 | Pedometer (`pedometer`) | 12 KB (9 KB, 0.2 KB RAM) | `CONFIG_NUCLEO_STORE_PEDOMETER` |
 | PixelFix (`pixel-fix`) | 12 KB (8 KB, 0.2 KB RAM) | `CONFIG_NUCLEO_STORE_PIXELFIX` |
+| SSH (`ssh`) | 257 KB (183 KB, 1.6 KB RAM) | `CONFIG_NUCLEO_STORE_SSH` |
 
-Together they leave about 38 KB out of the image.
+The first six leave about 38 KB out of the image, SSH another 88 KB.
+
+**SSH** (Solo, permission `net`) is the one that brings a library: `components/libssh2` is compiled into the module with
+`NAP_MODULE`. A module has no sockets, no FreeRTOS and no mbedTLS, so there:
+- `nap_shim.c` carries libssh2's `send`/`recv`/`select` over `nucleo_tcp`, and the session runs on `nucleo_cowork`;
+- `nap_crypto_*.c` compile the few mbedTLS sources the protocol needs from the ESP-IDF tree, in software, with
+  `nap_mbedtls_config.h`. Random numbers come from `esp_random()`, as everywhere in the firmware with Wi-Fi on;
+- `upstream/src/mbedtls.c` has three fixes marked `NucleoOS`: without them no login with an RSA key could work.
+
+`npm run ssh:test` builds exactly those sources on the PC (WSL, address and UB sanitizers) and logs in to a real OpenSSH
+server with every key exchange, host key, cipher and private key format the app offers. Run it after touching any of them.
+Private keys go in `/data/ssh/keys`: RSA in PEM format, or ECDSA with its `.pub` beside it. Ed25519 is not supported.
 
 ## Apps that exist only in the store
 

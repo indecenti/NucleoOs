@@ -705,8 +705,10 @@ gen_publickey_from_rsa(LIBSSH2_SESSION *session,
     unsigned char *key;
     unsigned char *p;
 
-    e_bytes = (uint32_t)mbedtls_mpi_size(&rsa->MBEDTLS_PRIVATE(E));
-    n_bytes = (uint32_t)mbedtls_mpi_size(&rsa->MBEDTLS_PRIVATE(N));
+    /* NucleoOS: an SSH mpint is signed, so a number whose top bit is set (every
+       RSA modulus) needs a zero byte before it; upstream left it out. */
+    e_bytes = (uint32_t)(mbedtls_mpi_bitlen(&rsa->MBEDTLS_PRIVATE(E)) / 8 + 1);
+    n_bytes = (uint32_t)(mbedtls_mpi_bitlen(&rsa->MBEDTLS_PRIVATE(N)) / 8 + 1);
 
     /* Key form is "ssh-rsa" + e + n. */
     len = 4 + 7 + 4 + e_bytes + 4 + n_bytes;
@@ -727,10 +729,12 @@ gen_publickey_from_rsa(LIBSSH2_SESSION *session,
     _libssh2_htonu32(p, e_bytes);
     p += 4;
     mbedtls_mpi_write_binary(&rsa->MBEDTLS_PRIVATE(E), p, e_bytes);
+    p += e_bytes;   /* NucleoOS: missing upstream, the modulus overwrote the exponent */
 
     _libssh2_htonu32(p, n_bytes);
     p += 4;
     mbedtls_mpi_write_binary(&rsa->MBEDTLS_PRIVATE(N), p, n_bytes);
+    p += n_bytes;   /* NucleoOS: upstream cut the modulus off the key */
 
     *keylen = (size_t)(p - key);
     return key;
@@ -746,7 +750,7 @@ _libssh2_mbedtls_pub_priv_key(LIBSSH2_SESSION *session,
 {
     unsigned char *key = NULL, *mth = NULL;
     size_t keylen = 0, mthlen = 0;
-    int ret;
+    int ret = 0;   /* NucleoOS: upstream never set it, so an RSA key login failed or not by chance */
     mbedtls_rsa_context *rsa;
 
     if(mbedtls_pk_get_type(pkey) != MBEDTLS_PK_RSA) {
@@ -812,7 +816,8 @@ _libssh2_mbedtls_pub_priv_keyfile(LIBSSH2_SESSION *session,
     if(ret) {
         mbedtls_strerror(ret, (char *)buf, sizeof(buf));
         mbedtls_pk_free(&pkey);
-        return _libssh2_error(session, LIBSSH2_ERROR_FILE, buf);
+        return _libssh2_error_flags(session, LIBSSH2_ERROR_FILE, buf,
+                                    LIBSSH2_ERR_FLAG_DUP);   /* NucleoOS: buf is on this stack */
     }
 
     ret = _libssh2_mbedtls_pub_priv_key(session, method, method_len,
@@ -870,7 +875,8 @@ _libssh2_mbedtls_pub_priv_keyfilememory(LIBSSH2_SESSION *session,
     if(ret) {
         mbedtls_strerror(ret, (char *)buf, sizeof(buf));
         mbedtls_pk_free(&pkey);
-        return _libssh2_error(session, LIBSSH2_ERROR_FILE, buf);
+        return _libssh2_error_flags(session, LIBSSH2_ERROR_FILE, buf,
+                                    LIBSSH2_ERR_FLAG_DUP);   /* NucleoOS: buf is on this stack */
     }
 
     ret = _libssh2_mbedtls_pub_priv_key(session, method, method_len,
