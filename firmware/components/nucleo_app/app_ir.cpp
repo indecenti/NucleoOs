@@ -16,6 +16,8 @@
 #include "app_ui.h"   // shared Wear-OS focused-row list + type-to-jump
 #include "app_large.h"   // two screens: catalog list + button grid on the panel, Cardputer as companion
 #include "nucleo_touch.h"
+#include "nucleo_theme.h"   // THEME_*: the chrome follows the live theme
+#include "nucleo_i18n.h"    // TR5: every string follows the system language
 #include <M5GFX.h>
 #include "nucleo_ir.h"
 #include "nucleo_ir_proto.h"
@@ -33,8 +35,14 @@
 #define UDATA_PATH  NUCLEO_SD_MOUNT "/data/ir/userdata.json"
 
 // ---- palette (RGB565) ----
-static const unsigned short BG = 0x0841, FG = 0xFFFF, MUTED = 0x8C71, LINE = 0x2945,
-                            ACC = 0x2EDA, PWR = 0xF9A6, GRN = 0x8FF3, STAR = 0xFE60, INK = 0x0000;
+#define BG    THEME_BG
+#define FG    THEME_FG
+#define MUTED THEME_MUTED
+#define LINE  THEME_LINE
+#define INK   THEME_INK
+#define ACC   THEME_ACC
+static const unsigned short GRN = 0x8FF3, STAR = 0xFE60;   // status colours: sent / yes, a starred key
+static const unsigned short PWR = 0xF9A6;   // the red of a power key: content, the same in every theme
 
 // ---- model ----
 // Remotes + TV-power codes are NOT loaded into RAM: they're read on demand from the packed SD
@@ -86,7 +94,22 @@ static int s_regcount[NREGION];   // tvpower codes per region (precomputed once 
 
 enum { V_REM = 0, V_TVB, V_FIND, V_FAV };   // tab order (s_view)
 #define NTABS 4
-static const char *const TABS[NTABS] = { "REMOTES", "TV-B", "FIND", "FAVS" };
+static const char *tab_name(int i) {
+    switch (i) {
+        case V_REM:  return TR5("Comandi", "Remotes", "Mandos", "Codes", "Geraete");
+        case V_TVB:  return TR5("Spegni", "TV off", "Apagar", "Eteindre", "TV aus");
+        case V_FIND: return TR5("Trova", "Find", "Buscar", "Trouver", "Suche");
+        default:     return TR5("Preferiti", "Starred", "Favoritos", "Favoris", "Favoriten");
+    }
+}
+static void redraw(void);   // the key line for the current view, then a repaint
+// Words both screens say.
+static const char *t_all_off(void)  { return TR5("Spengo tutto", "Turning off", "Apagando", "J'eteins tout", "Schalte aus"); }
+static const char *t_is_off(void)   { return TR5("TV spenta?", "TV off?", "TV apagada?", "TV eteinte?", "TV aus?"); }
+static const char *t_no_cat(void)   { return TR5("Catalogo assente", "No catalog", "Sin catalogo", "Pas de catalogue", "Kein Katalog"); }
+static const char *t_no_cat2(void)  { return TR5("Manca /system/ir/presets.bin", "/system/ir/presets.bin is missing", "Falta /system/ir/presets.bin", "Manque /system/ir/presets.bin", "/system/ir/presets.bin fehlt"); }
+static const char *t_no_fav(void)   { return TR5("Nessun preferito", "Nothing starred", "Sin favoritos", "Aucun favori", "Keine Favoriten"); }
+static const char *t_no_fav2(void)  { return TR5("Metti la stella nell'app web IR", "Star a key in the web app IR", "Marca una tecla en la app web IR", "Ajoute l'etoile dans l'app web IR", "Stern in der Web-App IR setzen"); }
 
 // ---- Auto-Find: guided universal-remote identification (the flagship) -----------------------
 // Walks the TV-power codes one UNIQUE code at a time, firing each and asking the operator "did it
@@ -300,13 +323,18 @@ static unsigned short btn_color(int i, void *) {
 }
 static const char *fav_label(int i, void *) {
     s_rowbuf[0] = 0;
-    if (i >= 0 && i < s_nfav) snprintf(s_rowbuf, sizeof s_rowbuf, "\x05 %s", s_fav[i].label);
+    if (i >= 0 && i < s_nfav) snprintf(s_rowbuf, sizeof s_rowbuf, "%s", s_fav[i].label);
     return s_rowbuf;
 }
 static unsigned short fav_color(int, void *) { return STAR; }
 static const char *region_label(int i, void *) {
-    static const char *const UP[NREGION] = { "ALL", "US", "EU", "ASIA" };
-    return (i >= 0 && i < NREGION) ? UP[i] : "";
+    switch (i) {
+        case 0:  return TR5("Tutte", "All", "Todas", "Toutes", "Alle");
+        case 1:  return "USA";
+        case 2:  return TR5("Europa", "Europe", "Europa", "Europe", "Europa");
+        case 3:  return TR5("Asia", "Asia", "Asia", "Asie", "Asien");
+        default: return "";
+    }
 }
 static const char *region_right(int i, void *) {
     s_rowbuf[0] = 0;
@@ -320,37 +348,16 @@ static app_ui_text_fn cur_label_fn(void) {
     return s_level == 0 ? cat_label : s_level == 1 ? catrem_label : btn_label;
 }
 
-// ---- segmented tab bar (app_wifi look): active tab = filled accent pill, others legible grey;
-// a small alert dot on TV-B-GONE while a sweep is live. Occupies [top, top+24). ----------------
-static void draw_tabbar(int top) {
-    d.fillRect(0, top, 240, 24, BG);
-    int seg = 240 / NTABS;
-    for (int i = 0; i < NTABS; i++) {
-        int x = i * seg; const char *lab = TABS[i]; int tw = (int)strlen(lab) * 6;
-        int lx = x + (seg - tw) / 2, ly = top + 8;
-        if (i == s_view) { d.fillRoundRect(x + 3, top + 3, seg - 6, 18, 8, ACC); tx(lx, ly, lab, INK, ACC, 1); }
-        else             { tx(lx, ly, lab, MUTED, BG, 1); }
-        if (i == 1 && s_sweep) d.fillCircle(x + seg - 8, top + 7, 3, PWR);   // live-sweep alert dot
-    }
-    d.drawFastHLine(0, top + 23, 240, LINE);
-}
-
-// ---- TV-B-Gone sweep screen: big brand readout + fat progress bar + counter -------------------
+// ---- the sweep: the brand firing now, how far it got ------------------------------------------
 static void draw_sweep(int top, int h) {
     d.fillRect(0, top, 240, h, BG);
-    int cy = top + h / 2;
-    tx_center(120, top + 8, "SWEEPING", PWR, BG, 2);
-    // current brand, large
-    const char *b = s_cur_brand[0] ? s_cur_brand : "...";
-    tx_center(120, cy - 30, b, FG, BG, 2);
-    // fat progress bar
-    int pct = s_sweep_total ? s_sweep_done * 100 / s_sweep_total : 0;
-    int bx = 20, bw = 200, by = cy, bh = 16;
-    d.drawRoundRect(bx, by, bw, bh, 6, LINE);
-    d.fillRoundRect(bx + 2, by + 2, (bw - 4) * pct / 100, bh - 4, 4, PWR);
+    tx_center(120, top + 6, t_all_off(), PWR, BG, 2);
+    tx_center(120, top + 32, s_cur_brand[0] ? s_cur_brand : "...", FG, BG, 2);
+    const int pct = s_sweep_total ? s_sweep_done * 100 / s_sweep_total : 0;
+    d.fillRoundRect(20, top + 58, 200, 12, 6, LINE);
+    if (pct > 5) d.fillRoundRect(20, top + 58, 200 * pct / 100, 12, 6, PWR);
     char c[24]; snprintf(c, sizeof c, "%d / %d", s_sweep_done, s_sweep_total);
-    tx_center(120, by + bh + 8, c, MUTED, BG, 2);
-    tx_center(120, top + h - 12, "Enter / Esc: stop", MUTED, BG, 1);
+    tx_center(120, top + 78, c, MUTED, BG, 2);
 }
 
 // ---- Auto-Find wizard logic ----
@@ -373,7 +380,7 @@ static bool find_advance(void) {
     return false;
 }
 static void start_find(void) {
-    if (!s_pack_ok) { snprintf(s_status, sizeof s_status, "no catalog"); return; }
+    if (!s_pack_ok) { snprintf(s_status, sizeof s_status, "%s", t_no_cat()); return; }
     // First pass: count the unique region-matching codes (the denominator).
     s_find_nseen = 0; s_find_total = 0;
     for (uint32_t i = 0; i < s_pack.n_tvpower; i++) {
@@ -383,14 +390,14 @@ static void start_find(void) {
             if (!find_seen(k)) { if (s_find_nseen < FIND_SEEN_MAX) s_find_seen[s_find_nseen++] = k; s_find_total++; }
         }
     }
-    if (!s_find_total) { snprintf(s_status, sizeof s_status, "no codes"); return; }
+    if (!s_find_total) { snprintf(s_status, sizeof s_status, "%s", TR5("Nessun codice", "No codes", "Sin codigos", "Aucun code", "Keine Codes")); return; }
     s_find_nseen = 0; s_find_i = 0; s_find_done = 0; s_find = true; s_status[0] = 0; s_find_brand[0] = 0;
     if (find_advance()) find_send_current();
 }
 static void find_no(void) {   // "didn't turn off" -> probe the next candidate
     if (find_advance()) find_send_current();
-    else { s_find = false; snprintf(s_status, sizeof s_status, "not found (%d tried)", s_find_done); }
-    nucleo_app_request_draw();
+    else { s_find = false; snprintf(s_status, sizeof s_status, TR5("Non trovata (%d prove)", "Not found (%d tried)", "No encontrada (%d pruebas)", "Pas trouvee (%d essais)", "Nicht gefunden (%d Versuche)"), s_find_done); }
+    redraw();
 }
 static void find_yes(void) {  // identified -> jump straight into that brand's full remote if we have it
     s_find = false;
@@ -403,20 +410,18 @@ static void find_yes(void) {  // identified -> jump straight into that brand's f
         s_dev = match; s_view = V_REM; s_level = 2; s_sel = 0;
         s_catsel = 0;                                       // resolve which category owns the matched remote
         for (int c = 0; c < s_ncat; c++) if (match >= s_cats[c].start && match < s_cats[c].start + s_cats[c].count) { s_catsel = c; break; }
-        snprintf(s_status, sizeof s_status, "found: %s", s_find_brand);
+        snprintf(s_status, sizeof s_status, TR5("Trovata: %s", "Found: %s", "Encontrada: %s", "Trouvee : %s", "Gefunden: %s"), s_find_brand);
     } else {
-        snprintf(s_status, sizeof s_status, "found %s (power only)", s_find_brand);
+        snprintf(s_status, sizeof s_status, TR5("%s (solo on/off)", "%s (power only)", "%s (solo on/off)", "%s (on/off seul)", "%s (nur an/aus)"), s_find_brand);
     }
-    nucleo_app_request_draw();
+    redraw();
 }
 static void draw_find(int top, int h) {
     d.fillRect(0, top, 240, h, BG);
-    tx_center(120, top + 6, "AUTO-FIND", ACC, BG, 2);
-    tx_center(120, top + h / 2 - 28, s_find_brand[0] ? s_find_brand : "...", FG, BG, 2);
     char c[20]; snprintf(c, sizeof c, "%d / %d", s_find_done, s_find_total);
-    tx_center(120, top + h / 2 - 6, c, MUTED, BG, 1);
-    tx_center(120, top + h / 2 + 12, "TV off?", PWR, BG, 2);
-    tx_center(120, top + h - 12, "Enter: YES   >: no   Esc: stop", MUTED, BG, 1);
+    tx_center(120, top + 6, c, MUTED, BG, 2);
+    tx_center(120, top + 34, s_find_brand[0] ? s_find_brand : "...", FG, BG, 2);
+    tx_center(120, top + 66, t_is_off(), PWR, BG, 2);
 }
 
 // ---- drawing ----
@@ -425,100 +430,94 @@ static void on_draw(void) {
     if (nucleo_app_two_screens()) { draw_companion(); return; }
     int top = nucleo_app_content_top(), H = nucleo_app_content_height();
     d.fillRect(0, top, 240, H, BG);
-    draw_tabbar(top);
-    int cy = top + 26, band = H - 26;          // content band below the tab bar
+    const char *tabs[NTABS]; for (int i = 0; i < NTABS; i++) tabs[i] = tab_name(i);
+    const int cy = app_ui_tabs(top, tabs, NTABS, s_view, ACC) + 2;
+    int band = top + H - cy;                    // content band below the tabs; the keys are in the hint bar
 
     if (!s_pack_ok && (s_view != V_FAV || s_nfav == 0)) {
-        tx_center(120, top + H / 2 - 10, "No catalog on SD", MUTED, BG, 2);
-        tx_center(120, top + H / 2 + 12, "build presets.bin (ir:pack)", MUTED, BG, 1);
+        tx_center(120, cy + 28, t_no_cat(), MUTED, BG, 2);
+        tx_center(120, cy + 54, t_no_cat2(), MUTED, BG, 1);
         return;
     }
-
-    if (s_view == V_REM) {                      // REMOTES: categories -> remotes -> buttons
-        if (s_level == 2) {
-            ir_pack_remote_t r; r.name[0] = 0; ir_pack_remote(&s_pack, (uint32_t)s_dev, &r);
-            const char *pn = nir_proto_name((nir_proto_t)r.proto);
-            char nm[18]; snprintf(nm, sizeof nm, "%s", r.name);   // size-2 header: cap to fit 240px
-            tx(10, cy, nm, ACC, BG, 2);
-            tx(238 - (int)strlen(pn) * 6, cy + 4, pn, MUTED, BG, 1);
-            app_ui_list(cy + 22, band - 22 - 14, (int)s_curdev.nbtn, s_sel, btn_label, nullptr, btn_color, nullptr);
-            tx_center(120, top + H - 12, s_status[0] ? s_status : "Enter: send  \xB7  1-9 quick  \xB7  Esc: back",
-                      s_status[0] ? GRN : MUTED, BG, 1);
-        } else if (s_level == 1) {
-            char hd[24]; snprintf(hd, sizeof hd, "\x11 %s", s_catsel < s_ncat ? cat_label(s_catsel, nullptr) : "");
-            tx(10, cy, hd, ACC, BG, 2);
-            int n = (s_catsel >= 0 && s_catsel < s_ncat) ? s_cats[s_catsel].count : 0;
-            app_ui_list(cy + 22, band - 22 - 14, n, s_sel, catrem_label, catrem_right, nullptr, nullptr);
-            tx_center(120, top + H - 12, s_status[0] ? s_status : "Enter: open  \xB7  type to search  \xB7  Esc: back",
-                      s_status[0] ? GRN : MUTED, BG, 1);
-        } else {
-            app_ui_list(cy, band - 14, s_ncat, s_sel, cat_label, cat_right, nullptr, nullptr);
-            tx_center(120, top + H - 12, s_status[0] ? s_status : "Enter: open category  \xB7  type to search",
-                      s_status[0] ? GRN : MUTED, BG, 1);
-        }
-    } else if (s_view == V_TVB) {               // TV-B-GONE
-        if (s_sweep) { draw_sweep(cy, band); return; }
-        app_ui_list(cy, band - 14, NREGION, s_sel, region_label, region_right, nullptr, nullptr);
-        tx_center(120, top + H - 12, s_status[0] ? s_status : "Enter: sweep region power-off",
-                  s_status[0] ? GRN : MUTED, BG, 1);
-    } else if (s_view == V_FIND) {              // AUTO-FIND
-        if (s_find) { draw_find(cy, band); return; }
-        app_ui_list(cy, band - 14, NREGION, s_sel, region_label, region_right, nullptr, nullptr);
-        tx_center(120, top + H - 12, s_status[0] ? s_status : "Enter: start Auto-Find wizard",
-                  s_status[0] ? GRN : MUTED, BG, 1);
-    } else {                                    // FAVS
-        if (s_nfav == 0) {
-            tx_center(120, top + H / 2 - 10, "No favourites yet", MUTED, BG, 2);
-            tx_center(120, top + H / 2 + 12, "star buttons in the web app", MUTED, BG, 1);
-            return;
-        }
-        app_ui_list(cy, band - 14, s_nfav, s_sel, fav_label, nullptr, fav_color, nullptr);
-        tx_center(120, top + H - 12, s_status[0] ? s_status : "Enter: send  \xB7  type to search",
-                  s_status[0] ? GRN : MUTED, BG, 1);
+    if (s_view == V_TVB && s_sweep) { draw_sweep(cy, band); return; }
+    if (s_view == V_FIND && s_find) { draw_find(cy, band); return; }
+    if (s_status[0]) {                          // what the last key did, on its own line under the list
+        band -= 20;
+        d.fillRect(0, cy + band, 240, 20, LINE);
+        d.setFont(&fonts::Font2); d.setTextSize(1); d.setTextColor(GRN, LINE);
+        d.setCursor(10, cy + band + 2); d.print(s_status); d.setFont(&fonts::Font0);
     }
+
+    if (s_view == V_REM) {                      // categories -> remotes -> buttons
+        if (s_level == 0) { app_ui_list(cy, band, s_ncat, s_sel, cat_label, cat_right, nullptr, nullptr); return; }
+        ir_pack_remote_t r; r.name[0] = 0; r.proto = 0;
+        if (s_level == 2) ir_pack_remote(&s_pack, (uint32_t)s_dev, &r);
+        char nm[19]; snprintf(nm, sizeof nm, "%s", s_level == 2 ? r.name : cat_label(s_catsel, nullptr));
+        tx(10, cy, nm, ACC, BG, 2);
+        if (s_level == 2) {
+            const char *pn = nir_proto_name((nir_proto_t)r.proto);
+            if (10 + ((int)strlen(nm) * 2 + (int)strlen(pn)) * 6 < 228) tx(234 - (int)strlen(pn) * 6, cy + 4, pn, MUTED, BG, 1);
+            app_ui_list(cy + 20, band - 20, (int)s_curdev.nbtn, s_sel, btn_label, nullptr, btn_color, nullptr);
+        } else app_ui_list(cy + 20, band - 20, cur_count(), s_sel, catrem_label, catrem_right, nullptr, nullptr);
+    } else if (s_view == V_FAV) {
+        if (s_nfav) { app_ui_list(cy, band, s_nfav, s_sel, fav_label, nullptr, fav_color, nullptr); return; }
+        tx_center(120, cy + 28, t_no_fav(), MUTED, BG, 2);
+        tx_center(120, cy + 54, t_no_fav2(), MUTED, BG, 1);
+    } else app_ui_list(cy, band, NREGION, s_sel, region_label, region_right, nullptr, nullptr);   // TV off / Find: the region
 }
+
+// The keys of the current view (<= 39 characters): the hint bar and the companion's key line.
+static const char *keys(void) {
+    if (s_view == V_TVB && s_sweep) return TR5("invio ferma", "enter stop", "intro para", "entree arrete", "enter stoppt");
+    if (s_view == V_FIND && s_find) return TR5("invio si'   > no   esc ferma", "enter yes   > no   esc stop", "intro si   > no   esc para", "entree oui   > non   esc arrete", "enter ja   > nein   esc stopp");
+    if ((s_view == V_REM && s_level == 2) || s_view == V_FAV)
+        return TR5("su/giu scegli   invio manda   esc esci", "up/dn pick   enter send   esc back", "ar/ab elige   intro envia   esc sale", "h/b choix   entree envoie   esc sort", "auf/ab Wahl   enter sendet   esc zur.");
+    if (s_view == V_REM) return TR5("scrivi cerca   invio apri   tab scheda", "type to find   enter open   tab next", "escribe busca   intro abre   tab ficha", "tape cherche   entree ouvre   tab suite", "tippen sucht   enter auf   tab weiter");
+    return TR5("su/giu scegli  invio avvia  tab scheda", "up/dn pick   enter start   tab next", "ar/ab elige   intro inicia   tab ficha", "h/b choix   entree lance   tab suite", "auf/ab Wahl   enter Start   tab weiter");
+}
+static void redraw(void) { nucleo_app_set_hint(keys()); nucleo_app_request_draw(); }
 
 // ---- actions ----
 static void start_sweep(void) {
-    if (!s_pack_ok) { snprintf(s_status, sizeof s_status, "no catalog"); return; }
+    if (!s_pack_ok) { snprintf(s_status, sizeof s_status, "%s", t_no_cat()); return; }
     s_sweep_total = 0;
     for (uint32_t i = 0; i < s_pack.n_tvpower; i++) {
         ir_pack_tvp_t t;
         if (ir_pack_tvpower(&s_pack, i, &t) && region_hit(t.region)) s_sweep_total++;
     }
-    if (!s_sweep_total) { snprintf(s_status, sizeof s_status, "no codes"); return; }
+    if (!s_sweep_total) { snprintf(s_status, sizeof s_status, "%s", TR5("Nessun codice", "No codes", "Sin codigos", "Aucun code", "Keine Codes")); return; }
     s_sweep_i = 0; s_sweep_done = 0; s_sweep = true; s_status[0] = 0;
 }
 static void send_now(nir_proto_t proto, uint32_t addr, uint32_t cmd, const char *label) {
     ir_emit((uint8_t)proto, addr, cmd);   // raw-aware (RAW button: cmd is the pool offset)
-    snprintf(s_status, sizeof s_status, "sent %s", label);
-    nucleo_app_request_draw();
+    snprintf(s_status, sizeof s_status, TR5("Inviato: %s", "Sent: %s", "Enviado: %s", "Envoye : %s", "Gesendet: %s"), label);
+    redraw();
 }
 static void activate(void) {
     if (s_view == V_TVB) {
         if (s_sweep) { s_sweep = false; s_status[0] = 0; } else { s_region = s_sel; start_sweep(); }
-        nucleo_app_request_draw(); return;
+        redraw(); return;
     }
     if (s_view == V_FIND) {                       // region list -> start the guided wizard
         if (!s_find) { s_region = s_sel; start_find(); }
-        nucleo_app_request_draw(); return;
+        redraw(); return;
     }
     if (s_view == V_FAV) {
         if (s_sel >= s_nfav) return;
         const ir_fav_t *F = &s_fav[s_sel];
         if (!F->raw) { send_now(F->proto, F->addr, F->cmd, F->label); return; }
-        snprintf(s_status, sizeof s_status, send_raw_fav(F) ? "sent %s" : "can't send %s", F->label);
-        nucleo_app_request_draw();
+        snprintf(s_status, sizeof s_status, send_raw_fav(F) ? TR5("Inviato: %s", "Sent: %s", "Enviado: %s", "Envoye : %s", "Gesendet: %s") : TR5("Non inviato: %s", "Not sent: %s", "No enviado: %s", "Non envoye : %s", "Nicht gesendet: %s"), F->label);
+        redraw();
         return;
     }
     if (s_level == 0) {                          // pick a category
-        if (s_pack_ok && s_sel < s_ncat) { s_catsel = s_sel; s_level = 1; s_sel = 0; nucleo_app_request_draw(); }
+        if (s_pack_ok && s_sel < s_ncat) { s_catsel = s_sel; s_level = 1; s_sel = 0; redraw(); }
         return;
     }
     if (s_level == 1) {                          // pick a remote within the category
         int real = catrem_index(s_sel);
         if (s_pack_ok && real < (int)s_pack.n_remotes && ir_pack_remote(&s_pack, (uint32_t)real, &s_curdev)) {
-            s_dev = real; s_level = 2; s_sel = 0; nucleo_app_request_draw();
+            s_dev = real; s_level = 2; s_sel = 0; redraw();
         }
         return;
     }
@@ -531,7 +530,7 @@ static void activate(void) {
 static void ir_tab(void);   // defined below (RIGHT also pages tabs)
 static void on_key(int k, char ch) {
     // While a sweep runs, only Enter stops it (Esc routes to ir_back).
-    if (s_view == V_TVB && s_sweep) { if (k == NK_ENTER) { s_sweep = false; s_status[0] = 0; nucleo_app_request_draw(); } return; }
+    if (s_view == V_TVB && s_sweep) { if (k == NK_ENTER) { s_sweep = false; s_status[0] = 0; redraw(); } return; }
     // Auto-Find wizard: Enter = "yes it turned off" (identify), RIGHT = "no, next candidate".
     if (s_view == V_FIND && s_find) { if (k == NK_ENTER) find_yes(); else if (k == NK_RIGHT) find_no(); return; }
 
@@ -547,7 +546,7 @@ static void on_key(int k, char ch) {
     if (nucleo_touch_is_row(k, ch)) {
         const int t = lg::row_tap(k, ch, s_lg_scroll, cur_count(), &s_sel);
         if (t == 2) activate();
-        else if (t == 1) { s_status[0] = 0; nucleo_app_request_draw(); }
+        else if (t == 1) { s_status[0] = 0; redraw(); }
         return;
     }
 
@@ -566,27 +565,27 @@ static void on_key(int k, char ch) {
 
     // Everything else -> the shared list navigator (wrap-around UP/DOWN + type-to-jump search).
     int n = cur_count();
-    if (app_ui_list_key(k, ch, &s_sel, n, cur_label_fn(), nullptr)) { s_status[0] = 0; nucleo_app_request_draw(); }
+    if (app_ui_list_key(k, ch, &s_sel, n, cur_label_fn(), nullptr)) { s_status[0] = 0; redraw(); }
 }
 static bool ir_back(int key) {
     (void)key;
-    if (s_sweep) { s_sweep = false; s_status[0] = 0; nucleo_app_request_draw(); return true; }
-    if (s_find)  { s_find = false; s_status[0] = 0; nucleo_app_request_draw(); return true; }
+    if (s_sweep) { s_sweep = false; s_status[0] = 0; redraw(); return true; }
+    if (s_find)  { s_find = false; s_status[0] = 0; redraw(); return true; }
     if (s_view == V_REM && s_level == 2) {                 // button face -> back to the category's remote list
         s_level = 1;
         s_sel = (s_catsel >= 0 && s_catsel < s_ncat) ? (s_dev - s_cats[s_catsel].start) : 0;
         if (s_sel < 0) s_sel = 0;
-        nucleo_app_request_draw();
+        redraw();
         return true;
     }
-    if (s_view == V_REM && s_level == 1) { s_level = 0; s_sel = s_catsel; nucleo_app_request_draw(); return true; }
+    if (s_view == V_REM && s_level == 1) { s_level = 0; s_sel = s_catsel; redraw(); return true; }
     return false;   // Esc at the top level -> framework closes the app
 }
 static void ir_tab(void) {
     s_view = (s_view + 1) % NTABS; s_level = 0; s_sel = 0; s_status[0] = 0;
     s_sweep = false; s_find = false;   // leaving a tab cancels any live sweep/wizard
     if (s_view == V_FAV && udata_changed()) load_favorites();   // starred in the browser meanwhile
-    nucleo_app_request_draw();
+    redraw();
 }
 
 // ---- lifecycle ----
@@ -597,7 +596,7 @@ static void on_tick(void) {
         if (udata_changed()) {
             load_favorites();
             if (s_sel >= s_nfav) s_sel = s_nfav ? s_nfav - 1 : 0;
-            nucleo_app_request_draw();
+            redraw();
         }
     }
     if (!s_sweep) return;
@@ -608,12 +607,12 @@ static void on_tick(void) {
         if (ir_pack_tvpower(&s_pack, s_sweep_i, &t) && region_hit(t.region)) { found = true; break; }
         s_sweep_i++;
     }
-    if (!found) { s_sweep = false; snprintf(s_status, sizeof s_status, "swept %d", s_sweep_done); nucleo_app_request_draw(); return; }
+    if (!found) { s_sweep = false; snprintf(s_status, sizeof s_status, TR5("Fatto: %d codici", "Done: %d codes", "Listo: %d codigos", "Fini : %d codes", "Fertig: %d Codes"), s_sweep_done); redraw(); return; }
     ir_emit(t.proto, t.addr, t.proto == IRPACK_PROTO_RAW ? ir_pack_tvp_raw_off(&t) : t.cmd);
     s_sweep_done++;
     snprintf(s_cur_brand, sizeof s_cur_brand, "%s", t.brand);   // big readout on the sweep screen
     s_sweep_i++;
-    nucleo_app_request_draw();
+    redraw();
 }
 static void enter(void) {
     s_view = 0; s_level = 0; s_sel = 0; s_dev = 0; s_catsel = 0; s_region = 0; s_sweep = false; s_find = false;
@@ -625,7 +624,7 @@ static void enter(void) {
     load_favorites();
     nucleo_app_set_back_handler(ir_back);
     nucleo_app_set_tab_handler(ir_tab);
-    nucleo_app_request_draw();
+    redraw();
 }
 static void on_exit(void) { s_sweep = false; free_all(); s_ud_size = -1; }
 
@@ -675,43 +674,44 @@ static void lg_remote_card(int x, int y, int w, int h) {
     ir_pack_remote_t r; r.name[0] = 0;
     if (real >= 0 && real < (int)s_pack.n_remotes) ir_pack_remote(&s_pack, (uint32_t)real, &r);
     lg::font(1); d.setTextColor(ACC, cb); lg::wrap(r.name, x + 12, y + 12, w - 24, 20, 2);
-    lg::kv(x + 12, y + 58, w - 24, "Protocol", nir_proto_name((nir_proto_t)r.proto), FG, cb);
+    lg::kv(x + 12, y + 58, w - 24, TR5("Protocollo", "Protocol", "Protocolo", "Protocole", "Protokoll"), nir_proto_name((nir_proto_t)r.proto), FG, cb);
     char nb[16]; snprintf(nb, sizeof nb, "%u", r.nbtn);
-    lg::kv(x + 12, y + 82, w - 24, "Buttons", nb, FG, cb);
-    lg::button(x + 10, y + h - 46, w - 20, 36, "Open", ACC, INK, NK_ENTER, 0);
+    lg::kv(x + 12, y + 82, w - 24, TR5("Tasti", "Keys", "Teclas", "Touches", "Tasten"), nb, FG, cb);
+    lg::button(x + 10, y + h - 46, w - 20, 36, TR5("Apri", "Open", "Abrir", "Ouvrir", "Oeffnen"), ACC, INK, NK_ENTER, 0);
 }
 static void lg_sweep_card(int y, int W, int H) {
     d.fillRect(0, y, W, H - y, BG);
-    lg::font(2); d.setTextDatum(top_center); d.setTextColor(PWR, BG); d.drawString("SWEEPING", W / 2, y + 12);
-    lg::font(3); d.setTextColor(FG, BG); d.drawString(s_cur_brand[0] ? s_cur_brand : "...", W / 2, y + 44);
+    lg::font(2); d.setTextDatum(top_center); d.setTextColor(PWR, BG); d.drawString(t_all_off(), W / 2, y + 6);
+    lg::font(3); d.setTextColor(FG, BG); d.drawString(s_cur_brand[0] ? s_cur_brand : "...", W / 2, y + 34);
     const int pct = s_sweep_total ? s_sweep_done * 100 / s_sweep_total : 0;
-    d.setTextDatum(top_left); lg::bar(30, y + 104, W - 60, 14, pct, PWR);
+    d.setTextDatum(top_left); lg::bar(30, y + 74, W - 60, 12, pct, PWR);
     char c[24]; snprintf(c, sizeof c, "%d / %d", s_sweep_done, s_sweep_total);
-    lg::font(1); d.setTextDatum(top_center); d.setTextColor(MUTED, BG); d.drawString(c, W / 2, y + 126);
+    lg::font(1); d.setTextDatum(top_center); d.setTextColor(MUTED, BG); d.drawString(c, W / 2, y + 92);
     d.setTextDatum(top_left);
-    lg::button((W - 160) / 2, H - 54, 160, 42, "Stop", LINE, FG, NK_ENTER, 0);
+    lg::button((W - 160) / 2, H - 54, 160, 42, TR5("Ferma", "Stop", "Parar", "Arreter", "Stopp"), LINE, FG, NK_ENTER, 0);
 }
 static void lg_find_card(int y, int W, int H) {
     d.fillRect(0, y, W, H - y, BG);
-    lg::font(2); d.setTextDatum(top_center); d.setTextColor(ACC, BG); d.drawString("AUTO-FIND", W / 2, y + 10);
-    lg::font(3); d.setTextColor(FG, BG); d.drawString(s_find_brand[0] ? s_find_brand : "...", W / 2, y + 42);
+    d.setTextDatum(top_center);
+    lg::font(3); d.setTextColor(FG, BG); d.drawString(s_find_brand[0] ? s_find_brand : "...", W / 2, y + 30);
     char c[20]; snprintf(c, sizeof c, "%d / %d", s_find_done, s_find_total);
-    lg::font(1); d.setTextColor(MUTED, BG); d.drawString(c, W / 2, y + 80);
-    lg::font(2); d.setTextColor(PWR, BG); d.drawString("TV off?", W / 2, y + 100);
+    lg::font(1); d.setTextColor(MUTED, BG); d.drawString(c, W / 2, y + 6);
+    lg::font(2); d.setTextColor(PWR, BG); d.drawString(t_is_off(), W / 2, y + 78);
     d.setTextDatum(top_left);
     const int bw = (W - 48) / 2;
-    lg::button(16, H - 54, bw, 42, "YES", GRN, INK, NK_ENTER, 0);
-    lg::button(32 + bw, H - 54, bw, 42, "NO", LINE, FG, NK_RIGHT, '/');
+    lg::button(16, H - 54, bw, 42, TR5("Si'", "Yes", "Si", "Oui", "Ja"), GRN, INK, NK_ENTER, 0);
+    lg::button(32 + bw, H - 54, bw, 42, TR5("No", "No", "No", "Non", "Nein"), LINE, FG, NK_RIGHT, '/');
 }
 
 static void ir_draw_large(void) {
     const int W = d.width(), H = d.height();
     nucleo_touch_clear();
-    int y = lg::header("IR Remote", s_status[0] ? s_status : nullptr, ACC, NK_BACK, 0);
-    y = lg::tabs(y + 2, TABS, NTABS, s_view, ACC, "\x01\x02\x03\x04");
+    int y = lg::header(TR5("Telecomando IR", "IR Remote", "Mando IR", "Telecommande IR", "IR-Fernbedienung"), s_status[0] ? s_status : nullptr, ACC, NK_BACK, 0);
+    const char *tabs[NTABS]; for (int i = 0; i < NTABS; i++) tabs[i] = tab_name(i);
+    y = lg::tabs(y + 2, tabs, NTABS, s_view, ACC, "\x01\x02\x03\x04");
     d.fillRect(0, y, W, H - y, BG);
     if (!s_pack_ok && (s_view != V_FAV || s_nfav == 0)) {
-        lg::message(0, y, W, H - y, "No catalog on SD", "build presets.bin (ir:pack)", MUTED);
+        lg::message(0, y, W, H - y, t_no_cat(), t_no_cat2(), MUTED);
         nucleo_touch_commit(); return;
     }
     if (s_view == V_REM) {
@@ -724,11 +724,11 @@ static void ir_draw_large(void) {
             const int px = lw + 6, pw = W - lw - 12, py = y + 6, ph = H - y - 12;
             if (s_level == 0) {
                 lg::panel(px, py, pw, ph); const unsigned short cb = lg::card();
-                lg::font(1); d.setTextColor(ACC, cb); d.drawString("Category", px + 12, py + 10);
+                lg::font(1); d.setTextColor(ACC, cb); d.drawString(TR5("Categoria", "Category", "Categoria", "Categorie", "Kategorie"), px + 12, py + 10);
                 lg::font(2); d.setTextColor(FG, cb); lg::wrap(cat_label(s_sel, nullptr), px + 12, py + 34, pw - 24, 24, 2);
-                char cnt[24]; snprintf(cnt, sizeof cnt, "%s remotes", cat_right(s_sel, nullptr));
+                char cnt[24]; snprintf(cnt, sizeof cnt, TR5("%s telecomandi", "%s remotes", "%s mandos", "%s telecommandes", "%s Geraete"), cat_right(s_sel, nullptr));
                 lg::font(0); d.setTextColor(MUTED, cb); d.drawString(cnt, px + 12, py + ph - 40);
-                lg::font(0); d.setTextColor(MUTED, cb); d.drawString("Tap again to open", px + 12, py + ph - 22);
+                lg::font(0); d.setTextColor(MUTED, cb); d.drawString(TR5("Ritocca per aprire", "Tap again to open", "Toca otra vez", "Retouche pour ouvrir", "Nochmal tippen"), px + 12, py + ph - 22);
             } else {
                 lg_remote_card(px, py, pw, ph);
             }
@@ -740,9 +740,9 @@ static void ir_draw_large(void) {
             lg::text_list(0, y + 2, lw, H - y - 4, NREGION, s_sel, &s_lg_scroll, region_label, region_right, nullptr, nullptr, ACC);
             const int px = lw + 6, pw = W - lw - 12, py = y + 6, ph = H - y - 12;
             lg::panel(px, py, pw, ph); const unsigned short cb = lg::card();
-            lg::font(1); d.setTextColor(PWR, cb); d.drawString("TV-B-Gone", px + 12, py + 10);
-            lg::font(0); d.setTextColor(MUTED, cb); lg::wrap("Sweep this region's TV power-off codes until a set switches off.", px + 12, py + 36, pw - 24, 17, 4);
-            lg::button(px + 10, py + ph - 46, pw - 20, 36, "Sweep", PWR, INK, NK_ENTER, 0);
+            lg::font(1); d.setTextColor(PWR, cb); d.drawString(TR5("Spegni le TV", "TV-B-Gone", "Apagar las TV", "Eteindre les TV", "TVs ausschalten"), px + 12, py + 10);
+            lg::font(0); d.setTextColor(MUTED, cb); lg::wrap(TR5("Manda uno dopo l'altro i codici di spegnimento della zona.", "Sends the region's power-off codes one after another.", "Envia uno tras otro los codigos de apagado de la zona.", "Envoie l'un apres l'autre les codes d'arret de la zone.", "Sendet nacheinander die Ausschaltcodes der Region."), px + 12, py + 36, pw - 24, 17, 4);
+            lg::button(px + 10, py + ph - 46, pw - 20, 36, TR5("Spegni", "Turn off", "Apagar", "Eteindre", "Ausschalten"), PWR, INK, NK_ENTER, 0);
         }
     } else if (s_view == V_FIND) {
         if (s_find) lg_find_card(y, W, H);
@@ -751,18 +751,18 @@ static void ir_draw_large(void) {
             lg::text_list(0, y + 2, lw, H - y - 4, NREGION, s_sel, &s_lg_scroll, region_label, region_right, nullptr, nullptr, ACC);
             const int px = lw + 6, pw = W - lw - 12, py = y + 6, ph = H - y - 12;
             lg::panel(px, py, pw, ph); const unsigned short cb = lg::card();
-            lg::font(1); d.setTextColor(ACC, cb); d.drawString("Auto-Find", px + 12, py + 10);
-            lg::font(0); d.setTextColor(MUTED, cb); lg::wrap("Identify an unknown TV: it fires power codes one by one until yours turns off.", px + 12, py + 36, pw - 24, 17, 4);
-            lg::button(px + 10, py + ph - 46, pw - 20, 36, "Start", ACC, INK, NK_ENTER, 0);
+            lg::font(1); d.setTextColor(ACC, cb); d.drawString(TR5("Che TV e'?", "Which TV is it?", "Que TV es?", "Quelle TV ?", "Welcher TV?"), px + 12, py + 10);
+            lg::font(0); d.setTextColor(MUTED, cb); lg::wrap(TR5("Prova un codice alla volta: quando la TV si spegne, hai il suo telecomando.", "Tries one code at a time: when the TV turns off, you have its remote.", "Prueba un codigo cada vez: si la TV se apaga, ya tienes su mando.", "Essaie un code a la fois : si la TV s'eteint, tu as sa telecommande.", "Probiert Code um Code: geht der TV aus, hast du seine Fernbedienung."), px + 12, py + 36, pw - 24, 17, 4);
+            lg::button(px + 10, py + ph - 46, pw - 20, 36, TR5("Inizia", "Start", "Empezar", "Demarrer", "Start"), ACC, INK, NK_ENTER, 0);
         }
     } else {   // V_FAV
-        if (s_nfav == 0) { lg::message(0, y, W, H - y, "No favourites yet", "star buttons in the web app", MUTED); nucleo_touch_commit(); return; }
+        if (s_nfav == 0) { lg::message(0, y, W, H - y, t_no_fav(), t_no_fav2(), MUTED); nucleo_touch_commit(); return; }
         const int lw = 160;
         lg::text_list(0, y + 2, lw, H - y - 4, s_nfav, s_sel, &s_lg_scroll, fav_label, nullptr, fav_color, nullptr, STAR);
         const int px = lw + 6, pw = W - lw - 12, py = y + 6, ph = H - y - 12;
         lg::panel(px, py, pw, ph); const unsigned short cb = lg::card();
         lg::font(1); d.setTextColor(STAR, cb); lg::wrap(s_sel < s_nfav ? s_fav[s_sel].label : "", px + 12, py + 12, pw - 24, 20, 3);
-        lg::button(px + 10, py + ph - 46, pw - 20, 36, "Send", STAR, INK, NK_ENTER, 0);
+        lg::button(px + 10, py + ph - 46, pw - 20, 36, TR5("Manda", "Send", "Enviar", "Envoyer", "Senden"), STAR, INK, NK_ENTER, 0);
     }
     nucleo_touch_commit();
 }
@@ -770,29 +770,27 @@ static void ir_draw_large(void) {
 static void draw_companion(void) {
     const int top = nucleo_app_content_top(), h = nucleo_app_content_height();
     d.fillRect(0, top, 240, h, BG);
-    const int y = lg::comp_head("IR REMOTE", ACC);
+    const int y = lg::comp_head("IR", ACC);
     if (s_view == V_TVB && s_sweep) {
-        d.setFont(&fonts::FreeSansBold9pt7b); d.setTextColor(PWR, BG); d.drawString("Sweeping", 8, y + 4);
+        d.setFont(&fonts::FreeSansBold9pt7b); d.setTextColor(PWR, BG); d.drawString(t_all_off(), 8, y + 4);
         char m[40]; snprintf(m, sizeof m, "%s  %d/%d", s_cur_brand[0] ? s_cur_brand : "...", s_sweep_done, s_sweep_total);
         d.setFont(&fonts::Font0); d.setTextColor(MUTED, BG); d.drawString(m, 8, y + 30);
-        lg::comp_keys("ENTER / ESC stop");
+        lg::comp_keys(keys());
         return;
     }
     if (s_view == V_FIND && s_find) {
         d.setFont(&fonts::FreeSansBold9pt7b); d.setTextColor(ACC, BG); d.drawString(s_find_brand[0] ? s_find_brand : "...", 8, y + 4);
-        char m[24]; snprintf(m, sizeof m, "%d/%d   TV off?", s_find_done, s_find_total);
+        char m[40]; snprintf(m, sizeof m, "%d/%d   %s", s_find_done, s_find_total, t_is_off());
         d.setFont(&fonts::Font0); d.setTextColor(PWR, BG); d.drawString(m, 8, y + 30);
-        lg::comp_keys("ENTER yes   > no   ESC stop");
+        lg::comp_keys(keys());
         return;
     }
-    d.setFont(&fonts::FreeSansBold9pt7b); d.setTextColor(ACC, BG); d.drawString(TABS[s_view], 8, y + 2);
+    d.setFont(&fonts::FreeSansBold9pt7b); d.setTextColor(ACC, BG); d.drawString(tab_name(s_view), 8, y + 2);
     const char *sel = (s_pack_ok || s_view == V_FAV) ? cur_label_fn()(s_sel, nullptr) : "";
     d.setFont(&fonts::Font2); d.setTextColor(FG, BG);
     lg::wrap(sel, 8, y + 24, 224, 18, 2);
     if (s_status[0]) { d.setFont(&fonts::Font0); d.setTextColor(GRN, BG); d.drawString(s_status, 8, y + 64); }
-    lg::comp_keys(s_view == V_REM ? (s_level == 2 ? "up/dn pick   ENTER send   ESC back"
-                                                  : "up/dn pick   ENTER open   ESC back")
-                                  : "up/dn pick   ENTER go");
+    lg::comp_keys(keys());
 }
 
 extern "C" void nucleo_register_ir(void) {
