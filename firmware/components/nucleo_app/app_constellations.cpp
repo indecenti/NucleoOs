@@ -244,6 +244,7 @@ static int   s_throttle10;           // repurposed as BOOST 0..10
 static int   s_lock;                 // index of foe locked by the reticle, -1 = none
 static int64_t s_lock_since, s_fire_flash_until, s_pfire_ms;
 static int64_t s_hitmark_until;      // brief crosshair hitmarker window on confirmed damage (juice)
+static int8_t s_jx, s_jy;            // this step's shake offset (one for all the strips of the panel)
 static float s_shake, s_cy;          // screen-shake magnitude; vanishing-point y (set on reset)
 static int   s_shield, s_shieldmax, s_kills, s_mkills;
 static int   s_wave, s_wave_left;
@@ -1971,7 +1972,7 @@ static void combat_reset_common(void)
     s_cy = (pf_top() + s_vh) * 0.5f;
     s_aimx = CX; s_aimy = s_cy; s_aim_hv = s_aim_vv = 0; s_aim_h_until = s_aim_v_until = 0;
     if (g_tilt && nucleo_imu_present()) nucleo_imu_recenter();   // "hold it as you like" -> capture neutral
-    s_throttle10 = 5; s_pfire_ms = 0; s_lock = -1; s_lock_since = 0; s_fire_flash_until = 0; s_shake = 0;
+    s_throttle10 = 5; s_pfire_ms = 0; s_lock = -1; s_lock_since = 0; s_fire_flash_until = 0; s_shake = 0; s_jx = s_jy = 0;
     for (int i = 0; i < NWARP; i++) respawn_warp(i);
     s_shieldmax = g.shield_max; s_shield = s_shieldmax; s_shield_hit_ms = 0; s_regen_acc = 0;
     s_kills = s_mkills = 0; s_wave = 0; s_result = 0; s_earn_cr = 0;
@@ -2133,6 +2134,7 @@ static void combat_step(float dt)
 
     // (b) screen-shake decay
     if (s_shake > 0) { s_shake -= dt * 24.0f; if (s_shake < 0) s_shake = 0; }
+    s_jx = s_shake > 0 ? rnd(3) - 1 : 0; s_jy = s_shake > 0 ? rnd(3) - 1 : 0;
 
     // (c) forward rail: the starfield streaks toward the camera
     float rail = RAIL + s_throttle10 * 3.0f;
@@ -2326,7 +2328,7 @@ static void draw_combat(void)
     const int W = s_vw;
     int ch = s_vh;
     float top = (float)pf_top();
-    int jx = s_shake > 0 ? (rnd(3) - 1) : 0, jy = s_shake > 0 ? (rnd(3) - 1) : 0;   // hit shake
+    const int jx = s_jx, jy = s_jy;   // hit shake
     int fac = s_cc.foe_fac & 3;
     G.fillRect(0, 0, W, ch, COL_SPACE);
     draw_backdrop(top, ch);
