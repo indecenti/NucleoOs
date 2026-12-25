@@ -166,7 +166,7 @@ static float s_scroll[3];
 
 static int  s_hubsel, s_mktsel, s_yardsel, s_evsel, s_target;
 static gui::Menu s_tmenu, s_smenu;     // title + settings lists (the console kit)
-static bool s_del_armed;              // "Delete save" asks once more before it wipes
+static bool s_del_armed;              // "Delete save" and "New game" over a save ask once more
 static bool s_save_bad;               // a save file is there but does not read back (never overwritten by Continue)
 static int64_t s_flee_until;          // combat: a second Esc before this disengages
 static int  s_cine, s_ev;
@@ -2770,8 +2770,8 @@ static void draw_title(void)
     int act[4]; int n = title_items(act);
     const char *items[3];
     for (int i = 0; i < n; i++)
-        items[i] = act[i] == 0 ? GT("Continua", "Continue") : act[i] == 1 ? GT("Nuova partita", "New game") : GT("Impostazioni", "Settings");
-    gui::menu(s_tmenu, items, n, 46, ch - (s_save_bad ? 10 : 0), COL_GOLD);
+        items[i] = act[i] == 0 ? GT("Continua", "Continue") : act[i] == 1 ? (s_del_armed ? GT("Sicuro? INVIO cancella", "Sure? ENTER deletes") : GT("Nuova partita", "New game")) : GT("Impostazioni", "Settings");
+    gui::menu(s_tmenu, items, n, 46, ch - (s_save_bad ? 10 : 0), s_del_armed ? COL_RED : COL_GOLD);
     if (s_save_bad) center(ch - 10, 1, COL_RED, GT("Salvataggio illeggibile", "Save file unreadable"));
 }
 // Settings rows. The TILT row exists only on the Cardputer ADV (it owns a BMI270); on the original
@@ -3195,6 +3195,8 @@ static void title_enter(void)
 {
     int act[4]; int n = title_items(act);
     int a = act[clampi(s_tmenu.sel, 0, n - 1)];
+    if (a == 1 && s_has_save && !s_del_armed) { s_del_armed = true; sfx(SFX_DENY); req(); return; }   // it replaces the saved campaign: ask once
+    s_del_armed = false;
     sfx(SFX_OK);
     if (a == 0) continue_game();
     else if (a == 1) { s_save_bad = false; new_game(); }
@@ -3246,7 +3248,7 @@ static void on_key(int k, char ch)
         case ST_CINE: cine_end(); return;
         case ST_TITLE: {
             int act[4]; int n = title_items(act);
-            if (gui::menu_key(s_tmenu, k, n)) { sfx(SFX_MOVE); req(); }
+            if (gui::menu_key(s_tmenu, k, n)) { s_del_armed = false; sfx(SFX_MOVE); req(); }
             else if (k == NK_ENTER || k == NK_RIGHT) title_enter();
             return;
         }
@@ -3457,7 +3459,7 @@ static void lp_title(void)
     int act[4]; int n = title_items(act);
     const int rh = 38, gap = 6, y0 = LH - (s_save_bad ? 22 : 10) - n * (rh + gap) + gap;
     for (int i = 0; i < n; i++) {
-        const char *it = act[i] == 0 ? GT("Continua", "Continue") : act[i] == 1 ? GT("Nuova partita", "New game") : GT("Impostazioni", "Settings");
+        const char *it = act[i] == 0 ? GT("Continua", "Continue") : act[i] == 1 ? (s_del_armed ? GT("Sicuro? Tocca ancora: cancella", "Sure? Tap again: delete") : GT("Nuova partita", "New game")) : GT("Impostazioni", "Settings");
         const bool sel = i == s_tmenu.sel;
         const int y = y0 + i * (rh + gap);
         G.fillRoundRect(64, y, LW - 128, rh, 10, sel ? gui::mix(COL_SPACE, COL_GOLD, 120) : C565(20, 14, 44));
@@ -4093,7 +4095,7 @@ static bool lg_key(int k, char ch)
         case ST_TITLE: {
             int act[4]; int n = title_items(act);
             if (ri < 0 || ri >= n) return true;
-            if (s_tmenu.sel == ri) title_enter(); else { s_tmenu.sel = (int8_t)ri; sfx(SFX_MOVE); req(); }
+            if (s_tmenu.sel == ri) title_enter(); else { s_tmenu.sel = (int8_t)ri; s_del_armed = false; sfx(SFX_MOVE); req(); }
             return true;
         }
         case ST_SETTINGS:
