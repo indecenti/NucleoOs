@@ -25,20 +25,14 @@ static void step(int ms)                       // one run-loop iteration: the fr
 {
     for (int t = 0; t < ms; t += 20) { g_now_us += 20000; if (g_poll) g_poll(); }
 }
-static void key(int k, char ch)
-{
-    if ((k == 4 /*NK_BACK*/ || k == 7 /*NK_LEFT*/) && g_back) { g_back(k); return; }
-    if (k == 5 /*NK_TAB*/ && g_tab) { g_tab(); return; }
-    if (g_app.on_key) g_app.on_key(k, ch);
-}
-#define K_CHAR 1
-#define K_ENTER 2
-#define K_BACK 3
-#define K_TAB 4
-#define K_UP 5
-#define K_DOWN 6
-#define K_LEFT 7
-#define K_RIGHT 8
+#define K_CHAR  NK_CHAR
+#define K_ENTER NK_ENTER
+#define K_BACK  NK_BACK
+#define K_TAB   NK_TAB
+#define K_UP    NK_UP
+#define K_DOWN  NK_DOWN
+#define K_LEFT  NK_LEFT
+#define K_RIGHT NK_RIGHT
 static void press(int k, char ch = 0)
 {
     if (k == K_BACK || k == K_LEFT) { if (g_back) g_back(k); return; }

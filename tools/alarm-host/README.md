@@ -14,6 +14,10 @@ npm run alarm:test
 The copy exists only so the stub headers win the `""` include search over the real firmware headers
 sitting next to the source; `run.mjs` fails if the copy differs from the original by a single byte.
 
+The key codes (`nucleo_kbd.h`), the touch API and the two-screen kit header (`app_large.h`) are the
+firmware's own; the external panel is reported as not attached, so the 320x240 view links but does not run
+(the gallery, `tools/ui-host/apps/alarm.txt`, renders it).
+
 Two things it asserts that are easy to get wrong by eye:
 
 * **Layout** — every string must sit inside 240x121 (the hint bar is the framework's) and no two

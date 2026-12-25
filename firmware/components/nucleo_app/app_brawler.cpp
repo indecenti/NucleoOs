@@ -697,7 +697,7 @@ static void draw_companion(void)
         lg::font(2); d.setTextDatum(top_left); d.setTextColor(hp * 3 <= mhp ? BR_BLOOD : BR_GOLD, BG); d.drawString(l, 8, y + 4);
         snprintf(l, sizeof l, GT("Vite x%d", "Lives x%d"), g.lives);
         d.setTextDatum(top_right); d.setTextColor(BR_GOLD, BG); d.drawString(l, 232, y + 6); d.setTextDatum(top_left);
-        lg::font(0); d.setTextColor(0xFFFF, BG);
+        lg::font(0); d.setTextColor(FG, BG);
         snprintf(l, sizeof l, "%s", brawler_level_name(g.level)); d.drawString(l, 8, y + 32);
         snprintf(l, sizeof l, GT("Punti %ld   Combo %d", "Score %ld   Combo %d"), g.score, g.combo);
         d.setTextColor(BR_MUTED, BG); d.drawString(l, 8, y + 48);
@@ -713,7 +713,7 @@ static void draw_companion(void)
                    : g.screen == SC_OPT ? GT("Impostazioni", "Settings") : g.screen == SC_COOP ? GT("Co-op", "Co-op")
                    : g.screen == SC_LOBBY ? GT("In attesa", "Lobby") : GT("Guida", "Help");
     d.drawString(t, 8, y + 6);
-    lg::font(0); d.setTextColor(0xFFFF, BG);
+    lg::font(0); d.setTextColor(FG, BG);
     if (g.screen == SC_SEL) { d.setTextColor(brawler_hero_color(g.sel), BG); d.drawString(brawler_hero(g.sel)->name, 8, y + 30); }
     else if (g.screen == SC_LOBBY) { d.drawString(GT("altro Cardputer...", "other Cardputer..."), 8, y + 30); }
     lg::comp_keys(GT("INVIO scegli   Esc indietro", "ENTER select   Esc back"));

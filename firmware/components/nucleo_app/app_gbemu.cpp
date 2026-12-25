@@ -2098,8 +2098,9 @@ extern "C" void ui_host_scene(int n)
 static void host_view_large(void)
 {
     bezel_draw();
+    static const unsigned short BAND_A = 0x6D2B, BAND_B = 0x8E2E;
     for (int y = 0; y < s_out_h; y += 8)               // a stand-in picture: bands where the game would be
-        d.fillRect(s_out_x, s_out_y0 + y, s_out_w, 8, (y / 8) & 1 ? 0x6D2B : 0x8E2E);
+        d.fillRect(s_out_x, s_out_y0 + y, s_out_w, 8, (y / 8) & 1 ? BAND_A : BAND_B);
     if (st->menu) menu_draw_big();
 }
 #endif
@@ -2360,7 +2361,8 @@ static void gal_paint(void *)
     // ── left: the picture on its tile (a screenshot sits on a dark screen, a console photo on a light card),
     //    then the system with the resume mark, then the whole title ──
     const int sel = st->sel, tx = 8, tw = WHEEL_X - 16;
-    d.fillRoundRect(tx, top + 2, tw, PIC_H, 10, s_pic_snap ? (unsigned short)0x0841 : (unsigned short)ART_TILE);
+    static const unsigned short SCREEN_OFF = 0x0841;   // the console screen behind a screenshot, whatever the theme
+    d.fillRoundRect(tx, top + 2, tw, PIC_H, 10, s_pic_snap ? SCREEN_OFF : (unsigned short)ART_TILE);
     if (s_pic) {
         const int px = tx + (tw - s_pic_w) / 2, py = top + 2 + (PIC_H - s_pic_h) / 2;
         d.pushImage(px, py, s_pic_w, s_pic_h, (const lgfx::rgb565_t *)s_pic);

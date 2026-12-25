@@ -6,18 +6,23 @@
 // so the cartridge cache it measures is the one the device would get. See tools/emu-host/gg_test.c.
 //
 // What it guards, per cartridge: every frame emits 144 lines; the picture is colour, not a flat field;
-// the page cache stays under the SD budget (1.4 misses/frame); open/close returns every byte; audio
-// is produced every frame; a save state replays bit-exactly.
+// open/close returns every byte; audio is produced every frame; a save state replays bit-exactly.
+// Each cartridge is played twice, side by side, and the two runs must draw the same pictures:
+//   --flash  as the device plays it: over 64 KB the cartridge is mapped from internal flash (nucleo_romstore.c)
+//            and never reads the SD; up to 64 KB it goes through the page pool, under 1.4 SD reads a frame;
+//   --pool   as a device with no spare flash slot plays it (under M5Launcher, an update not confirmed yet):
+//            everything through the pool. A cartridge over the SD budget is reported SLOW, not failed; a pool
+//            smaller than it was fails.
 //
 // The sample is deliberate: the biggest cartridges (the cache), the Codemasters mapper, and the
 // cartridges that once hung on the power-on state or the status-poll race (docs/native-emulation.md §7).
 // `node tools/anima-host/gg-check.mjs --sweep` runs the whole library instead and writes contact
 // sheets to build/gg-sweep/ (a human look at every game, one PNG per 25). Last, the Z80 itself is held
 // to zexall (tools/emu-host/zex_test.c).
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 const ROOT = process.cwd();
 const BUILD = join(ROOT, 'build');
@@ -71,6 +76,7 @@ if (process.argv.includes('--sweep')) {
 }
 
 const bySize = all.map((r) => ({ r, size: statSync(r).size })).sort((a, b) => b.size - a.size).map((x) => x.r);
+const small = all.filter((r) => /\.(gg|sms)$/i.test(r) && statSync(r).size <= 65536 + 512);
 const named = (re) => all.filter((r) => re.test(r));
 const sample = [...new Set([
   ...bySize.slice(0, 3),                                            // the cache under the heaviest load
@@ -79,16 +85,34 @@ const sample = [...new Set([
   ...named(/Evander Holyfield|Monster Truck Wars|Chicago Syndicate|Pac-Attack/i),   // fixed hangs (§7)
   ...named(/Castle of Illusion|Prince of Persia/i),                 // Game Gear carts in Master System mode
   ...named(/World Series Baseball \(/i),                            // 93C46 EEPROM
+  ...small.slice(0, 1),                                             // played from the pool on every device
   // Master System cartridges (zipped here). Ace of Aces is left out: it never initialises the VDP and
   // crashes within a second in SMS Plus exactly as it does here — a dump/BIOS question, not ours.
   ...all.filter((r) => r.startsWith(libSms) && !/Ace of Aces/i.test(r)).slice(0, 2),
 ])].slice(0, 18);
 
-const run = spawnSync(exe, sample, { env: heap, encoding: 'utf8', maxBuffer: 64 << 20 });
 const quiet = (t) => (t || '').split('\n').filter((l) => !/^[IW] \(gg\)/.test(l)).join('\n');
-process.stdout.write(quiet(run.stdout));
-process.stderr.write(quiet(run.stderr));
-let failed = run.status !== 0;
+const start = (cmd, args, e) => new Promise((resolve) => {
+  const p = spawn(cmd, args, { env: e, stdio: ['ignore', 'pipe', 'pipe'] });
+  let stdout = '', stderr = '';
+  p.stdout.on('data', (b) => { stdout += b; });
+  p.stderr.on('data', (b) => { stderr += b; });
+  p.on('error', (err) => resolve({ status: null, stdout, stderr: String(err) }));
+  p.on('close', (status) => resolve({ status, stdout, stderr }));
+});
+// Each run has its own library (hard links), as saves and states are written beside it (<root>/Saves/<sys>/).
+const library = (mode) => {
+  const base = join(BUILD, 'gg-check', mode);
+  rmSync(base, { recursive: true, force: true });
+  return sample.map((rom) => {
+    const dir = join(base, 'ROMs', basename(dirname(rom))), to = join(dir, basename(rom));
+    mkdirSync(dir, { recursive: true });
+    try { linkSync(rom, to); } catch { copyFileSync(rom, to); }     // another drive: no hard links
+    return to;
+  });
+};
+const games = ['flash', 'pool'].map((mode) => start(exe, [`--${mode}`, ...library(mode)], heap));
+let failed = false;
 
 // ── the CPU: zexall, against the vendored z80emu built with OUR z80config.h (HALT/EI caught) ─────────
 // Fetched once into the gitignored test-ROM folder, SHA-256 pinned; skipped (not failed) offline.
@@ -108,12 +132,26 @@ if (!existsSync(zexPath)) {
 if (existsSync(zexPath) && sha256(readFileSync(zexPath)) === ZEX.sha) {
   const zexe = join(BUILD, 'zextest.exe');
   const zc = spawnSync(GCC, ['-std=gnu11', '-O2', '-Wall', '-Wno-unused-function', join(EMU, 'zex_test.c'), '-o', zexe], { env, encoding: 'utf8' });
-  const zr = zc.status === 0 ? spawnSync(zexe, [zexPath], { env, encoding: 'utf8', maxBuffer: 16 << 20 }) : zc;
+  const zr = zc.status === 0 ? await start(zexe, [zexPath], env) : zc;
   const ok = (zr.stdout || '').match(/OK/g)?.length || 0;
   console.log(zr.status === 0 ? `zexall: ${ok} instruction groups OK` : 'zexall: FAILED\n' + (zr.stdout || zr.stderr || ''));
   if (zr.status !== 0) failed = true;
 } else {
   console.log('zexall: SKIP (offline, not cached)');
+}
+
+const pictures = [];
+for (const [i, title] of ['cartridges as the device plays them (over 64 KB: mapped from flash)', 'the same with no flash to map (the page pool)'].entries()) {
+  const run = await games[i];
+  console.log(`\n— ${title} —`);
+  process.stdout.write(quiet(run.stdout));
+  process.stderr.write(quiet(run.stderr));
+  if (run.status !== 0) { failed = true; if (run.status !== 1) console.log(`gg-check: the emulator crashed (status ${run.status})`); }
+  pictures.push([...run.stdout.matchAll(/picture=([0-9a-f]+)/g)].map((m) => m[1]));
+}
+if (pictures[0].length !== sample.length || pictures[0].join() !== pictures[1].join()) {
+  console.log('gg-check: the flash and the pool runs do not draw the same pictures');
+  failed = true;
 }
 
 console.log(failed ? '\ngg-check: FAILED' : `\ngg-check: all green (${sample.length} cartridges + zexall)`);

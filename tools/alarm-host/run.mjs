@@ -11,7 +11,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const app = join(here, '..', '..', 'firmware', 'components', 'nucleo_app', 'app_alarm.cpp');
+const FW = join(here, '..', '..', 'firmware', 'components');
+const app = join(FW, 'nucleo_app', 'app_alarm.cpp');
 const build = join(here, 'build');
 const sandbox = join(here, 'sdroot');
 
@@ -32,7 +33,12 @@ if (Buffer.compare(readFileSync(app), readFileSync(copy)) !== 0) {
   process.exit(1);
 }
 
-const common = ['-std=gnu++17', '-O0', '-I', 'stubs', '-I', '.'];
+// The two-screen kit's header is the real one too; it is copied beside the app so its own "app_ui.h" is the stub.
+copyFileSync(join(FW, 'nucleo_app', 'app_large.h'), join(build, 'app_large.h'));
+
+// The stubs come first; the key codes and the touch API are the firmware's own headers (plain C, no hardware).
+const common = ['-std=gnu++17', '-O0', '-I', 'stubs', '-I', '.', '-I', 'build',
+  '-I', join(FW, 'nucleo_kbd', 'include'), '-I', join(FW, 'nucleo_ui', 'include')];
 const run = (args) =>
   execFileSync(GPP, args, {
     cwd: here,

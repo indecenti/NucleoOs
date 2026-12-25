@@ -2102,7 +2102,8 @@ static void lg_wizard(int which)
         d.drawString(TR5("Nessun problema", "No problem", "Sin problema", "Pas de souci", "Kein Problem"), 42, lg::HEAD + 6);
         const int qs = 116, qx = W2 - qs - 12, qy = lg::HEAD + 34;
         char url[64]; snprintf(url, sizeof url, NUCLEO_SDC_HELP_URL "%s", nucleo_sdcontent_fw_tag());
-        d.fillRect(qx, qy, qs, qs, 0xFFFF);                          // quiet zone always white, whatever the theme
+        static const unsigned short QR_WHITE = 0xFFFF;               // quiet zone always white, whatever the theme
+        d.fillRect(qx, qy, qs, qs, QR_WHITE);
         d.qrcode(url, qx + 2, qy + 2, qs - 4, 3, false);
         static const char *const LN[6][5] = {
             { "Con il Wi-Fi:", "With Wi-Fi:", "Con Wi-Fi:", "Avec le Wi-Fi:", "Mit WLAN:" },

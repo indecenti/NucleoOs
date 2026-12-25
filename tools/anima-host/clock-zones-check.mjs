@@ -76,10 +76,15 @@ function posixOffset(z, t) {   // seconds east of UTC at epoch t (s)
   const inDst = on < off ? (t >= on && t < off) : (t >= on || t < off);   // southern hemisphere wraps the year
   return inDst ? z.dstOff : z.stdOff;
 }
+// One formatter per zone: building one costs ~10x a format() call, and there are ~5.7k samples per zone.
+const formatters = new Map();
 function ianaOffset(id, t) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: id, hourCycle: 'h23', year: 'numeric', month: 'numeric',
-    day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date(t * 1000)).map((x) => [x.type, x.value]));
-  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) / 1000 - t;
+  let f = formatters.get(id);
+  if (!f) formatters.set(id, f = new Intl.DateTimeFormat('en-US', { timeZone: id, hourCycle: 'h23', year: 'numeric', month: 'numeric',
+    day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }));
+  const p = /^(\d+)\/(\d+)\/(\d+), (\d+):(\d+):(\d+)$/.exec(f.format(t * 1000));   // m/d/yyyy, hh:mm:ss
+  if (!p) throw new Error(`Intl printed an unexpected date for ${id}: ${f.format(t * 1000)}`);
+  return Date.UTC(+p[3], +p[1] - 1, +p[2], +p[4], +p[5], +p[6]) / 1000 - t;
 }
 const T0 = Date.UTC(2026, 0, 1) / 1000, T1 = Date.UTC(2028, 0, 1) / 1000, STEP = 3 * 3600 + 17 * 60;   // ~5.7k samples per zone
 // Morocco suspends its +01 during Ramadan (dates move every year): the device keeps +01 all year (see clock_zones.c).
