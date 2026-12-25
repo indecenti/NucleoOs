@@ -8,8 +8,8 @@
   },
   {
    "id": "anima",
-   "version": "0.1.4",
-   "version_code": 5
+   "version": "0.1.5",
+   "version_code": 6
   },
   {
    "id": "arcade",
@@ -252,13 +252,13 @@
  "budget": {
   "bytes": 75497472,
   "ok": true,
-  "used": 39206513
+  "used": 39214987
  },
- "bytes": 60093630,
+ "bytes": 60102104,
  "caps_row": {
   "since": "0.8.11"
  },
- "commit": "7d20df793726d1aa0a878569ee2139af96a3a200",
+ "commit": "ba5480d06701ed21ddc1ed25f24381de2033865d",
  "edition": "cardputer",
  "externals": [
   {
@@ -550,7 +550,7 @@
  "format": 1,
  "generator": "nucleo-webos tools/build.py",
  "gz_twins": 760,
- "hash": "fd78a95fc84b1e3a074050c2243e26753f9a78ffb3a507a58a2a5784081f1b15",
+ "hash": "a236d68214f63edba5ad89eb7abb65d1a41d8de49b3652d27c2aacc90e42f1db",
  "left_out": [
   {
    "id": "cast",
