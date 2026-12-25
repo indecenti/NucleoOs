@@ -452,11 +452,13 @@ bool menu_key(int key, char ch) {
 
         // -------- game over: ENTER = the same fighters again --------
         case SC_OVER:
+            if (g.net && !g.is_host) return true;                 // the host restarts, the guest follows
             if (key == NK_ENTER) { s_coop = (g.nplayers > 1); start_match(); return true; }
             return false;
 
         // -------- level cleared / victory --------
         case SC_CLEAR:
+            if (g.net && !g.is_host) return true;
             if (key == NK_ENTER) {
                 if (g.level >= brawler_level_count() - 1) { menu_goto(SC_MENU); }   // final victory -> menu
                 else {
