@@ -42,6 +42,7 @@ extern "C" {
 }
 
 #include "app_gfx.h"
+#include "nucleo_theme.h"       // THEME_*
 #include "nucleo_surface.h"     // two screens: the film plays on the external panel
 #include "nucleo_extdisp.h"     // ...and the Cardputer becomes its remote
 #include "nucleo_touch.h"       // taps: seek / pause / jump; a vertical drag = volume
@@ -53,20 +54,21 @@ extern "C" {
 
 static const char *V_TAG = "video";
 
-// ---- Design tokens (RGB565), aligned with the Music app for a consistent Media look ----
+// ---- Design tokens (RGB565), the same as Music ----
+// The chrome follows the live theme (docs/native-ui-kit.md); only the status colours are fixed.
+#define BG    THEME_BG
+#define FG    THEME_FG
+#define MUTED THEME_MUTED
+#define DIM   THEME_DIM
+#define LINE  THEME_LINE
+#define INK   THEME_INK
+#define ACC   THEME_ACC
+#define SURF  THEME_LINE    // slider track, raised surface
+#define CAP   THEME_ACC     // the focused row: the one selection look of the OS
 static const unsigned short
-    BG    = 0x0841,   // base background (void blue)
-    SURF  = 0x10A2,   // raised surface / slider track
-    CAP   = 0x1A8B,   // focused settings-row capsule
-    FG    = 0xFFFF,   // primary text
-    MUTED = 0x8C71,   // secondary text (readable grey)
-    DIM   = 0x52CB,   // tertiary text / key hints
-    LINE  = 0x2945,   // hairline separators
-    ACC   = 0x4D9C,   // video accent (matches the launcher tile colour)
     GRN   = 0x8FF3,   // continue-watching / positive
     AMB   = 0xFE8C,   // folders / warm accent
-    MUTERED = 0xF96B, // muted indicator (named MUTERED: M5GFX already defines a global 'RED')
-    INK   = 0x0000;   // text on bright fills
+    MUTERED = 0xF96B; // muted indicator (named MUTERED: M5GFX already defines a global 'RED')
 
 #define VIDEO_DIR     NUCLEO_SD_MOUNT "/data/Videos"
 #define SETTINGS_PATH NUCLEO_SD_MOUNT "/system/config/video.json"
@@ -103,7 +105,16 @@ static int  s_set_tab  = 0;     // 0=PLAY 1=AUDIO 2=VIEW 3=LIBRARY
 static int  s_set_row  = 0;     // -1 = tab header, 0..n-1 = row
 static bool s_set_edit = false; // a slider is in adjust mode (UP/DN/L/R change it)
 static const int SET_ROWS[4] = { 3, 2, 3, 4 };   // LIBRARY gains a "Help" row
-static const char *const TABS[4] = { "PLAY", "AUDIO", "VIEW", "LIBRARY" };
+static bool s_clr = false, s_clr_yes = false;    // "forget where I stopped" waits for a yes (No is focused first)
+static const char *tab_name(int i)
+{
+    switch (i) {
+        case 0:  return TR5("Riproduci", "Play", "Tocar", "Lecture", "Abspielen");
+        case 1:  return TR5("Audio", "Audio", "Audio", "Audio", "Ton");
+        case 2:  return TR5("Vista", "View", "Vista", "Vue", "Ansicht");
+        default: return TR5("Libreria", "Library", "Libreria", "Videos", "Videos");
+    }
+}
 
 // ---- help / manual (bilingual, scrollable) -----------------------------------
 static bool s_help_open  = false;
@@ -770,7 +781,7 @@ static int play_nfv4(const char *vpath, const char *title, const char *reskey, i
     };
     if (!ok_mem) {
         d.fillScreen(0); d.setTextColor(CO_TXT, 0); d.setTextSize(1);
-        d.setCursor(20, 60); d.print("Not enough memory to play");
+        d.setCursor(20, 60); d.print(TR5("Memoria insufficiente", "Not enough memory", "Memoria insuficiente", "Memoire insuffisante", "Zu wenig Speicher"));
         vTaskDelay(pdMS_TO_TICKS(1500));
         cleanup();
         return PR_STOP;
@@ -1241,6 +1252,7 @@ static void draw_row(int i, int y, int h, bool focus)
 
     char disp[72]; snprintf(disp, sizeof disp, "%s", r->name);
     if (!r->dir) { char *dt = strrchr(disp, '.'); if (dt) *dt = 0; }   // hide the .nfv extension
+    for (char *c = disp; *c; c++) if (*c == '_') *c = ' ';
 
     int my = y + (h - 8) / 2;                                // meta text baseline
     if (focus) {
@@ -1340,12 +1352,13 @@ static void draw_tabbar(int active, bool hdr)
     d.fillRect(0, 0, 240, 24, BG);
     int seg = 240 / 4;
     for (int i = 0; i < 4; i++) {
-        int x = i * seg, tw = (int)strlen(TABS[i]) * 6;
+        const char *nm = tab_name(i); const int x = i * seg, tw = (int)strlen(nm) * 6;
         if (i == active) {
-            d.fillRoundRect(x + 3, 3, seg - 6, 17, 8, ACC);
-            d.setTextSize(1); d.setTextColor(INK, ACC); d.setCursor(x + (seg - tw) / 2, 8); d.print(TABS[i]);
+            const int pw = tw + 8 > seg - 6 ? seg - 1 : seg - 6;       // a long name takes the whole segment
+            d.fillRoundRect(x + (seg - pw) / 2, 3, pw, 17, 8, ACC);
+            d.setTextSize(1); d.setTextColor(INK, ACC); d.setCursor(x + (seg - tw) / 2, 8); d.print(nm);
         } else {
-            d.setTextSize(1); d.setTextColor(hdr ? MUTED : DIM, BG); d.setCursor(x + (seg - tw) / 2, 8); d.print(TABS[i]);
+            d.setTextSize(1); d.setTextColor(hdr ? MUTED : DIM, BG); d.setCursor(x + (seg - tw) / 2, 8); d.print(nm);
         }
     }
     d.drawFastHLine(0, 23, 240, LINE);
@@ -1356,10 +1369,12 @@ static void draw_set_row(int y, bool focus, const char *label, const char *val,
 {
     int h = focus ? 50 : 32;
     d.fillRoundRect(4, y, 232, h - 2, 9, focus ? CAP : BG);
-    if (focus) d.fillRoundRect(4, y + 3, 5, h - 8, 2, ACC);   // accent rail
 
-    d.setTextSize(2); d.setTextColor(focus ? FG : MUTED, focus ? CAP : BG);
-    d.setCursor(16, y + (h - 16) / 2 - 1); d.print(label);
+    // The label at size 2 when it fits beside its control, else in Font2 (proportional): never under it.
+    const int ctl = kind == SV_SLIDER ? (focus ? 96 : 64) : kind == SV_TOGGLE ? 42 : kind == SV_ACTION ? 28 : (int)strlen(val) * 12 + 14;
+    d.setTextColor(focus ? INK : MUTED, focus ? CAP : BG); d.setCursor(16, y + (h - 16) / 2 - 1);
+    if ((int)strlen(label) * 12 <= 208 - ctl) { d.setTextSize(2); d.print(label); }
+    else { d.setFont(&fonts::Font2); d.setTextSize(1); d.print(label); d.setFont(&fonts::Font0); }
 
     if (kind == SV_SLIDER) {
         bool edit = focus && s_set_edit;
@@ -1369,7 +1384,7 @@ static void draw_set_row(int y, bool focus, const char *label, const char *val,
         if (onw > 0) d.fillRoundRect(bx, vy, onw, sh, sh / 2, GRN);
         int kx = bx + onw; if (kx < bx + 6) kx = bx + 6; if (kx > bx + sw - 6) kx = bx + sw - 6;
         d.fillCircle(kx, vy + sh / 2, edit ? sh / 2 + 2 : sh / 2 + 1, FG);
-        if (edit) d.drawRoundRect(bx - 2, vy - 2, sw + 4, sh + 4, (sh + 4) / 2, ACC);
+        if (edit) d.drawRoundRect(bx - 2, vy - 2, sw + 4, sh + 4, (sh + 4) / 2, INK);     // adjust-mode outline
         return;
     }
     if (kind == SV_TOGGLE) {
@@ -1381,7 +1396,7 @@ static void draw_set_row(int y, bool focus, const char *label, const char *val,
     }
     if (kind == SV_ACTION) {
         int bw = 28, bh = 22, bx = 230 - bw, vy = y + (h - bh) / 2;
-        d.fillRoundRect(bx, vy, bw, bh, 6, focus ? ACC : SURF);
+        if (!focus) d.fillRoundRect(bx, vy, bw, bh, 6, SURF);
         unsigned short ar = focus ? INK : MUTED;
         int ax = bx + bw / 2 - 2, ay = vy + bh / 2;
         d.fillTriangle(ax, ay - 4, ax, ay + 4, ax + 4, ay, ar);    // chevron
@@ -1389,42 +1404,51 @@ static void draw_set_row(int y, bool focus, const char *label, const char *val,
     }
     if (val && val[0]) {                                      // SV_TEXT value chip
         int vw = (int)strlen(val) * 12 + 14, vh = 22, bx = 230 - vw, vy = y + (h - vh) / 2;
-        if (focus) d.fillRoundRect(bx, vy, vw, vh, 6, SURF);
-        d.setTextSize(2); d.setTextColor(focus ? FG : MUTED, focus ? SURF : BG);
+        d.setTextSize(2); d.setTextColor(focus ? INK : MUTED, focus ? CAP : BG);
         d.setCursor(bx + 7, vy + 3); d.print(val);
     }
 }
 
-static const char *repeat_str(void) { return s_repeat == 0 ? "Off" : s_repeat == 1 ? "One" : "All"; }
-static const char *resume_str(void) { return s_resume_mode == 0 ? "Ask" : s_resume_mode == 1 ? "Auto" : "Off"; }
+static const char *repeat_str(void) { return s_repeat == 0 ? TR5("No", "Off", "No", "Non", "Aus") : s_repeat == 1 ? TR5("Uno", "One", "Uno", "Un", "Eins") : TR5("Tutti", "All", "Todo", "Tout", "Alle"); }
+static const char *resume_str(void) { return s_resume_mode == 0 ? TR5("Chiedi", "Ask", "Pide", "Demande", "Fragen") : s_resume_mode == 1 ? "Auto" : TR5("No", "Off", "No", "Non", "Aus"); }
 
 struct SetItem { const char *label; char val[16]; int kind; bool on; int slider; };
+// The keys of what is open (<= 39 characters): the hint bar and the companion's key line.
+static const char *hint_text(void)
+{
+    if (s_help_open) return TR5("su/giu scorri   esc indietro", "up/dn scroll   esc back", "ar/ab mover   esc atras", "h/b defile   esc retour", "auf/ab blaettern   esc zurueck");
+    if (s_set_open) return s_set_edit ? TR5("</> regola   invio fatto", "</> adjust   enter done", "</> ajusta   intro listo", "</> regle   entree ok", "</> regeln   enter fertig")
+                                      : TR5("> scheda   su/giu riga   invio cambia", "> tab   up/dn row   enter change", "> ficha   ar/ab fila   intro cambia", "> onglet   h/b ligne   entree change", "> Tab   auf/ab Zeile   enter aendern");
+    return TR5("invio apri   canc su   tab menu", "enter open   del up   tab menu", "intro abre   supr subir   tab menu", "entree ouvre   suppr haut   tab menu", "enter auf   entf hoch   tab Menue");
+}
+static const char *CLR_TITLE(void) { return TR5("Azzera riprese?", "Clear resumes?", "Borrar puntos?", "Effacer reprise?", "Merker loeschen?"); }
+static const char *CLR_MSG(void)   { return TR5("I video ripartono dall'inizio", "Videos will start from the top", "Los videos empiezan de cero", "Les videos repartent du debut", "Videos beginnen von vorn"); }
 
 static int build_items(SetItem *it)
 {
     memset(it, 0, sizeof(SetItem) * 6);
     if (s_set_tab == 0) {                                     // PLAY
         it[0].label = "Autoplay"; it[0].kind = SV_TOGGLE; it[0].on = s_autoplay;
-        it[1].label = "Repeat";   it[1].kind = SV_TEXT;   snprintf(it[1].val, 16, "%s", repeat_str());
-        it[2].label = "Resume";   it[2].kind = SV_TEXT;   snprintf(it[2].val, 16, "%s", resume_str());
+        it[1].label = TR5("Ripeti", "Repeat", "Repetir", "Repeter", "Wiederholen"); it[1].kind = SV_TEXT;   snprintf(it[1].val, 16, "%s", repeat_str());
+        it[2].label = TR5("Riprendi", "Resume", "Seguir", "Reprise", "Weiter"); it[2].kind = SV_TEXT;   snprintf(it[2].val, 16, "%s", resume_str());
         return 3;
     }
     if (s_set_tab == 1) {                                     // AUDIO
-        it[0].label = "Volume";    it[0].kind = SV_SLIDER; it[0].slider = nucleo_audio_volume();
-        it[1].label = "Start Vol"; it[1].kind = SV_TEXT;   snprintf(it[1].val, 16, s_vol_default ? "%d%%" : "Last", s_vol_default);
+        it[0].label = TR5("Volume", "Volume", "Volumen", "Volume", "Volume"); it[0].kind = SV_SLIDER; it[0].slider = nucleo_audio_volume();
+        it[1].label = TR5("Volume all'avvio", "Start volume", "Volumen inicial", "Volume initial", "Startvolume"); it[1].kind = SV_TEXT;   if (s_vol_default) snprintf(it[1].val, 16, "%d%%", s_vol_default); else snprintf(it[1].val, 16, "%s", TR5("ultimo", "last", "ultimo", "dernier", "letztes"));
         return 2;
     }
     if (s_set_tab == 2) {                                     // VIEW
-        it[0].label = "Bright"; it[0].kind = SV_SLIDER; it[0].slider = nucleo_app_brightness();
-        it[1].label = "Sort";   it[1].kind = SV_TEXT;   snprintf(it[1].val, 16, s_sort == 0 ? "Name" : "Length");
-        it[2].label = "Time";   it[2].kind = SV_TEXT;   snprintf(it[2].val, 16, s_time_rem ? "Left" : "Total");
+        it[0].label = TR5("Luce", "Light", "Luz", "Lumiere", "Licht"); it[0].kind = SV_SLIDER; it[0].slider = nucleo_app_brightness();
+        it[1].label = TR5("Ordina per", "Sort by", "Ordenar", "Trier par", "Ordnen"); it[1].kind = SV_TEXT;   snprintf(it[1].val, 16, "%s", s_sort == 0 ? TR5("Nome", "Name", "Nombre", "Nom", "Name") : TR5("Durata", "Length", "Tiempo", "Duree", "Dauer"));
+        it[2].label = TR5("Tempo", "Time", "Tiempo", "Temps", "Zeit"); it[2].kind = SV_TEXT;   snprintf(it[2].val, 16, "%s", s_time_rem ? TR5("Resta", "Left", "Queda", "Reste", "Rest") : TR5("Totale", "Total", "Total", "Total", "Gesamt"));
         return 3;
     }
     // LIBRARY
-    it[0].label = "Continue"; it[0].kind = SV_TEXT; { int n = resume_refresh(); snprintf(it[0].val, 16, "%d", n); }
-    it[1].label = "Clear All"; it[1].kind = SV_ACTION;
-    it[2].label = "Rescan";    it[2].kind = SV_ACTION;
-    it[3].label = "Help";      it[3].kind = SV_ACTION;
+    it[0].label = TR5("Da riprendere", "To resume", "Por seguir", "A reprendre", "Angefangen"); it[0].kind = SV_TEXT; { int n = resume_refresh(); snprintf(it[0].val, 16, "%d", n); }
+    it[1].label = TR5("Azzera riprese", "Clear resumes", "Borrar puntos", "Effacer reprises", "Merker loeschen"); it[1].kind = SV_ACTION;
+    it[2].label = TR5("Rileggi la SD", "Rescan the SD", "Releer la SD", "Relire la SD", "SD neu lesen"); it[2].kind = SV_ACTION;
+    it[3].label = TR5("Guida", "Help", "Ayuda", "Aide", "Hilfe"); it[3].kind = SV_ACTION;
     return 4;
 }
 
@@ -1436,10 +1460,10 @@ static void draw_settings(int ch)
 
     SetItem it[6]; int n = build_items(it);
 
-    d.setClipRect(0, 24, 240, ch - 36);
+    d.setClipRect(0, 24, 240, ch - 24);                      // the keys are in the hint bar
     if (hdr_mode) {
         int y = 30;                                          // dimmed preview; DOWN to focus
-        for (int i = 0; i < n && y < ch - 12; i++) {
+        for (int i = 0; i < n && y < ch; i++) {
             draw_set_row(y, false, it[i].label, it[i].val, it[i].kind, it[i].on, it[i].slider);
             y += 34;
         }
@@ -1450,16 +1474,12 @@ static void draw_settings(int ch)
             if (dist == 0)     y = cy - h / 2;
             else if (dist < 0) y = cy - 25 + dist * 32;
             else               y = cy + 25 + (dist - 1) * 32;
-            if (y + h > 24 && y < ch - 12)
+            if (y + h > 24 && y < ch)
                 draw_set_row(y, i == f, it[i].label, it[i].val, it[i].kind, it[i].on, it[i].slider);
         }
     }
     d.clearClipRect();
-
-    d.setTextSize(1); d.setTextColor(DIM, BG); d.setCursor(8, ch - 10);
-    if (s_set_edit)     d.print("L/R adjust   ENTER done");
-    else if (hdr_mode)  d.print("RIGHT tab   DOWN rows   ESC close");
-    else                d.print("UP/DN row   RIGHT tab   ENTER ok");
+    if (s_clr) app_ui_confirm(CLR_TITLE(), CLR_MSG(), s_clr_yes);
 }
 
 // Adjust the focused slider (AUDIO>Volume or VIEW>Bright) by delta.
@@ -1471,6 +1491,7 @@ static void slider_adjust(int delta)
 
 static void on_tab(void)
 {
+    if (s_clr) return;
     s_set_open = !s_set_open;
     s_set_tab = 0;            // PLAY is the entry tab
     s_set_row = -1;          // start in the tab header: RIGHT switches tab, DOWN enters rows
@@ -1483,12 +1504,16 @@ static void on_tab(void)
 // back handler (video_back). So tabs cycle with RIGHT and "back" is handled hierarchically.
 static void settings_key(int key, char ch)
 {
-    (void)ch;
+    if (s_clr) {
+        const int r = app_ui_confirm_key(key, ch, &s_clr_yes);
+        if (r >= 0) { s_clr = false; if (r) { remove(RESUME_DB); resume_refresh(); } }
+        nucleo_app_request_draw(); return;
+    }
     if (s_set_edit) {
         if      (key == NK_RIGHT || key == NK_UP) slider_adjust(+5);
         else if (key == NK_DOWN)                  slider_adjust(-5);
         else if (key == NK_ENTER)                 s_set_edit = false;
-        nucleo_app_request_draw(); return;
+        update_hint(); nucleo_app_request_draw(); return;
     }
     if (key == NK_RIGHT) {                                    // horizontal pager from anywhere
         s_set_tab = (s_set_tab + 1) % 4;
@@ -1520,7 +1545,7 @@ static void settings_key(int key, char ch)
             else if (s_set_row == 1) { s_sort = (s_sort + 1) % 2; save_settings(); resort(); }
             else if (s_set_row == 2) { s_time_rem = !s_time_rem; save_settings(); }
         } else {                                              // LIBRARY
-            if      (s_set_row == 1) { remove(RESUME_DB); resume_refresh(); }
+            if      (s_set_row == 1) { if (resume_refresh()) { s_clr = true; s_clr_yes = false; } }   // nothing saved: nothing to ask
             else if (s_set_row == 2) { scan(); }
             else if (s_set_row == 3) { s_help_open = true; s_help_scroll = 0; }
         }
@@ -1538,11 +1563,12 @@ static bool video_back(int key)
     if (s_help_open) {                                   // manual closes back to the LIBRARY tab
         (void)key; s_help_open = false; update_hint(); nucleo_app_request_draw(); return true;
     }
+    if (s_clr) { if (key == NK_LEFT) s_clr_yes = !s_clr_yes; else s_clr = false; nucleo_app_request_draw(); return true; }
     if (s_set_open) {
         if (s_set_edit) {
             if (key == NK_LEFT) slider_adjust(-5);            // Left = value down
             else                s_set_edit = false;           // Esc = done adjusting
-            nucleo_app_request_draw(); return true;
+            update_hint(); nucleo_app_request_draw(); return true;
         }
         if (s_set_row >= 0) s_set_row = -1;                   // row -> tab header
         else               { s_set_open = false; update_hint(); }   // header -> close sheet
@@ -1603,14 +1629,14 @@ static void draw_help(int ch)
 {
     d.fillRect(0, 0, 240, ch, BG);
     d.fillRect(0, 0, 240, 24, BG);
-    d.setTextSize(2); d.setTextColor(FG, BG); d.setCursor(10, 4); d.print(TR("Guida", "Help"));
+    d.setTextSize(2); d.setTextColor(FG, BG); d.setCursor(10, 4); d.print(TR5("Guida", "Help", "Ayuda", "Aide", "Hilfe"));
     // The manual half for the active OS language (Italian only for "it", like TR()).
     const bool help_en = nucleo_tr("it", "en")[0] == 'e';
     const char *const *HL = help_en ? HELP_LINES_EN : HELP_LINES;
     const int HELP_N = help_en ? HELP_N_EN : HELP_N_IT;
     d.drawFastHLine(0, 23, 240, LINE);
 
-    const int LH = 11, top = 28, bot = ch - 12;
+    const int LH = 11, top = 28, bot = ch;
     int vis = (bot - top) / LH;
     int maxs = HELP_N - vis; if (maxs < 0) maxs = 0;
     if (s_help_scroll > maxs) s_help_scroll = maxs;
@@ -1633,8 +1659,6 @@ static void draw_help(int ch)
         d.fillRoundRect(236, top, 2, trh, 1, SURF);
         d.fillRoundRect(236, ky, 2, kh, 1, ACC);
     }
-    d.setTextSize(1); d.setTextColor(DIM, BG); d.setCursor(8, ch - 10);
-    d.print(maxs > 0 ? "UP/DN scroll   ESC back" : "ESC back");
 }
 
 // ===== two screens ==============================================================================================
@@ -1650,6 +1674,7 @@ static void lg_title(int idx, char *buf, size_t n)            // display name: n
 {
     snprintf(buf, n, "%s", st->e[idx].name);
     if (!st->e[idx].dir) { char *dt = strrchr(buf, '.'); if (dt) *dt = 0; }
+    for (char *c = buf; *c; c++) if (*c == '_') *c = ' ';
 }
 
 // A series in one folder ("Wallace e Gromit - Una Fantastica Gita", "Wallace e Gromit - I Pantaloni...") reads as a
@@ -1734,11 +1759,63 @@ static void lg_card(int x, int y, int w, int h)
     }
 }
 
+// The settings on the panel: the same rows as the Cardputer's sheet. Tap a tab to go there, a row to change it, the
+// slider to set that level.
+enum { SETX = 8, LGK_SETTAB0 = 0x01 /* ..0x04: a settings tab */ };
+static void lg_settings(int W, int H)
+{
+    const int y = lg::header(TR5("Impostazioni", "Settings", "Ajustes", "Reglages", "Einstellungen"), nullptr, ACC, NK_BACK);
+    d.fillRect(0, y, W, H - y, BG);
+    const char *names[4]; for (int i = 0; i < 4; i++) names[i] = tab_name(i);
+    const int y0 = lg::tabs(y + 2, names, 4, s_set_tab, ACC, "\x01\x02\x03\x04");
+    SetItem it[6]; const int n = build_items(it), rh = 40;
+    d.fillRect(0, y0, W, H - y0, BG);
+    for (int i = 0; i < n; i++) {
+        const int ry = y0 + i * rh;
+        lg::Setting s = { it[i].label, nullptr, it[i].val, lg::ROW_VALUE, -1, -1, it[i].on, false, 0, 0, 0 };
+        if (it[i].kind == SV_TOGGLE) s.kind = lg::ROW_TOGGLE;
+        else if (it[i].kind == SV_ACTION) s.kind = lg::ROW_NAV;
+        else if (it[i].kind == SV_SLIDER) { s.kind = lg::ROW_SLIDER; s.pct = it[i].slider; snprintf(it[i].val, 16, "%d%%", s.pct); }
+        lg::setting(SETX, ry + 2, W - 2 * SETX, rh, s, i == s_set_row, ACC);
+        if (s_clr) continue;
+        if (s.kind == lg::ROW_SLIDER) lg::field(SETX, ry + rh / 2, W - 2 * SETX, rh / 2);
+        nucleo_touch_add(SETX, ry, W - 2 * SETX, rh, NK_CHAR, (char)(NUCLEO_TOUCH_ROW + i));
+    }
+    if (!s_clr) return;
+    nucleo_touch_clear();                                     // over it: only the question's two buttons answer
+    const int dw = 280, dh = 128, dx = (W - dw) / 2, dy = (H - dh) / 2, bw = (dw - 36) / 2; const unsigned short cb = lg::card();
+    lg::panel(dx, dy, dw, dh); d.drawRoundRect(dx, dy, dw, dh, 10, MUTERED);
+    lg::font(2); d.setTextColor(FG, cb); d.drawString(CLR_TITLE(), dx + 14, dy + 12);
+    lg::font(0); d.setTextColor(MUTED, cb); d.drawString(CLR_MSG(), dx + 14, dy + 46);
+    lg::button(dx + 12, dy + dh - 50, bw, 38, TR5("No", "No", "No", "Non", "Nein"), s_clr_yes ? LINE : ACC, s_clr_yes ? FG : INK, NK_CHAR, 'n');
+    lg::button(dx + 24 + bw, dy + dh - 50, bw, 38, TR5("Azzera", "Clear", "Borrar", "Effacer", "Loeschen"), s_clr_yes ? MUTERED : LINE, s_clr_yes ? INK : FG, NK_CHAR, 'y');
+}
+static bool lg_settings_touch(int key, char ch)               // true = it was a touch on that page
+{
+    int tx;
+    if (s_clr) return false;
+    if (lg::tap(key, ch, &tx, nullptr)) {                     // a slider: volume, or the light of the screen
+        const int p = lg::slider_at(tx, SETX + 9, d.width() - 2 * SETX - 21);
+        s_set_row = 0; s_set_edit = false;
+        if (s_set_tab == 1) nucleo_audio_set_volume(p); else nucleo_app_set_brightness(p);
+    } else if (key == NK_CHAR && ch >= LGK_SETTAB0 && ch < LGK_SETTAB0 + 4) {
+        s_set_tab = ch - LGK_SETTAB0; s_set_row = -1; s_set_edit = false;
+    } else if (nucleo_touch_is_row(key, ch)) {
+        SetItem it[6]; const int i = ch - NUCLEO_TOUCH_ROW;
+        if (i >= build_items(it)) return true;
+        s_set_row = i; s_set_edit = false;
+        if (it[i].kind != SV_SLIDER) settings_key(NK_ENTER, 0);
+    } else return false;
+    update_hint(); nucleo_app_request_draw();
+    return true;
+}
+
 static void draw_large(void)
 {
     if (!st) return;
     const int W = d.width(), H = d.height();
     nucleo_touch_clear();
+    if (s_set_open && !s_help_open) { lg_settings(W, H); nucleo_touch_commit(); return; }
     // header: where we are + how many; the back chevron leaves a folder, the menu opens the settings
     const bool sub = strcmp(s_path, "/") != 0;
     char ctx[48];
@@ -1747,9 +1824,8 @@ static void draw_large(void)
     char cnt[24]; snprintf(cnt, sizeof cnt, "%d %s", s_n, s_n == 1 ? TR("elemento", "item") : TR("elementi", "items"));
     const int body = lg::header(ctx, cnt, ACC, sub ? NK_DEL : NK_BACK, NK_TAB), bh = H - body;
     s_vtap_n = 0;
-    if (s_set_open || s_help_open) {                         // keyboard work happens on the Cardputer
-        lg::message(0, body, W, bh, s_help_open ? TR("Guida aperta sul Cardputer", "Manual open on the Cardputer")
-                                                : TR("Impostazioni sul Cardputer", "Settings on the Cardputer"), nullptr, MUTED);
+    if (s_help_open) {                                       // the manual is read on the Cardputer
+        lg::message(0, body, W, bh, TR5("Guida aperta sul Cardputer", "Manual open on the Cardputer", "Guia abierta en el Cardputer", "Guide ouvert sur le Cardputer", "Hilfe auf dem Cardputer"), nullptr, MUTED);
         nucleo_touch_commit();
         return;
     }
@@ -1785,7 +1861,7 @@ static void draw_companion(int top, int ch)
         char m[40] = "";
         if (r->dir) snprintf(m, sizeof m, "%u video", (unsigned)r->count);
         else if (r->old) snprintf(m, sizeof m, "%s", TR("formato vecchio", "old format"));
-        else if (r->resume > 0) { char a[8], b[8]; fmt_mmss(a, sizeof a, r->resume); fmt_mmss(b, sizeof b, r->dur); snprintf(m, sizeof m, "%s %s / %s", TR("riprendi", "resume"), a, b); }
+        else if (r->resume > 0 && r->dur) { char a[8], b[8]; fmt_mmss(a, sizeof a, r->resume); fmt_mmss(b, sizeof b, r->dur); snprintf(m, sizeof m, "%s %s / %s", TR("riprendi", "resume"), a, b); }
         else if (r->dur) fmt_mmss(m, sizeof m, r->dur);
         int my = top + 22 + nl * 20;
         d.setTextColor(r->resume > 0 && !r->dir ? GRN : MUTED, BG);
@@ -1801,7 +1877,7 @@ static void draw_companion(int top, int ch)
             my += 10;
         }
         // where the pick sits in the folder: a dot per entry (a bar past 24)
-        const int bx = 8, bw = 224, by = top + ch - 8;
+        const int bx = 8, bw = 224, by = top + ch - 19;
         if (s_n <= 24) for (int i = 0; i < s_n; i++) {
             const int cx = bx + (s_n == 1 ? bw / 2 : i * bw / (s_n - 1));
             d.fillCircle(cx, by, i == s_sel ? 3 : 2, i == s_sel ? ACC : LINE);
@@ -1810,7 +1886,24 @@ static void draw_companion(int top, int ch)
             d.fillRect(bx + (bw - 12) * s_sel / (s_n - 1), by - 2, 12, 4, ACC);
         }
     }
+    lg::comp_keys(hint_text());
+}
+
+// ... and while it shows the settings: the row in hand, large, and its value.
+static void draw_set_companion(int top, int ch)
+{
+    d.fillRect(0, top, 240, ch, BG);
+    const int y = lg::comp_head(TR5("Impostazioni", "Settings", "Ajustes", "Reglages", "Einstellungen"), ACC);
+    SetItem it[6]; const int n = build_items(it), i = s_set_row;
+    d.setFont(&fonts::FreeSansBold9pt7b);
+    d.setTextColor(s_clr ? MUTERED : FG, BG); d.drawString(s_clr ? CLR_TITLE() : i >= 0 && i < n ? it[i].label : tab_name(s_set_tab), 8, y + 6);
+    if (!s_clr && i >= 0 && i < n && it[i].kind != SV_ACTION) {
+        if (it[i].kind == SV_SLIDER) snprintf(it[i].val, 16, "%d%%", it[i].slider);
+        else if (it[i].kind == SV_TOGGLE) snprintf(it[i].val, 16, "%s", it[i].on ? TR5("Si'", "On", "Si", "Oui", "An") : TR5("No", "Off", "No", "Non", "Aus"));
+        d.setTextColor(ACC, BG); d.drawString(it[i].val, 8, y + 30);
+    }
     d.setFont(&fonts::Font0);
+    lg::comp_keys(s_clr ? TR5("y azzera   n no", "y clear   n no", "y borra   n no", "y efface   n non", "y loeschen   n nein") : hint_text());
 }
 
 static void draw(void)
@@ -1818,20 +1911,24 @@ static void draw(void)
     if (!st) return;
     int ch = nucleo_app_content_height();
     int top = nucleo_app_content_top();
-    if (s_help_open) { draw_help(ch); return; }
+    const bool two = nucleo_app_two_screens();
+    if (s_help_open) { draw_help(two ? ch - 13 : ch); if (two) lg::comp_keys(hint_text()); return; }
+    if (two) { if (s_set_open) draw_set_companion(top, ch); else draw_companion(top, ch); return; }
     if (s_set_open) { draw_settings(ch); return; }
-    if (nucleo_app_two_screens()) { draw_companion(top, ch); return; }
 
     draw_header(top, s_n);
     int lt = top + HEAD_H, lh = ch - HEAD_H;
 
     if (s_n == 0) {
         d.fillRect(0, lt, 240, lh, BG);
-        d.setTextSize(1); d.setTextColor(DIM, BG);
-        if (strcmp(s_path, "/")) { d.setCursor(12, lt + 16); d.print("(empty folder)"); }
-        else {
-            d.setCursor(12, lt + 16); d.print("No .nfv clips in /data/Videos");
-            d.setCursor(12, lt + 30); d.print(TR("Converti: app web Video Studio", "Convert: Video Studio web app"));
+        const bool root = !strcmp(s_path, "/");
+        d.setTextSize(2); d.setTextColor(MUTED, BG); d.setCursor(12, lt + 20);
+        d.print(root ? TR5("Nessun video", "No videos", "Sin videos", "Aucune video", "Keine Videos") : TR5("Cartella vuota", "Empty folder", "Carpeta vacia", "Dossier vide", "Leerer Ordner"));
+        if (root) {
+            d.setFont(&fonts::Font2); d.setTextSize(1);
+            d.setCursor(12, lt + 44); d.print(TR5("Clip .nfv in /data/Videos", ".nfv clips in /data/Videos", "Clips .nfv en /data/Videos", "Clips .nfv dans /data/Videos", ".nfv-Clips in /data/Videos"));
+            d.setCursor(12, lt + 60); d.print(TR5("Convertili con Video Studio (web)", "Convert them in Video Studio (web)", "Conviertelos en Video Studio (web)", "Convertis dans Video Studio (web)", "Umwandeln: Video Studio (Web)"));
+            d.setFont(&fonts::Font0);
         }
         return;
     }
@@ -1937,7 +2034,7 @@ static void on_key(int key, char ch)
         else if (key == NK_UP)   s_help_scroll--;
         nucleo_app_request_draw(); return;
     }
-    if (s_set_open) { settings_key(key, ch); return; }
+    if (s_set_open) { if (!lg_settings_touch(key, ch)) settings_key(key, ch); return; }
 
     if (nucleo_touch_is_row(key, ch)) {                       // a tapped row: pick it, or open it if picked
         int slot = ch - NUCLEO_TOUCH_ROW;
@@ -1977,14 +2074,10 @@ static void tick(void) {}
 
 static void update_hint(void)
 {
-    int hs = s_set_open ? (s_set_edit ? 2 : 1) : 0;
+    int hs = s_help_open ? 3 : s_set_open ? (s_set_edit ? 2 : 1) : 0;
     if (hs == s_hint_last) return;
     s_hint_last = hs;
-    switch (hs) {
-        case 1:  nucleo_app_set_hint(TR5("DX scheda \xb7 SU/GIU riga \xb7 ESC chiudi", "RIGHT tab \xb7 UP/DN row \xb7 ESC close", "DER tab \xb7 AR/AB fila \xb7 ESC cierra", "DR. onglet \xb7 H/B ligne \xb7 ESC ferme", "RECHTS Tab \xb7 AUF/AB Zeile \xb7 ESC zu")); break;
-        case 2:  nucleo_app_set_hint(TR5("SX/DX regola \xb7 INVIO fatto", "L/R adjust \xb7 ENTER done", "IZQ/DER ajusta \xb7 INTRO ok", "G/D regle \xb7 ENTREE ok", "L/R regeln \xb7 ENTER ok")); break;
-        default: nucleo_app_set_hint(TR5("invio apri \xb7 canc su \xb7 TAB menu", "enter play/open \xb7 del up \xb7 TAB menu", "intro abre \xb7 supr subir \xb7 TAB menu", "entree lire \xb7 suppr haut \xb7 TAB menu", "enter Start \xb7 entf hoch \xb7 TAB Menue"));
-    }
+    nucleo_app_set_hint(hint_text());
 }
 
 static void enter(void)

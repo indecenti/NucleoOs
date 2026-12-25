@@ -4,6 +4,16 @@
 @sd data/Videos/Gatti_sul_tetto.nfv NFV1
 @sd data/Videos/Serie/Episodio_01.nfv NFV1
 @sd data/Videos/Serie/Episodio_02.nfv NFV1
+@sd data/Videos/.nfv-resume 95|Gatti_sul_tetto.nfv
 home
 pick      D
 folder    ENTER
+settings  TAB
+setrow    TAB D D
+setaudio  TAB R D
+bright    TAB R R D ENTER
+library   TAB R R R D D
+help      TAB R R R D D D D ENTER
+clear     TAB R R R D D ENTER
+lg_sort   TAB tap:180,50 row:1
+lg_clear  TAB tap:290,50 row:1
