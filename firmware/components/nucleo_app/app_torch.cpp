@@ -147,8 +147,8 @@ static bool poll(void)
 // <= 39 chars: the hint bar shows no more (also the companion's key line)
 static const char *hint(void)
 {
-    return TR5("spazio on  1-3 col.  tab modo  U/D reg.", "spc on  1-3 color  tab mode  U/D adj.",
-               "esp. on  1-3 color  tab modo  U/D ajus.", "esp. on  1-3 coul.  tab mode  U/D regl.",
+    return TR5("spazio on  1-3 col.  tab modo  U/D", "spc on  1-3 color  tab mode  U/D",
+               "esp. on  1-3 color  tab modo  U/D", "esp. on  1-3 coul.  tab mode  U/D",
                "Leer an  1-3 Farbe  tab Modus  U/D");
 }
 

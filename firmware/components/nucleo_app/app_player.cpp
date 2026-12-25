@@ -1940,7 +1940,7 @@ static void draw_companion(void)
             if (s_np_meta[0]) { char m[48]; snprintf(m, sizeof m, "%.38s", s_np_meta); d.drawString(m, 8, y + 44); }
             if (st->qn) { char q[16]; snprintf(q, sizeof q, "%d/%d", st->qidx + 1, st->qn); d.setTextDatum(top_right); d.drawString(q, 232, y + 44); d.setTextDatum(top_left); }
             lg::comp_keys(s_np ? TR("INVIO pausa  [ ]  </> 10s  su/giu vol", "ENTER pause  [ ]  </> 10s  up/dn vol")
-                               : TR("INVIO apri  spazio pausa  -> in riprod.", "ENTER open  space pause  -> playing"));
+                               : TR("INVIO apri  spazio pausa  -> brano", "ENTER open  space pause  -> playing"));
             if (!active) return;
         } else {                                                      // the pick
             if (s_n && s_sel < s_n) {
