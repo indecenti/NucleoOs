@@ -104,6 +104,8 @@ static LovyanGFX *nh_target = &nh_panel;
 LovyanGFX *nucleo_app_gfx(void) { return nh_target; }
 bool nucleo_app_is_buffered(void) { return nh_target != &nh_panel; }
 void nucleo_app_set_gfx(LovyanGFX *g) { nh_target = g ? g : &nh_panel; }
+void nucleo_app_set_gfx_glass(LovyanGFX *g) { nucleo_app_set_gfx(g); }
+extern "C" bool nucleo_extdisp_draw_internal(void (*)(void *)) { return false; }   // one screen here: no companion to draw
 M5Canvas *nucleo_screen(void) { return &nh_canvas; }
 bool nucleo_screen_acquire(void) { return true; }
 void nucleo_screen_release(void) {}
