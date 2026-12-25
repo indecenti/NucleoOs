@@ -1330,7 +1330,7 @@ static void on_key(int key, char ch) {
             break;
         case ST_PLAY:
             if(s_paused){
-                if(key==NK_ENTER){ s_paused=false; int64_t gap=esp_timer_get_time()-s_pause_us;   // the clock stood still
+                if(key==NK_ENTER){ s_paused=false; int64_t gap=s_mode==MODE_AI?esp_timer_get_time()-s_pause_us:0;   // the clock stood still (online it did not)
                     s_go_us+=gap; s_s1.move_next_us+=gap; s_s2.move_next_us+=gap; nucleo_app_request_draw(); }
                 break;
             }
