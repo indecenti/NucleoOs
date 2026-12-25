@@ -621,7 +621,7 @@ bool frame(void (*paint)(void *ud), void *ud, int y0, int h, bool exact)
     // 8-bit: the canvas as it is (~100 rows of 320). exact: the same bytes as RGB565 (~50 rows), so theme
     // colours land exactly as when drawn straight to the panel — twice the strips, no extra RAM.
     const int bpp = exact ? 2 : 1, rows = c->height() / bpp;
-    if (exact) { s_out.setColorDepth(16); s_out.setBuffer(buf, W, rows); }
+    if (exact) { if (s_out.getColorDepth() != lgfx::rgb565_2Byte) s_out.setColorDepth(16); s_out.setBuffer(buf, W, rows); }
     M5Canvas *out = exact ? &s_out : c;
     // A pending screenshot rides along on a whole frame (never on a partial repaint of a band).
     bool cap = s_cap == 1 && y0 == 0 && h == d.height() && W <= 320;
@@ -661,7 +661,7 @@ bool frame_rect(void (*paint)(void *ud), void *ud, int x0, int y0, int w, int h,
     LovyanGFX *panel = &d;
     uint8_t *buf = (uint8_t *)c->getBuffer();
     const int bpp = exact ? 2 : 1, rows = c->height() / bpp;
-    if (exact) { s_out.setColorDepth(16); s_out.setBuffer(buf, w, rows); }
+    if (exact) { if (s_out.getColorDepth() != lgfx::rgb565_2Byte) s_out.setColorDepth(16); s_out.setBuffer(buf, w, rows); }
     M5Canvas *out = exact ? &s_out : c;
     for (int oy = y0; oy < y0 + h; oy += rows) {
         const int sh = y0 + h - oy < rows ? y0 + h - oy : rows;
@@ -780,7 +780,12 @@ static void cp_push_canvas(void *g)
 static void cp_direct(void *g)
 {
     if (!s_cp.paint) return;
-    nucleo_app_set_gfx_glass((LovyanGFX *)g);                 // not a buffer: an app that can repaints only what moved
+    LovyanGFX *panel = (LovyanGFX *)g;
+    nucleo_app_set_gfx_glass(panel);                          // not a buffer: an app that can repaints only what moved
+    // The app paints its content area only, and with two screens nobody draws the hint bar under it: those rows kept the
+    // keys of the launcher's companion. Cleared once, when the app takes the glass.
+    const int used = nucleo_app_content_height();
+    if (s_cp.force && used < panel->height()) panel->fillRect(0, used, panel->width(), panel->height() - used, BG);
     s_cp.paint();
     nucleo_app_set_gfx(nullptr);
 }

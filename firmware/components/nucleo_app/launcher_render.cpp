@@ -1760,7 +1760,7 @@ void launcher_render_list(void)
         // panel never shows a cleared-then-redrawn intermediate. The bytes are seen as RGB565 (~50 rows a strip):
         // the tiles keep their exact theme colours (8-bit RGB332 turned the muted badges olive / grey).
         static M5Canvas s_l16;
-        s_l16.setColorDepth(16);
+        if (s_l16.getColorDepth() != lgfx::rgb565_2Byte) s_l16.setColorDepth(16);   // on a sprite that has a buffer it allocates a new one
         if (c) s_l16.setBuffer(c->getBuffer(), W, c->height() / 2);
         else   s_l16.setBuffer(strip->getBuffer(), W, strip->height());
         const int sh = s_l16.height();

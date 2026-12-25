@@ -161,7 +161,9 @@ M5Canvas *nucleo_screen_wide(int w)
     if (rows < 1) return nullptr;
     if (!s_wide && !(s_wide = new (std::nothrow) M5Canvas(&d))) return nullptr;
     if (s_wide->getBuffer() != c->getBuffer() || s_wide->width() != w || s_wide->height() != rows) {
-        s_wide->setColorDepth(8);                // set the PANEL's depth (setBuffer's bpp only sets the converter)
+        // The PANEL's depth (setBuffer's bpp only sets the converter). Once: on a sprite that already has a buffer the
+        // call allocates another one of the same size, ~31 KB that this heap does not have.
+        if (s_wide->getColorDepth() != lgfx::rgb332_1Byte) s_wide->setColorDepth(8);
         s_wide->setBuffer(c->getBuffer(), w, rows);
     }
     return s_wide;
