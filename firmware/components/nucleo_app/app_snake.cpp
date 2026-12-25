@@ -587,7 +587,7 @@ static void apply_state(const sn_state_t* st, int plen) {
     s_fx=st->fx; s_fy=st->fy; s_fx2=st->fx2; s_fy2=st->fy2;
     s_pu_type=(st->pu_type<PU_COUNT)?st->pu_type:0; s_pu_x=st->pu_x; s_pu_y=st->pu_y;   // indexes PU_COL/PU_SYM[PU_COUNT]
     if(st->phase==ST_OVER&&s_st==ST_PLAY) {
-        s_winner=(st->s1_alive)?1:2;
+        s_winner=st->s1_alive?1:st->s2_alive?2:(s_s1.score>=s_s2.score)?1:2;   // both dead: the score, as the host decides it
         if(i_won()) s_wins1++; else s_wins2++;
         stats_save();
         SFX(i_won()?SX_WIN:SX_DIE);
