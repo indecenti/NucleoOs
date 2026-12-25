@@ -123,6 +123,10 @@ int main(void)
         char md[512];
         code_md_plain("# Fatto\nHo scritto **calc.js** con `evaluate()`.\n```js\nprint(1)\n```\nVedi [la guida](http://x).", md, sizeof md);
         CHECK(!strcmp(md, "Fatto\nHo scritto calc.js con evaluate().\n  print(1)\nVedi la guida."), "md_plain: [%s]", md);
+        // Italian keeps its accents as its keyboard types them; typography becomes ASCII; an emoji goes
+        code_md_plain("\xC3\x88 gi\xC3\xA0 citt\xC3\xA0, perch\xC3\xA9 \xE2\x86\x92 ok\xE2\x80\xA6 \xE2\x80\x9C" "ciao\xE2\x80\x9D \xE2\x80\x93 5\xE2\x82\xAC \xF0\x9F\x98\x80!",
+                      md, sizeof md);
+        CHECK(!strcmp(md, "E' gia' citta', perche' -> ok... \"ciao\" - 5EUR !"), "md_plain utf-8: [%s]", md);
         code_md_plain("**a** __b__ c", md, 4);   // bounded
         CHECK(strlen(md) < 4, "md_plain bound: [%s]", md);
     }

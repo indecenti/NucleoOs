@@ -20,7 +20,7 @@ mkdirSync(out, { recursive: true });
 const exe = join(out, 'rt-test' + (process.platform === 'win32' ? '.exe' : ''));
 const cc = spawnSync(GCC, ['-std=gnu11', '-Os', '-D_GNU_SOURCE', '-fno-math-errno', '-fno-trapping-math', '-Wall', '-Wno-unused-function',
   '-I', join(root, 'build', 'code-host'), '-I', join(comp, 'include'), '-I', vend,
-  join(root, 'tools', 'code', 'rt-test.c'), join(comp, 'code_rt.c'), join(comp, 'code_gfx.c'),
+  join(root, 'tools', 'code', 'rt-test.c'), join(comp, 'code_rt.c'), join(comp, 'code_text.c'), join(comp, 'code_gfx.c'),
   join(vend, 'mquickjs.c'), join(vend, 'dtoa.c'), join(vend, 'libm.c'), join(vend, 'cutils.c'), '-lm', '-o', exe], { encoding: 'utf8', env });
 if (cc.status !== 0) { console.error('[code-rt] compile failed:\n' + (cc.stderr || cc.stdout)); process.exit(1); }
 const r = spawnSync(exe, [], { encoding: 'utf8', env, cwd: root, timeout: 120000 });

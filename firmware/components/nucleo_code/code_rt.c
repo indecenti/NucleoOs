@@ -270,33 +270,6 @@ JSValue js_nc_touch_y(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv
 JSValue js_nc_touch_down(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) { (void)this_val; (void)argc; (void)argv; return JS_NewBool(RT(ctx)->tdown); }
 
 
-size_t code_md_plain(const char *in, char *out, size_t cap)
-{
-    size_t o = 0; bool fence = false, bol = true;
-    if (!cap) return 0;
-    for (const char *p = in; *p && o + 4 < cap; ) {
-        if (bol && !strncmp(p, "```", 3)) {                     // a fence line: drop it, indent what it holds
-            fence = !fence;
-            while (*p && *p != '\n') p++;
-            if (*p) p++;
-            continue;
-        }
-        if (bol && fence) { out[o++] = ' '; out[o++] = ' '; }
-        if (bol && !fence && *p == '#') { while (*p == '#') p++; while (*p == ' ') p++; bol = false; continue; }
-        bol = false;
-        if (!fence && ((p[0] == '*' && p[1] == '*') || (p[0] == '_' && p[1] == '_'))) { p += 2; continue; }
-        if (!fence && *p == '`') { p++; continue; }
-        if (!fence && *p == '[') {                                // [text](url) -> text
-            const char *e = strchr(p, ']');
-            if (e && e[1] == '(' && strchr(e, ')')) { for (const char *q = p + 1; q < e && o + 4 < cap; q++) out[o++] = *q; p = strchr(e, ')') + 1; continue; }
-        }
-        if (*p == '\n') bol = true;
-        out[o++] = *p++;
-    }
-    out[o] = 0;
-    return o;
-}
-
 #include "code_stdlib.h"            // the ROM tables (gen/ on the device, build/code-host on the PC)
 #include "code_compat.h"            // the compatibility chunks (code_compat.js)
 

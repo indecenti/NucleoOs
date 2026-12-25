@@ -38,7 +38,7 @@ const TASKS = {
   mkdirSync(dirname(host), { recursive: true }); mkdirSync(dirname(probe), { recursive: true });
   const common = ['-std=gnu11', '-O2', '-D_GNU_SOURCE', '-w', '-I', join(root, 'build', 'code-host'), '-I', join(C, 'include'), '-I', V,
     '-I', join(root, 'firmware', 'components', 'nucleo_anima'), '-I', J];
-  const eng = [join(C, 'code_rt.c'), join(C, 'code_gfx.c'), join(V, 'mquickjs.c'), join(V, 'dtoa.c'), join(V, 'libm.c'), join(V, 'cutils.c')];
+  const eng = [join(C, 'code_rt.c'), join(C, 'code_text.c'), join(C, 'code_gfx.c'), join(V, 'mquickjs.c'), join(V, 'dtoa.c'), join(V, 'libm.c'), join(V, 'cutils.c')];
   for (const [exe, srcs] of [[host, [join(root, 'tools', 'code', 'agent-host.c'), join(C, 'code_agent.c'), join(J, 'cJSON.c')]], [probe, [join(root, 'tools', 'code', 'probe.c')]]]) {
     const r = spawnSync(GCC, [...common, ...srcs, ...eng, '-lm', '-o', exe], { encoding: 'utf8', env });
     if (r.status !== 0) { console.error('[agent-bench] build failed: ' + (r.stderr || r.stdout)); process.exit(1); }
