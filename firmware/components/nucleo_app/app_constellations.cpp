@@ -1814,6 +1814,7 @@ static void combat_end(int result)   // 1 = win, -1 = fail/retreat, 2 = destroye
     s_result = result; s_earn_cr = 0;
     g.kills += s_mkills;
     if (result == 2) { g.hull = 0; s_ingame = false; save_wipe(); start_cine(CINE_LOSE); return; }
+    nucleo_audio_stop();                 // the fight's sounds end here, then the jingle
     if (result == 1) {
         s_earn_cr = s_cc.reward_cr + s_cc.kill_cr * s_mkills;
         g.credits = clampi(g.credits + s_earn_cr, 0, 9999999);
@@ -1824,7 +1825,6 @@ static void combat_end(int result)   // 1 = win, -1 = fail/retreat, 2 = destroye
         if (s_mission < 0) { s_earn_cr = s_cc.kill_cr * s_mkills; g.credits = clampi(g.credits + s_earn_cr, 0, 9999999); }
         sfx(SFX_LOSE);
     }
-    nucleo_audio_stop();
     save_write();
     go(ST_DEBRIEF);
 }
