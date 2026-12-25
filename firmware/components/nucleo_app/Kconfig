@@ -150,7 +150,7 @@ config NUCLEO_STORE_PIXELFIX
         Leaves app_pixelfix.cpp out of the firmware image (about 5 KB).
 
 config NUCLEO_STORE_SSH
-    bool "SSH (ssh): from the store, not in the firmware"
+    bool "SSH (ssh-client): from the store, not in the firmware"
     default y
     help
         Leaves app_ssh.cpp and libssh2 out of the firmware image (about 86 KB). The module carries libssh2 and its

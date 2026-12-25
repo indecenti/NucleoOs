@@ -832,7 +832,12 @@ static const nucleo_app_ram_t APP_RAM[] = {
 
 extern "C" void nucleo_register_ssh(void) {
     static const nucleo_app_def_t app = {
-        "ssh", "SSH", "Connect", "Terminale SSH nativo (modalita dedicata)",
+#ifdef NAP_MODULE
+        "ssh-client",    // /sd/apps/ssh is the web OS's own SSH app: the store refuses to install over it
+#else
+        "ssh",
+#endif
+        "SSH", "Connect", "Terminale SSH nativo (modalita dedicata)",
         's', 0x2EE0, on_enter, on_key, on_tick, on_draw, on_exit,
 #ifdef NAP_MODULE
         NX_SOLO,     // the store's network apps boot alone, with Wi-Fi up

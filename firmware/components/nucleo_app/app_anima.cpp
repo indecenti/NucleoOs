@@ -1394,7 +1394,7 @@ static bool only_in_store(const char *id)
         "pomodoro",
 #endif
 #if CONFIG_NUCLEO_STORE_SSH
-        "ssh",
+        "ssh-client",
 #endif
         nullptr };
     for (int i = 0; IDS[i]; i++) if (!strcmp(IDS[i], id)) {
@@ -1402,6 +1402,14 @@ static bool only_in_store(const char *id)
         struct stat st; return stat(p, &st) != 0;
     }
     return false;
+}
+// The id an app has once installed from the Store, when it is not the one the vocabulary knows.
+static const char *store_id(const char *id)
+{
+#if CONFIG_NUCLEO_STORE_SSH
+    if (id && !strcmp(id, "ssh")) return "ssh-client";
+#endif
+    return id;
 }
 static void code_job_write(void)
 {
@@ -1564,7 +1572,7 @@ static void present_result(int ms)
     } else if (s_ses->res.action == ANIMA_ACT_LAUNCH) {
         // ANIMA Solo hosts no other app, so the answer OFFERS the launch: Enter on the empty line stages the
         // native id in RTC and reboots into the full OS, which opens it (launch_now / nucleo_anima_take_launch).
-        char nm[32]; const char *nat = launch_target(s_ses->res.arg, nm, sizeof nm);
+        char nm[32]; const char *nat = store_id(launch_target(s_ses->res.arg, nm, sizeof nm));
         if (nat && only_in_store(nat)) {
             snprintf(s_ses->launch, sizeof s_ses->launch, "store");
             snprintf(reply, sizeof(reply), s_en ? "%s is in the Store (Native C). Enter = open the Store"

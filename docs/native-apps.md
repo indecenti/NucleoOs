@@ -305,7 +305,7 @@ it offers the Store (`only_in_store` in `app_anima.cpp`).
 | Protractor (`goniometer`) | 16 KB (12 KB, 0.3 KB RAM) | `CONFIG_NUCLEO_STORE_GONIOMETER` |
 | Pedometer (`pedometer`) | 12 KB (9 KB, 0.2 KB RAM) | `CONFIG_NUCLEO_STORE_PEDOMETER` |
 | PixelFix (`pixel-fix`) | 12 KB (8 KB, 0.2 KB RAM) | `CONFIG_NUCLEO_STORE_PIXELFIX` |
-| SSH (`ssh`) | 257 KB (183 KB, 1.6 KB RAM) | `CONFIG_NUCLEO_STORE_SSH` |
+| SSH (`ssh-client`) | 257 KB (183 KB, 1.6 KB RAM) | `CONFIG_NUCLEO_STORE_SSH` |
 
 The first six leave about 38 KB out of the image, SSH another 88 KB.
 
@@ -318,6 +318,8 @@ The first six leave about 38 KB out of the image, SSH another 88 KB.
 
 `npm run ssh:test` builds exactly those sources on the PC (WSL, address and UB sanitizers) and logs in to a real OpenSSH
 server with every key exchange, host key, cipher and private key format the app offers. Run it after touching any of them.
+Its id is not `ssh`: a package lives in `/sd/apps/<id>`, and that folder is the web OS's SSH app. The store refuses to
+install over a system app, and `native_build.py` refuses such an id.
 Private keys go in `/data/ssh/keys`: RSA in PEM format, or ECDSA with its `.pub` beside it. Ed25519 is not supported.
 
 ## Apps that exist only in the store
