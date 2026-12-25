@@ -87,6 +87,9 @@ static const unsigned char SOS[] = { 1,1, 1,1, 1,3,  3,1, 3,1, 3,3,  1,1, 1,1, 1
 #define SOS_N ((int)sizeof SOS)
 static const int SOS_UNIT_MS = 200;
 
+// A light you did not pick: its own colour, darkened (3/8), so the three stay recognisable.
+static unsigned short shade(unsigned short c) { return (unsigned short)(((c >> 1) & 0x7BEF) - ((c >> 3) & 0x18E3)); }
+
 static void tab(void);       // defined below (TAB cycles the pattern)
 static bool back(int key);   // defined below (LEFT = previous colour)
 static bool touch(int key, char ch);   // defined below (a tap on the panel)
@@ -240,7 +243,7 @@ static void draw_companion(void)
     d.fillRect(0, nucleo_app_content_top(), W, nucleo_app_content_height(), BG);
     int y = lg::comp_head(title(), C_YELLOW);
     char t[40]; state_text(t, sizeof t);
-    lg::message(0, y, W, 88, t, s_on ? "ON" : "OFF", COLS[s_col] == L_WHITE ? C_YELLOW : COLS[s_col]);
+    lg::message(0, y, W, 88, t, s_on ? TR5("accesa", "on", "encendida", "allumee", "an") : TR5("spenta", "off", "apagada", "eteinte", "aus"), COLS[s_col] == L_WHITE ? C_YELLOW : COLS[s_col]);
     lg::comp_keys(hint());
 }
 
@@ -256,11 +259,11 @@ static void draw(void)
         if (s_toast_until) {
             char t[40]; state_text(t, sizeof t);
             int tw = (int)strlen(t) * 12, ts = 2;
-            if (tw > W - 16) { ts = 1; tw = (int)strlen(t) * 6; }
-            int bw = tw + 16, bh = ts * 8 + 12, bx = (W - bw) / 2, by = top + (h - bh) / 2;
+            if (tw > W - 32) { ts = 1; d.setFont(&fonts::Font2); d.setTextSize(1); tw = d.textWidth(t); }
+            int bw = tw + 16, bh = 28, bx = (W - bw) / 2, by = top + (h - bh) / 2;
             d.fillRoundRect(bx, by, bw, bh, 6, L_INK);
             d.setTextSize(ts); d.setTextColor(lc, L_INK);
-            d.setCursor(bx + 8, by + 6); d.print(t);
+            d.setCursor(bx + 8, by + 6); d.print(t); d.setFont(&fonts::Font0);
         }
         return;
     }
@@ -275,12 +278,13 @@ static void draw(void)
     for (int i = 0; i < COL_N; i++) {
         int x = x0 + i * (sw + gap);
         bool sel = i == s_col;
-        d.fillRoundRect(x, sy, sw, sh, 6, sel ? COLS[i] : DIM);
+        d.fillRoundRect(x, sy, sw, sh, 6, sel ? COLS[i] : shade(COLS[i]));
         if (sel) d.drawRoundRect(x - 2, sy - 2, sw + 4, sh + 4, 8, FG);
         char lb[16]; snprintf(lb, sizeof lb, "%d %s", i + 1, col_name(i));
-        int lw = (int)strlen(lb) * 6;
-        d.setTextSize(1); d.setTextColor(sel ? L_INK : MUTED, sel ? COLS[i] : DIM);
-        d.setCursor(x + (sw - lw) / 2, sy + (sh - 8) / 2); d.print(lb);
+        d.setFont(&fonts::Font2); d.setTextSize(1);
+        d.setTextColor(sel ? L_INK : L_WHITE, sel ? COLS[i] : shade(COLS[i]));
+        d.setCursor(x + (sw - d.textWidth(lb)) / 2, sy + (sh - 16) / 2); d.print(lb);
+        d.setFont(&fonts::Font0);
     }
 
     const char *pats[PAT_N] = { pat_name(PAT_SOLID), pat_name(PAT_BLINK), pat_name(PAT_SOS) };
@@ -311,9 +315,11 @@ static void draw_large(void)
         d.fillScreen(BG);
         char v[16]; int pct; slider_text(v, sizeof v, &pct);
         lg::header(title(), nullptr, acc);
-        for (int i = 0; i < COL_N; i++)                             // the swatches ARE the light: tap = light it
-            lg::button(8 + i * 104, 40, 96, 84, col_name(i), i == s_col ? COLS[i] : DIM, i == s_col ? L_INK : FG,
+        for (int i = 0; i < COL_N; i++) {                           // the swatches ARE the light: tap = light it
+            lg::button(8 + i * 104, 40, 96, 84, col_name(i), i == s_col ? COLS[i] : shade(COLS[i]), i == s_col ? L_INK : L_WHITE,
                        NK_CHAR, (char)(NUCLEO_TOUCH_ROW + i));
+            if (i == s_col) d.drawRoundRect(5 + i * 104, 37, 102, 90, 14, FG);
+        }
         const char *pats[PAT_N] = { pat_name(PAT_SOLID), pat_name(PAT_BLINK), pat_name(PAT_SOS) };
         int y = lg::tabs(136, pats, PAT_N, s_pat, acc, "\x14\x15\x16"   /* ROW + 4..6 */);
         // the level it will light at (speed for Blink): the Settings slider row; tap it = set it there
