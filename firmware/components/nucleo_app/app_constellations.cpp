@@ -4160,7 +4160,7 @@ static void draw_companion(void)
 {
     const int top = nucleo_app_content_top(), hc = nucleo_app_content_height();
     d.fillRect(0, top, W, hc, COL_SPACE);
-    int y = lg::comp_head("COSTELLAZIONI", COL_CYAN);
+    int y = lg::comp_head(GT("Costellazioni", "Constellations"), COL_CYAN);
     char b[48];
     gui::text(scr_name(), 8, y + 2, 0, gui::F_BODY, COL_WHITE, 0);
     if (s_ingame) {
