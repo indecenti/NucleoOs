@@ -3215,7 +3215,7 @@ static void settings_activate(void)
                         g_tilt ^= 1; cfg_write(); sfx(SFX_OK); break;
         default:        if (!s_has_save) { sfx(SFX_DENY); break; }
                         if (!s_del_armed) { s_del_armed = true; sfx(SFX_DENY); break; }   // ask once more
-                        save_wipe(); s_ingame = false; s_del_armed = false; sfx(SFX_BACK); break;
+                        save_wipe(); s_ingame = false; s_del_armed = false; s_tmenu.sel = 0; s_tmenu.pos = 0; sfx(SFX_BACK); break;
     }
     req();
 }
