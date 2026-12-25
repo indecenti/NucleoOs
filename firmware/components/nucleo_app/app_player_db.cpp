@@ -3,6 +3,7 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "nucleo_board.h"   // NUCLEO_SD_MOUNT
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -12,7 +13,7 @@
 
 static const char *TAG = "music_db";
 #define DB_FILE "/cfg/music_db.jsonl"
-#define MUSIC_DIR "/sd/data/Music"
+#define MUSIC_DIR NUCLEO_SD_MOUNT "/data/Music"
 
 // Simple ID3v2 parser
 static void extract_id3(const char *path, char *title, char *artist, char *genre) {

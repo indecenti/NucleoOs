@@ -28,6 +28,7 @@
 #include <sys/stat.h>
 #include "nucleo_power.h"       // battery % stamped into every log line
 #include <math.h>
+#include "nucleo_board.h"   // NUCLEO_SD_MOUNT
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -176,7 +177,7 @@ static bool audio_on(void)  { return s_src == SRC_MIC || s_src == SRC_BOTH || !n
 // anyone holding the SD card anyway, but at least the card doesn't show it at a glance. Options live
 // next to the other native apps' config (screensaver.json et al.) so a changed PIN survives a reboot
 // — an anti-theft alarm that forgets its code on every power cycle is useless.
-#define ALARM_CFG "/sd/system/config/alarm.json"
+#define ALARM_CFG NUCLEO_SD_MOUNT "/system/config/alarm.json"
 static unsigned pin_hash(const char *p)
 {
     unsigned h = 2166136261u;
@@ -216,8 +217,8 @@ static bool cfg_load(void)
 // full configuration at that moment, so a hit can be judged (real? false? which sensor? how loud
 // against which threshold?) long after the fact. Opened and closed per line: a power cut can lose at
 // most the line being written, never the file. Size-rotated into ONE .1 backup.
-#define ALARM_LOG     "/sd/data/Alarm/alarm.ndjson"
-#define ALARM_LOG_OLD "/sd/data/Alarm/alarm.1.ndjson"
+#define ALARM_LOG     NUCLEO_SD_MOUNT "/data/Alarm/alarm.ndjson"
+#define ALARM_LOG_OLD NUCLEO_SD_MOUNT "/data/Alarm/alarm.1.ndjson"
 #define ALARM_LOG_MAX (256 * 1024)
 static void log_evt_i(const char *ev, const char *src, int lvl_pct, const char *info)
 {
@@ -228,8 +229,8 @@ static void log_evt_i(const char *ev, const char *src, int lvl_pct, const char *
     }
     FILE *f = fopen(ALARM_LOG, "ab");
     if (!f) {                                                        // first run: create the folders once
-        mkdir("/sd/data", 0775);
-        mkdir("/sd/data/Alarm", 0775);
+        mkdir(NUCLEO_SD_MOUNT "/data", 0775);
+        mkdir(NUCLEO_SD_MOUNT "/data/Alarm", 0775);
         f = fopen(ALARM_LOG, "ab");
     }
     if (!f) return;
@@ -272,8 +273,8 @@ static void cfg_save(void)
 {
     if (!s_dirty_cfg) return;
     s_dirty_cfg = false;
-    mkdir("/sd/system", 0775);
-    mkdir("/sd/system/config", 0775);
+    mkdir(NUCLEO_SD_MOUNT "/system", 0775);
+    mkdir(NUCLEO_SD_MOUNT "/system/config", 0775);
     FILE *f = fopen(ALARM_CFG, "wb");
     if (!f) return;
     fprintf(f, "{\"pin\":%u,\"src\":%d,\"mode\":%d,\"sa\":%d,\"sm\":%d,\"delay\":%d,\"rearm\":%d,\"rec\":%d}\n",
@@ -291,7 +292,7 @@ static void cfg_save(void)
 // further hit can fire while it runs. Neither closes the file — a further hit only pushes the stop
 // deadline out, never past REC_CAP_US from the first one. Siren mode never records: the speaker and
 // the mic share the I2S/WS line on this hardware, so the wail and the capture cannot coexist.
-#define REC_DIR "/sd/data/Alarm/rec"
+#define REC_DIR NUCLEO_SD_MOUNT "/data/Alarm/rec"
 #define REC_RATE 16000
 static void wav_head(FILE *f, unsigned data_bytes)
 {
@@ -335,7 +336,7 @@ static void rec_open(void)
     snprintf(path, sizeof path, "%s/%s", REC_DIR, s_rec_name);
     s_rec = fopen(path, "wb");
     if (!s_rec) {                                    // first run: the folder does not exist yet
-        mkdir("/sd/data", 0775); mkdir("/sd/data/Alarm", 0775); mkdir(REC_DIR, 0775);
+        mkdir(NUCLEO_SD_MOUNT "/data", 0775); mkdir(NUCLEO_SD_MOUNT "/data/Alarm", 0775); mkdir(REC_DIR, 0775);
         s_rec = fopen(path, "wb");
     }
     if (!s_rec) { log_evt_i("rec_fail", "open", 0, s_rec_name); return; }   // no SD: the alarm still works

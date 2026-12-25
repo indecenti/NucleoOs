@@ -5,6 +5,7 @@
 #include "app_gfx.h"
 #include <M5GFX.h>
 #include <string.h>
+#include "nucleo_board.h"   // NUCLEO_SD_MOUNT
 #include <stdio.h>
 #include <math.h>
 #include "esp_task_wdt.h"
@@ -54,7 +55,7 @@ struct Fav { char place[40]; double lat, lon; };
 #define MAX_FAV 10
 static Fav s_fav[MAX_FAV];
 static int s_fav_n = 0;
-#define FAV_PATH "/sd/data/weather_fav.txt"
+#define FAV_PATH NUCLEO_SD_MOUNT "/data/weather_fav.txt"
 
 static int  Tc(double c) { return (int)lroundf(s_units_f ? (float)(c * 9.0 / 5.0 + 32.0) : (float)c); }
 static char Tu(void)     { return s_units_f ? 'F' : 'C'; }
@@ -281,6 +282,16 @@ static void on_key(int key, char ch)
 }
 
 // ---- drawing --------------------------------------------------------------------------------------
+// Text at size 2 when it fits maxw, else in Font2 (proportional), cut with ".." only past that.
+static void fit2(int x, int y, const char *s, int maxw, unsigned short col)
+{
+    d.setTextColor(col, BG);
+    if ((int)strlen(s) * 12 <= maxw) { d.setTextSize(2); d.setCursor(x, y); d.print(s); return; }
+    char t[64]; d.setFont(&fonts::Font2); d.setTextSize(1); lg::fit(t, sizeof t, s, maxw);
+    d.setCursor(x, y); d.print(t); d.setFont(&fonts::Font0);
+}
+
+static const char *tab_name(int t);   // Now / Forecast / Settings, the same words on both screens
 static void draw_now(int top, int h)
 {
     char ln[40];
@@ -290,28 +301,33 @@ static void draw_now(int top, int h)
         d.setCursor(8, top + 64); d.print(TR("Premi  r  per riprovare.", "Press  r  to retry."));
         return;
     }
-    d.setTextSize(2); d.setTextColor(FG, BG); d.setCursor(6, top + 2); d.print(s_w.place);
-    d.setTextSize(1); d.setTextColor(DIM, BG); d.setCursor(192, top + 8); d.print(s_w.updated);
+    fit2(6, top + 2, s_w.place, 180, FG);
+    d.setTextSize(1); d.setTextColor(DIM, BG); d.setCursor(234 - (int)strlen(s_w.updated) * 6, top + 6); d.print(s_w.updated);
 
-    draw_wx(44, top + 54, 27, weather_wmo_icon(s_w.code));                       // big icon
-
-    d.setTextSize(4); d.setTextColor(FG, BG); d.setCursor(92, top + 26);
+    draw_wx(38, top + 46, 24, weather_wmo_icon(s_w.code));                       // big icon
+    d.setTextSize(4); d.setTextColor(FG, BG); d.setCursor(80, top + 22);
     snprintf(ln, sizeof ln, "%d", Tc(s_w.temp)); d.print(ln);
-    int tx = 92 + (int)strlen(ln) * 24; d.setTextSize(2); d.setTextColor(SUN, BG);
-    d.drawCircle(tx + 5, top + 30, 2, SUN);                                       // degree ring
-    d.setCursor(tx + 11, top + 26); { char u[2] = { Tu(), 0 }; d.print(u); }
+    const int tx = 80 + (int)strlen(ln) * 24; d.setTextSize(2); d.setTextColor(SUN, BG);
+    d.drawCircle(tx + 3, top + 25, 2, SUN);                                       // degree ring
+    d.setCursor(tx + 9, top + 22); { char u[2] = { Tu(), 0 }; d.print(u); }
+    d.setTextSize(1); d.setTextColor(MUTED, BG);                                  // feels like, beside it
+    d.setCursor(tx + 26, top + 35); d.print(TR5("percepiti", "feels", "sensacion", "ressenti", "gefuehlt"));
+    d.setCursor(tx + 26, top + 45); snprintf(ln, sizeof ln, "%d%c", Tc(s_w.feels), Tu()); d.print(ln);
+    fit2(80, top + 58, TR(weather_wmo_label(s_w.code), weather_wmo_label_en(s_w.code)), 158, SUN);
 
-    d.setTextSize(2); d.setTextColor(SUN, BG); d.setCursor(92, top + 56); d.print(TR(weather_wmo_label(s_w.code), weather_wmo_label_en(s_w.code)));
-    d.setTextSize(1); d.setTextColor(MUTED, BG); d.setCursor(92, top + 76);
-    snprintf(ln, sizeof ln, TR("percepiti %d%c", "feels %d%c"), Tc(s_w.feels), Tu()); d.print(ln);
-
-    // metric row — bigger values
-    int y = top + 94, pp = s_w.n_days ? s_w.day[0].precip_prob : 0;
-    d.setTextSize(1); d.setTextColor(MUTED, BG);
-    d.setCursor(8, y);   d.print(TR("Umidita", "Humidity"));  d.setCursor(92, y);  d.print(TR("Vento", "Wind"));  d.setCursor(168, y); d.print(TR("Pioggia", "Rain"));
-    d.setTextSize(2); d.setTextColor(ACC, BG); d.setCursor(8, y + 11);   snprintf(ln, sizeof ln, "%d%%", s_w.humidity); d.print(ln);
-    d.setTextColor(GRN, BG); d.setCursor(92, y + 11);  snprintf(ln, sizeof ln, "%d", (int)lroundf(s_w.wind)); d.print(ln); d.setTextSize(1); d.print(" km/h");
-    d.setTextSize(2); d.setTextColor(RAIN, BG); d.setCursor(168, y + 11); snprintf(ln, sizeof ln, "%d%%", pp); d.print(ln);
+    // the three metrics on the bottom line: name small, value in Font2
+    const int y = top + h - 17;
+    d.drawFastHLine(6, y - 4, 228, LINE);
+    const char *lab[3] = { TR5("Umid.", "Humid.", "Humed.", "Humid.", "Feucht"), TR5("Vento", "Wind", "Viento", "Vent", "Wind"), TR5("Pioggia", "Rain", "Lluvia", "Pluie", "Regen") };
+    const int val[3] = { s_w.humidity, (int)lroundf(s_w.wind), s_w.n_days ? s_w.day[0].precip_prob : 0 }, mx[3] = { 6, 80, 160 };
+    const unsigned short col[3] = { ACC, GRN, RAIN };
+    for (int i = 0; i < 3; i++) {
+        d.setTextSize(1); d.setTextColor(MUTED, BG); d.setCursor(mx[i], y + 5); d.print(lab[i]);
+        d.setFont(&fonts::Font2); d.setTextColor(col[i], BG); d.setCursor(mx[i] + (int)strlen(lab[i]) * 6 + 4, y);
+        snprintf(ln, sizeof ln, i == 1 ? "%d" : "%d%%", val[i]); d.print(ln);
+        if (i == 1) { d.setFont(&fonts::Font0); d.setCursor(d.getCursorX() + 2, y + 5); d.setTextColor(MUTED, BG); d.print("km/h"); }
+        d.setFont(&fonts::Font0);
+    }
 }
 
 static void draw_fcast(int top, int h)
@@ -388,9 +404,7 @@ static void on_draw(void)
     int top = nucleo_app_content_top(), h = nucleo_app_content_height();
     d.fillRect(0, top, 240, h, BG);
     if (s_fav_screen) { draw_favs(top, h); return; }
-    const char *TABS[] = { TR5("Adesso", "Now", "Ahora", "Maint.", "Jetzt"),
-                           TR5("Previsioni", "Forecast", "Prevision", "Previsions", "Vorhersage"),
-                           TR5("Imp", "Set", "Ajus", "Regl", "Einst") };
+    const char *TABS[] = { tab_name(T_NOW), tab_name(T_FCAST), tab_name(T_SET) };
     int ctop = app_ui_tabs(top, TABS, T_SET + 1, s_tab, ACCENT), ch = h - (ctop - top);
     if (s_tab == T_NOW) draw_now(ctop, ch);
     else if (s_tab == T_FCAST) draw_fcast(ctop, ch);

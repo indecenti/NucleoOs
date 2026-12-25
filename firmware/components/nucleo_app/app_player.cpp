@@ -445,6 +445,9 @@ static void draw_row_groove(void)
     d.fillRect(8, s_groove_y, 224 * pct / 100, 2, INK);
 }
 
+static const char *lg_pretty(const char *name, bool drop_ext);   // "Le_Sardine.mp3" -> "Le Sardine"
+static const char *lg_ctx(void);                                 // the list's title: filter, folder or "Music"
+
 static void draw_row(int i, int y, int h, bool focus, const char *base)
 {
     MEntry *r = &st->e[i];
@@ -478,7 +481,7 @@ static void draw_row(int i, int y, int h, bool focus, const char *base)
 
         int nx = 30, navail = (heart_x - 8) - nx; if (navail < 12) navail = 12;
         int maxc = navail / 12; if (maxc < 1) maxc = 1; if (maxc > 22) maxc = 22;
-        char nb[24]; snprintf(nb, sizeof nb, "%.*s", maxc, bn);
+        char nb[24]; snprintf(nb, sizeof nb, "%.*s", maxc, lg_pretty(bn, !r->dir));
         d.setTextSize(2); d.setTextColor(INK, acc); d.setCursor(nx, y + (h-16)/2); d.print(nb);
 
         // thin progress groove inside the capsule for the playing track — remember its y so a
@@ -496,7 +499,7 @@ static void draw_row(int i, int y, int h, bool focus, const char *base)
 
         int nx = 24, navail = (heart_x - 6) - nx; if (navail < 6) navail = 6;
         int maxc = navail / 12; if (maxc < 1) maxc = 1; if (maxc > 18) maxc = 18;
-        char nb[20]; snprintf(nb, sizeof nb, "%.*s", maxc, bn);
+        char nb[20]; snprintf(nb, sizeof nb, "%.*s", maxc, lg_pretty(bn, !r->dir));
         d.setTextSize(2); d.setTextColor(namec, BG); d.setCursor(nx, y + (h-16)/2); d.print(nb);
     }
 }
@@ -564,7 +567,7 @@ static void draw_mini_strip(int y, bool full)
 
     // Right side: optional mode badge, then a fixed-width time field to its left.
     char badge[12] = "";
-    if (muted) strcat(badge, "MUTE ");
+    if (muted) { strcpy(badge, TR5("MUTO", "MUTE", "MUDO", "MUET", "STUMM")); strcat(badge, " "); }
     if (s_shuffle) strcat(badge, "~");
     if (s_repeat == 1) strcat(badge, " R1");
     else if (s_repeat == 2) strcat(badge, " RA");
@@ -584,7 +587,7 @@ static void draw_mini_strip(int y, bool full)
         const char *bn = strrchr(st->playpath,'/') ? strrchr(st->playpath,'/') + 1 : st->playpath;
         int nx = 36, navail = (tf_l - 4) - nx; if (navail < 6) navail = 6;
         int maxc = navail / 6; if (maxc < 1) maxc = 1; if (maxc > 30) maxc = 30;
-        char nb[32]; snprintf(nb, sizeof nb, "%.*s", maxc, bn ? bn : "");
+        char nb[32]; snprintf(nb, sizeof nb, "%.*s", maxc, lg_pretty(bn, true));
         d.setTextColor(FG, SURF); d.setCursor(nx, y + 4); d.print(nb);
     }
 
@@ -603,20 +606,29 @@ static void draw_mini_strip(int y, bool full)
 }
 
 // Persistent segmented tab bar — only the currently-available tabs are shown.
+static const char *tab_name(int id)
+{
+    switch (id) {
+        case 0:  return TR5("Riproduci", "Play", "Tocar", "Lecture", "Abspielen");
+        case 1:  return TR5("Audio", "Audio", "Audio", "Audio", "Ton");
+        case 2:  return TR5("Coda", "Queue", "Cola", "File", "Liste");
+        default: return TR5("Cerca", "Find", "Buscar", "Chercher", "Suche");
+    }
+}
 static void draw_tabbar(const int *avail, int na, int active, bool hdr)
 {
-    static const char *T[4] = { "PLAY", "AUDIO", "QUEUE", "FIND" };
     d.fillRect(0, 0, 240, 24, BG);
     int seg = 240 / (na < 1 ? 1 : na);
     for (int i = 0; i < na; i++) {
-        int id = avail[i], x = i * seg, tw = (int)strlen(T[id]) * 6;
+        int id = avail[i], x = i * seg; const char *nm = tab_name(id); const int tw = (int)strlen(nm) * 6;
         if (id == active) {
-            d.fillRoundRect(x + 3, 3, seg - 6, 17, 8, ACC);
+            const int pw = tw + 8 > seg - 6 ? seg - 1 : seg - 6;       // a long name takes the whole segment
+            d.fillRoundRect(x + (seg - pw) / 2, 3, pw, 17, 8, ACC);
             d.setTextSize(1); d.setTextColor(INK, ACC);
-            d.setCursor(x + (seg - tw) / 2, 8); d.print(T[id]);
+            d.setCursor(x + (seg - tw) / 2, 8); d.print(nm);
         } else {
             d.setTextSize(1); d.setTextColor(hdr ? MUTED : DIM, BG);
-            d.setCursor(x + (seg - tw) / 2, 8); d.print(T[id]);
+            d.setCursor(x + (seg - tw) / 2, 8); d.print(nm);
         }
     }
     d.drawFastHLine(0, 23, 240, LINE);
@@ -633,8 +645,11 @@ static void draw_set_row_fs(int y, bool focus, const char *label, const char *va
     int h = large ? 50 : 32;
     d.fillRoundRect(4, y, 232, h - 2, 9, focus ? CAP : BG);
 
-    d.setTextSize(2); d.setTextColor(focus ? INK : MUTED, focus ? CAP : BG);
-    d.setCursor(16, y + (h - 16) / 2 - 1); d.print(label);
+    // The label at size 2 when it fits beside its control, else in Font2 (proportional): never under it.
+    const int ctl = kind == SV_SLIDER ? (large ? 96 : 64) : kind == SV_TOGGLE ? 42 : kind == SV_ACTION ? 28 : (int)strlen(val) * 12 + 14;
+    d.setTextColor(focus ? INK : MUTED, focus ? CAP : BG); d.setCursor(16, y + (h - 16) / 2 - 1);
+    if ((int)strlen(label) * 12 <= 208 - ctl) { d.setTextSize(2); d.print(label); }
+    else { d.setFont(&fonts::Font2); d.setTextSize(1); d.print(label); d.setFont(&fonts::Font0); }
 
     if (kind == SV_SLIDER) {
         bool edit = focus && s_set_edit;
@@ -644,7 +659,7 @@ static void draw_set_row_fs(int y, bool focus, const char *label, const char *va
         if (onw > 0) d.fillRoundRect(bx, vy, onw, sh, sh / 2, GRN);
         int kx = bx + onw; if (kx < bx + 6) kx = bx + 6; if (kx > bx + sw - 6) kx = bx + sw - 6;
         d.fillCircle(kx, vy + sh / 2, edit ? sh / 2 + 2 : sh / 2 + 1, FG);
-        if (edit) d.drawRoundRect(bx - 2, vy - 2, sw + 4, sh + 4, (sh + 4) / 2, ACC);   // adjust-mode outline
+        if (edit) d.drawRoundRect(bx - 2, vy - 2, sw + 4, sh + 4, (sh + 4) / 2, INK);   // adjust-mode outline
         return;
     }
     if (kind == SV_TOGGLE) {
@@ -671,10 +686,44 @@ static void draw_set_row_fs(int y, bool focus, const char *label, const char *va
     }
 }
 
-static const char *repeat_str(void) {
-    if (s_repeat == 0) return "Off";
-    if (s_repeat == 1) return "One";
-    return "All";
+// The rows of the open settings tab: one list for the Cardputer's sheet and for the panel.
+struct SetItem { const char *label; char val[16]; int kind; bool on; };
+static int set_items(SetItem *it)
+{
+    if (s_set_tab == 0) {
+        it[0] = { TR5("Casuale", "Shuffle", "Aleatorio", "Aleatoire", "Zufall"), "", SV_TOGGLE, s_shuffle };
+        it[1] = { TR5("Ripeti", "Repeat", "Repetir", "Repeter", "Wiederholen"), "", SV_TEXT, false };
+        snprintf(it[1].val, 16, "%s", s_repeat == 0 ? TR5("No", "Off", "No", "Non", "Aus") : s_repeat == 1 ? TR5("Uno", "One", "Uno", "Un", "Eins") : TR5("Tutti", "All", "Todo", "Tout", "Alle"));
+        it[2] = { TR5("Autoplay cartelle", "Autoplay folders", "Autoplay carpetas", "Autoplay dossiers", "Autoplay Ordner"), "", SV_TOGGLE, s_autoplay };
+        return 3;
+    }
+    if (s_set_tab == 1) {
+        it[0] = { TR5("Volume", "Volume", "Volumen", "Volume", "Volume"), "", SV_SLIDER, false };
+        it[1] = { TR5("Volume all'avvio", "Start volume", "Volumen inicial", "Volume initial", "Startvolume"), "", SV_TEXT, false };
+        if (s_vol_default) snprintf(it[1].val, 16, "%d%%", s_vol_default); else snprintf(it[1].val, 16, "%s", TR5("ultimo", "last", "ultimo", "dernier", "letztes"));
+        // Device-wide mute, exposed here because it is the one setting that can silence Music while
+        // everything else looks correct: it lives in the audio engine (not in player.json), is set from
+        // the launcher Control Center, and is restored from settings.json on every boot. Without a row
+        // here the user has no way to see or clear it without leaving the app.
+        it[2] = { TR5("Muto", "Mute", "Silencio", "Muet", "Stumm"), "", SV_TOGGLE, nucleo_audio_is_muted() };
+        return 3;
+    }
+    if (s_set_tab == 2) {
+        it[0] = { TR5("Coda", "Queue", "Cola", "File", "Liste"), "", SV_TEXT, false };
+        if (st->qn) snprintf(it[0].val, 16, "%d / %d", st->qidx + 1, st->qn); else snprintf(it[0].val, 16, "%s", TR5("vuota", "empty", "vacia", "vide", "leer"));
+        it[1] = { TR5("Rimescola", "Reshuffle", "Mezclar", "Melanger", "Neu mischen"), "", SV_ACTION, false };
+        it[2] = { TR5("Svuota la coda", "Clear the queue", "Vaciar la cola", "Vider la file", "Liste leeren"), "", SV_ACTION, false };
+        return 3;
+    }
+    it[0] = { TR5("Cerca un brano", "Find a track", "Buscar un tema", "Chercher un titre", "Titel suchen"), "", SV_ACTION, false };
+    it[1] = { TR5("Generi", "Genres", "Generos", "Genres", "Genres"), "", SV_ACTION, false };
+    it[2] = { TR5("Artisti", "Artists", "Artistas", "Artistes", "Interpreten"), "", SV_ACTION, false };
+    it[3] = { TR5("Preferiti", "Favourites", "Favoritos", "Favoris", "Favoriten"), "", SV_ACTION, false };
+    it[4] = { TR5("Piu' ascoltati", "Most played", "Mas oidos", "Plus ecoutes", "Meistgehoert"), "", SV_ACTION, false };
+    it[5] = { TR5("Togli il filtro", "Clear the filter", "Quitar el filtro", "Oter le filtre", "Filter weg"), "", SV_ACTION, false };
+    const int on = st->filter_type;
+    if (on == 3 || on == 4) { it[on].kind = SV_TEXT; strcpy(it[on].val, "ON"); }
+    return 6;
 }
 
 static void draw_settings_full(int ch)
@@ -685,46 +734,15 @@ static void draw_settings_full(int ch)
     if (tab_index(avail, na, s_set_tab) == 0 && avail[0] != s_set_tab) s_set_tab = avail[0];  // clamp to a live tab
     draw_tabbar(avail, na, s_set_tab, hdr_mode);
 
-    struct SetItem { const char *label; char val[16]; int kind; bool on; int vol; };
     SetItem it[6] = {};
-    int n = 0;
+    const int n = set_items(it), vol = nucleo_audio_volume();
 
-    if (s_set_tab == 0) {
-        n = 3;
-        it[0].label = "Shuffle";  it[0].kind = SV_TOGGLE; it[0].on = s_shuffle;
-        it[1].label = "Repeat";   it[1].kind = SV_TEXT;   snprintf(it[1].val, 16, "%s", repeat_str());
-        it[2].label = "Autoplay"; it[2].kind = SV_TOGGLE; it[2].on = s_autoplay;
-    } else if (s_set_tab == 1) {
-        n = 3;
-        it[0].label = "Volume";    it[0].kind = SV_SLIDER; it[0].vol = nucleo_audio_volume();
-        it[1].label = "Start Vol"; it[1].kind = SV_TEXT;   snprintf(it[1].val, 16, s_vol_default ? "%d%%" : "Last", s_vol_default);
-        // Device-wide mute, exposed here because it is the one setting that can silence Music while
-        // everything else looks correct: it lives in the audio engine (not in player.json), is set from
-        // the launcher Control Center, and is restored from settings.json on every boot. Without a row
-        // here the user has no way to see or clear it without leaving the app.
-        it[2].label = "Mute";      it[2].kind = SV_TOGGLE; it[2].on = nucleo_audio_is_muted();
-    } else if (s_set_tab == 2) {
-        n = 3;
-        it[0].label = "Queue";       it[0].kind = SV_TEXT;
-        snprintf(it[0].val, 16, (st && st->qn) ? "%d/%d" : "empty", st ? st->qidx + 1 : 0, st ? st->qn : 0);
-        it[1].label = "Reshuffle";   it[1].kind = SV_ACTION;
-        it[2].label = "Clear Queue"; it[2].kind = SV_ACTION;
-    } else {
-        n = 6;
-        it[0].label = "Find Track";  it[0].kind = SV_ACTION;
-        it[1].label = "Genres";      it[1].kind = SV_ACTION;
-        it[2].label = "Artists";     it[2].kind = SV_ACTION;
-        it[3].label = "Favourites";  if (st && st->filter_type == 3) { it[3].kind = SV_TEXT; strcpy(it[3].val, "ON"); } else it[3].kind = SV_ACTION;
-        it[4].label = "Most Played"; if (st && st->filter_type == 4) { it[4].kind = SV_TEXT; strcpy(it[4].val, "ON"); } else it[4].kind = SV_ACTION;
-        it[5].label = "Clear Filter"; it[5].kind = SV_ACTION;
-    }
+    d.setClipRect(0, 24, 240, ch - 24);                  // rows stop at the tab bar; the keys are in the hint bar
 
-    // Rows are clipped below the tab bar (and above the hint line).
-    d.setClipRect(0, 24, 240, ch - 36);
     if (hdr_mode) {
         int y = 30;                                      // dimmed preview; DOWN to focus
-        for (int i = 0; i < n && y < ch - 12; i++) {
-            draw_set_row_fs(y, false, it[i].label, it[i].val, it[i].kind, it[i].on, false, it[i].vol);
+        for (int i = 0; i < n && y < ch; i++) {
+            draw_set_row_fs(y, false, it[i].label, it[i].val, it[i].kind, it[i].on, false, vol);
             y += 34;
         }
     } else {
@@ -734,18 +752,11 @@ static void draw_settings_full(int ch)
             if (dist == 0)     y = cy - h / 2;
             else if (dist < 0) y = cy - 25 + dist * 32;
             else               y = cy + 25 + (dist - 1) * 32;
-            if (y + h > 24 && y < ch - 12)
-                draw_set_row_fs(y, i == f, it[i].label, it[i].val, it[i].kind, it[i].on, i == f, it[i].vol);
+            if (y + h > 24 && y < ch)
+                draw_set_row_fs(y, i == f, it[i].label, it[i].val, it[i].kind, it[i].on, i == f, vol);
         }
     }
     d.clearClipRect();
-
-    d.setTextSize(1); d.setTextColor(DIM, BG); d.setCursor(8, ch - 10);
-    bool on_slider = (!hdr_mode && s_set_tab == 1 && s_set_row == 0);   // AUDIO > Volume
-    if (s_set_edit)     d.print("L/R adjust vol   ENTER done");
-    else if (hdr_mode)  d.print("RIGHT tab   DOWN rows   ESC close");
-    else if (on_slider) d.print("RIGHT tab   ENTER adjust vol");
-    else                d.print("UP/DN row   RIGHT tab   ENTER ok");
 }
 
 // Build the music DB (genres/artists/fav/most-played index) LAZILY — never at app open. Spawning the
@@ -763,6 +774,7 @@ static void music_db_ensure(void)
 
 // Settings keys. NOTE: NK_LEFT and NK_BACK never arrive here — the framework routes them to
 // the back handler (player_back). So tabs cycle with RIGHT and "back" is handled hierarchically.
+static void update_hint(void);
 static void settings_key(int key, char ch)
 {
     (void)ch;
@@ -775,7 +787,7 @@ static void settings_key(int key, char ch)
         if      (key == NK_RIGHT || key == NK_UP) { nucleo_audio_set_mute(false); nucleo_audio_set_volume(nucleo_audio_volume() + 5); }
         else if (key == NK_DOWN)                  { nucleo_audio_set_mute(false); nucleo_audio_set_volume(nucleo_audio_volume() - 5); }
         else if (key == NK_ENTER)                 s_set_edit = false;
-        nucleo_app_request_draw(); return;
+        update_hint(); nucleo_app_request_draw(); return;
     }
 
     // Horizontal pager: RIGHT cycles tabs from ANYWHERE (header or a row) — no need to climb
@@ -839,14 +851,15 @@ static void settings_key(int key, char ch)
 static int s_hint_last = -1;   // reset to -1 in enter() to force a fresh set
 static void update_hint(void)
 {
-    int hs = s_typing ? 1 : s_sub_list ? 2 : s_set_open ? 3 : 0;
+    int hs = s_typing ? 1 : s_sub_list ? 2 : s_set_open ? (s_set_edit ? 4 : 3) : 0;
     if (hs == s_hint_last) return;
     s_hint_last = hs;
     switch (hs) {
-        case 1:  nucleo_app_set_hint(TR5("scrivi cerca   invio trova   esc", "type search   enter find   esc", "escribe busca   intro buscar   esc", "ecris che   entrer trouve   esc", "tippe Suche   enter find   esc")); break;
-        case 2:  nucleo_app_set_hint(TR5("su/giu scegli   invio conferma   esc", "up/dn pick   enter choose   esc", "ar/ab elige   intro confirma   esc", "haut/bas pick   entrer confirm   esc", "auf/ab Wahl   enter waehle   esc")); break;
-        case 3:  nucleo_app_set_hint(TR5("</> scheda   su/giu riga   esc chiudi", "</> tab   up/dn row   esc close", "</> tab   ar/ab fila   esc cierra", "</> tab   h/b ligne   esc ferme", "</> tab   auf/ab Zeile   esc zu")); break;
-        default: nucleo_app_set_hint(TR5("su/giu sfoglia  invio play  tab menu", "up/dn browse   enter play   tab menu", "ar/ab hojea  intro reprod  tab menu", "haut/bas joue  entrer joue  tab menu", "auf/ab such   enter spiel   tab menu"));
+        case 1:  nucleo_app_set_hint(TR5("scrivi   invio cerca   esc annulla", "type   enter find   esc cancel", "escribe   intro busca   esc anula", "tape   entree cherche   esc annule", "tippen   enter sucht   esc zurueck")); break;
+        case 2:  nucleo_app_set_hint(TR5("su/giu scegli   invio apri   esc esci", "up/dn pick   enter open   esc back", "ar/ab elige   intro abre   esc sale", "h/b choix   entree ouvre   esc sort", "auf/ab Wahl   enter auf   esc zurueck")); break;
+        case 3:  nucleo_app_set_hint(TR5("> scheda   su/giu riga   invio cambia", "> tab   up/dn row   enter change", "> ficha   ar/ab fila   intro cambia", "> onglet   h/b ligne   entree change", "> Tab   auf/ab Zeile   enter aendern")); break;
+        case 4:  nucleo_app_set_hint(TR5("</> volume   invio fatto", "</> volume   enter done", "</> volumen   intro listo", "</> volume   entree ok", "</> Volume   enter fertig")); break;
+        default: nucleo_app_set_hint(TR5("su/giu scegli   invio apri   tab menu", "up/dn pick   enter open   tab menu", "ar/ab elige   intro abre   tab menu", "h/b choix   entree ouvre   tab menu", "auf/ab Wahl   enter auf   tab Menue"));
     }
 }
 
@@ -907,70 +920,34 @@ static const char *breadcrumb(void)
     return b;
 }
 
-// Full-screen search-input sheet (covers the framework chrome).
+// Search sheet: the end of what was typed stays in view.
 static void draw_typing(void)
 {
-    d.fillScreen(BG);
-    d.fillRect(0, 0, 240, 22, SURF);
-    d.setTextSize(1); d.setTextColor(ACC, SURF); d.setCursor(10, 7); d.print("SEARCH");
-    d.setTextColor(DIM, SURF); d.setCursor(204, 7); d.print("ESC");
-
-    const char *sq = st ? st->search_query : "";
-    d.fillRoundRect(10, 32, 220, 30, 7, SURF);
-    d.drawRoundRect(10, 32, 220, 30, 7, ACC);
-    char vis[20]; snprintf(vis, sizeof vis, "%.16s", sq);
-    d.setTextSize(2); d.setTextColor(FG, SURF); d.setCursor(18, 40);
-    if (vis[0]) d.print(vis);
-    int cx = 18 + (int)strlen(vis) * 12;
-    if (cx < 222) d.fillRect(cx, 40, 9, 16, ACC);   // caret block
-
-    d.setTextSize(1); d.setTextColor(MUTED, BG); d.setCursor(10, 74);
-    d.print("Type to search \xb7 ENTER confirm");
-    if (sq[0]) {
-        d.setTextColor(DIM, BG); d.setCursor(10, 90);
-        char h[40]; snprintf(h, sizeof h, "Find: \"%.26s\"", sq);
-        d.print(h);
-    }
+    d.fillRect(0, 0, 240, nucleo_app_content_height(), BG);
+    app_ui_title(TR5("Cerca un brano", "Find a track", "Buscar un tema", "Chercher un titre", "Titel suchen"), ACC, nullptr);
+    const char *q = st ? st->search_query : "";
+    const int n = (int)strlen(q); if (n > 16) q += n - 16;
+    d.fillRoundRect(10, 36, 220, 34, 7, SURF);
+    d.drawRoundRect(10, 36, 220, 34, 7, ACC);
+    d.setTextSize(2); d.setTextColor(FG, SURF); d.setCursor(18, 45); d.print(q);
+    d.fillRect(19 + (int)strlen(q) * 12, 44, 3, 18, ACC);             // caret
+    d.setFont(&fonts::Font2); d.setTextSize(1); d.setTextColor(MUTED, BG);
+    d.setCursor(12, 82); d.print(TR5("Basta una parte del titolo", "Part of the title is enough", "Basta una parte del titulo", "Une partie du titre suffit", "Ein Teil des Titels genuegt"));
+    d.setFont(&fonts::Font0);
 }
 
-// Full-screen genre / artist picker sheet.
+// Genre / artist picker sheet.
 static void draw_sublist(void)
 {
-    d.fillScreen(BG);
-    d.fillRect(0, 0, 240, 22, SURF);
-    d.setTextSize(1); d.setTextColor(ACC, SURF); d.setCursor(10, 7);
-    d.print(s_sub_type == 1 ? "GENRES" : "ARTISTS");
-    d.setTextColor(DIM, SURF); d.setCursor(204, 7); d.print("ESC");
-
-    if (s_sub_count == 0) {
-        d.setTextSize(1); d.setTextColor(MUTED, BG); d.setCursor(12, 42); d.print("Nothing here yet");
-        return;
-    }
-    const int vis = 5, rh = 21, y0 = 28;
-    int scroll = s_sub_sel - vis / 2;
-    if (scroll > s_sub_count - vis) scroll = s_sub_count - vis;
-    if (scroll < 0) scroll = 0;
-    for (int i = 0; i < vis && scroll + i < s_sub_count; i++) {
-        int idx = scroll + i, y = y0 + i * rh;
-        bool focus = (idx == s_sub_sel);
-        if (focus) {
-            d.fillRoundRect(8, y, 224, rh - 1, 6, ACC);
-            d.setTextSize(2); d.setTextColor(INK, ACC);
-            char lbl[20]; snprintf(lbl, sizeof lbl, "%.17s", s_sub_items[idx]);
-            d.setCursor(16, y + 2); d.print(lbl);
-        } else {
-            d.fillCircle(15, y + 10, 2, MUTED);
-            d.setTextSize(1); d.setTextColor(FG, BG);
-            char lbl[36]; snprintf(lbl, sizeof lbl, "%.32s", s_sub_items[idx]);
-            d.setCursor(24, y + 6); d.print(lbl);
-        }
-    }
-    if (s_sub_count > vis) {
-        int track = vis * rh - 6, kh = track * vis / s_sub_count; if (kh < 12) kh = 12;
-        int ky = y0 + 3 + (track - kh) * s_sub_sel / (s_sub_count - 1);
-        d.fillRoundRect(235, y0 + 3, 3, track, 1, LINE);
-        d.fillRoundRect(235, ky, 3, kh, 1, ACC);
-    }
+    const int ch = nucleo_app_content_height();
+    d.fillRect(0, 0, 240, ch, BG);
+    char cnt[8]; snprintf(cnt, sizeof cnt, "%d", s_sub_count);
+    const int y = app_ui_title(s_sub_type == 1 ? TR5("Generi", "Genres", "Generos", "Genres", "Genres") : TR5("Artisti", "Artists", "Artistas", "Artistes", "Interpreten"), ACC, cnt);
+    if (s_sub_count) { app_ui_list(y, ch - y, s_sub_count, s_sub_sel, [](int i, void *) -> const char * { return s_sub_items[i]; }, nullptr, nullptr, nullptr); return; }
+    d.setTextSize(2); d.setTextColor(MUTED, BG); d.setCursor(12, y + 18); d.print(TR5("Ancora niente", "Nothing here yet", "Nada todavia", "Encore rien", "Noch nichts"));
+    d.setFont(&fonts::Font2); d.setTextSize(1);
+    d.setCursor(12, y + 42); d.print(TR5("L'indice dei brani si sta creando.", "The track index is being built.", "Se esta creando el indice.", "L'index des titres se construit.", "Der Titelindex wird erstellt."));
+    d.setFont(&fonts::Font0);
 }
 
 static void draw(void)
@@ -988,26 +965,19 @@ static void draw(void)
 
     bool active = nucleo_audio_is_playing() || nucleo_audio_is_paused();
 
-    // Context title: filter name, else current folder, else "Music".
-    char ctx[24];
-    switch (st->filter_type) {
-        case 0:  snprintf(ctx, sizeof ctx, "Search");      break;
-        case 1:  snprintf(ctx, sizeof ctx, "Genre");       break;
-        case 2:  snprintf(ctx, sizeof ctx, "Artist");      break;
-        case 3:  snprintf(ctx, sizeof ctx, "Favourites");  break;
-        case 4:  snprintf(ctx, sizeof ctx, "Top Played");  break;
-        default: if (strcmp(s_path, "/")) snprintf(ctx, sizeof ctx, "%s", breadcrumb());
-                 else                     snprintf(ctx, sizeof ctx, "Music");
-    }
-    draw_header(top, ctx, s_n);
+    draw_header(top, lg_ctx(), s_n);
 
     int lt = top + HEAD_H;
     int lh = ch - HEAD_H - (active ? STRIP_H : 0);
 
     if (s_n == 0) {
         d.fillRect(0, lt, 240, lh, BG);
-        d.setTextSize(1); d.setTextColor(DIM, BG); d.setCursor(12, lt + 14);
-        d.print(strcmp(s_path, "/") ? "(empty)" : "No music in /data/Music");
+        const bool root = !strcmp(s_path, "/") && st->filter_type < 0;
+        d.setTextSize(2); d.setTextColor(MUTED, BG); d.setCursor(12, lt + 20);
+        d.print(root ? TR5("Nessuna musica", "No music", "Sin musica", "Pas de musique", "Keine Musik") : TR5("Nessun brano", "No tracks", "Sin temas", "Aucun titre", "Keine Titel"));
+        d.setFont(&fonts::Font2); d.setTextSize(1); d.setCursor(12, lt + 44);
+        if (root) d.print(TR5("Copia MP3 o WAV in /data/Music", "Copy MP3 or WAV into /data/Music", "Copia MP3 o WAV en /data/Music", "Copie MP3 ou WAV dans /data/Music", "MP3 oder WAV nach /data/Music"));
+        d.setFont(&fonts::Font0);
     } else {
         char base[208]; snprintf(base, sizeof base, "%s%s", MUSIC_DIR, s_path);
         draw_list(lt, lh, base);
@@ -1515,7 +1485,7 @@ static void np_badges(void)
     d.setTextSize(1);
     d.setTextColor(muted ? RED : MUTED, BG);
     d.setCursor(vx + seg * 7 + 6, BADGE_Y);
-    if (muted) d.print("MUTE"); else { char vb[6]; snprintf(vb, sizeof vb, "%d%%", vol); d.print(vb); }
+    if (muted) d.print(TR5("MUTO", "MUTE", "MUDO", "MUET", "STUMM")); else { char vb[6]; snprintf(vb, sizeof vb, "%d%%", vol); d.print(vb); }
 
     // Mode badges, right-aligned: shuffle (~), repeat one/all (R1/RA). INK on the app accent.
     int bx = NP_RIGHT;
@@ -1529,7 +1499,7 @@ static void np_legend(void)
 {
     d.drawFastHLine(NP_MARGIN, 121, NP_RIGHT - NP_MARGIN, LINE);
     d.setTextSize(1); d.setTextColor(DIM, BG); d.setCursor(NP_MARGIN, 125);
-    d.print("L/R seek  U/D vol  [ ] track  f fav");
+    d.print(TR5("</> 10s  su/giu vol  [ ] brano  f pref", "</> 10s  up/dn vol  [ ] track  f fav", "</> 10s  ar/ab vol  [ ] tema  f fav", "</> 10s  h/b vol  [ ] titre  f fav", "</> 10s  auf/ab Vol  [ ] Titel  f Fav"));
 }
 
 
@@ -1661,11 +1631,11 @@ static const char *lg_pretty(const char *name, bool drop_ext)
 static const char *lg_ctx(void)
 {
     switch (st->filter_type) {
-        case 0:  return TR("Ricerca", "Search");
-        case 1:  return TR("Genere", "Genre");
-        case 2:  return TR("Artista", "Artist");
-        case 3:  return TR("Preferiti", "Favourites");
-        case 4:  return TR("Piu' ascoltati", "Top played");
+        case 0:  return TR5("Ricerca", "Search", "Busqueda", "Recherche", "Suche");
+        case 1:  return TR5("Genere", "Genre", "Genero", "Genre", "Genre");
+        case 2:  return TR5("Artista", "Artist", "Artista", "Artiste", "Interpret");
+        case 3:  return TR5("Preferiti", "Favourites", "Favoritos", "Favoris", "Favoriten");
+        case 4:  return TR5("Piu' ascoltati", "Most played", "Mas oidos", "Plus ecoutes", "Meistgehoert");
         default: return strcmp(s_path, "/") ? lg_pretty(breadcrumb(), false) : TR("Musica", "Music");
     }
 }
@@ -1773,7 +1743,7 @@ static void lg_np_volume(void)
     const int vol = nucleo_audio_volume(), fh = muted ? 0 : th * vol / 100;
     d.fillRoundRect(cx - 9, ty, 18, th, 9, LINE);
     if (fh > 0) d.fillRoundRect(cx - 9, ty + th - fh, 18, fh < 18 ? 18 : fh, 9, GRN);
-    char v[8]; if (muted) snprintf(v, sizeof v, "MUTE"); else snprintf(v, sizeof v, "%d%%", vol);
+    char v[8]; if (muted) snprintf(v, sizeof v, "%s", TR5("MUTO", "MUTE", "MUDO", "MUET", "STUMM")); else snprintf(v, sizeof v, "%d%%", vol);
     lg::font(0); d.setTextDatum(top_center); d.setTextColor(muted ? RED : FG, BG); d.drawString(v, cx, ty + th + 8);
     lg::font(4); d.setTextColor(DIM, BG); d.drawString("VOL", cx, ty + th + 26); d.setTextDatum(top_left);
     lg::field(NP_MAINW, lg::HEAD, W - NP_MAINW, H - lg::HEAD);                                                  // tap = that level
@@ -1831,39 +1801,11 @@ static void lg_settings(void)
     lg::header(TR("Impostazioni", "Settings"), nullptr, ACC, NK_BACK);
     int avail[4], na = settings_avail(avail);
     if (tab_index(avail, na, s_set_tab) == 0 && avail[0] != s_set_tab) s_set_tab = avail[0];
-    static const char *const TIT[4] = { "Play", "Audio", "Queue", "Find" }, *const TIT_IT[4] = { "Riproduci", "Audio", "Coda", "Cerca" };
     const char *names[4]; char keys[4];
-    for (int i = 0; i < na; i++) { names[i] = TR(TIT_IT[avail[i]], TIT[avail[i]]); keys[i] = (char)(LGK_SETTAB0 + avail[i]); }
+    for (int i = 0; i < na; i++) { names[i] = tab_name(avail[i]); keys[i] = (char)(LGK_SETTAB0 + avail[i]); }
     const int y0 = lg::tabs(lg::HEAD + 2, names, na, tab_index(avail, na, s_set_tab), ACC, keys);
-    struct Row { const char *label; char val[16]; int kind; bool on; };
-    Row it[6] = {};
-    int n = 0;
-    if (s_set_tab == 0) {
-        n = 3;
-        it[0] = { TR("Casuale", "Shuffle"), "", SV_TOGGLE, s_shuffle };
-        it[1] = { TR("Ripeti", "Repeat"), "", SV_TEXT, false }; snprintf(it[1].val, 16, "%s", s_repeat == 0 ? TR("No", "Off") : s_repeat == 1 ? TR("Uno", "One") : TR("Tutti", "All"));
-        it[2] = { TR("Autoplay cartelle", "Autoplay folders"), "", SV_TOGGLE, s_autoplay };
-    } else if (s_set_tab == 1) {
-        n = 3;
-        it[0] = { TR("Volume", "Volume"), "", SV_SLIDER, false };
-        it[1] = { TR("Volume all'avvio", "Start volume"), "", SV_TEXT, false };
-        if (s_vol_default) snprintf(it[1].val, 16, "%d%%", s_vol_default); else snprintf(it[1].val, 16, "%s", TR("ultimo", "last"));
-        it[2] = { TR("Muto", "Mute"), "", SV_TOGGLE, nucleo_audio_is_muted() };
-    } else if (s_set_tab == 2) {
-        n = 3;
-        it[0] = { TR("Coda", "Queue"), "", SV_TEXT, false };
-        if (st->qn) snprintf(it[0].val, 16, "%d / %d", st->qidx + 1, st->qn); else snprintf(it[0].val, 16, "%s", TR("vuota", "empty"));
-        it[1] = { TR("Rimescola", "Reshuffle"), "", SV_ACTION, false };
-        it[2] = { TR("Svuota la coda", "Clear the queue"), "", SV_ACTION, false };
-    } else {
-        n = 6;
-        it[0] = { TR("Cerca un brano", "Find a track"), "", SV_ACTION, false };
-        it[1] = { TR("Generi", "Genres"), "", SV_ACTION, false };
-        it[2] = { TR("Artisti", "Artists"), "", SV_ACTION, false };
-        it[3] = { TR("Preferiti", "Favourites"), "", st->filter_type == 3 ? SV_TEXT : SV_ACTION, false }; if (st->filter_type == 3) snprintf(it[3].val, 16, "ON");
-        it[4] = { TR("Piu' ascoltati", "Most played"), "", st->filter_type == 4 ? SV_TEXT : SV_ACTION, false }; if (st->filter_type == 4) snprintf(it[4].val, 16, "ON");
-        it[5] = { TR("Togli il filtro", "Clear the filter"), "", SV_ACTION, false };
-    }
+    SetItem it[6] = {};
+    const int n = set_items(it);
     d.fillRect(0, y0, W, H - y0, BG);
     const int rh = (H - y0 - 4) / n > 40 ? 40 : (H - y0 - 4) / n;
     for (int i = 0; i < n; i++) {
@@ -1911,7 +1853,7 @@ static void draw_large(void)
         lg::wrap(TR("Scrivi parte del titolo sulla tastiera del Cardputer.", "Type part of the title on the Cardputer's keyboard."), 16, lg::HEAD + 70, W - 32, 17, 2);
         lg::button(12, H - 50, W - 24, 40, TR("Cerca", "Find"), st->search_query[0] ? ACC : LINE, st->search_query[0] ? INK : MUTED, NK_ENTER, 0);
     } else if (s_sub_list) {
-        lg::header(s_sub_type == 1 ? TR("Generi", "Genres") : TR("Artisti", "Artists"), nullptr, ACC, NK_BACK);
+        lg::header(s_sub_type == 1 ? TR5("Generi", "Genres", "Generos", "Genres", "Genres") : TR5("Artisti", "Artists", "Artistas", "Artistes", "Interpreten"), nullptr, ACC, NK_BACK);
         if (s_sub_count == 0) lg::message(0, lg::HEAD, W, H - lg::HEAD, TR("Ancora niente", "Nothing here yet"), TR("L'indice dei brani si sta creando.", "The track index is being built."), MUTED);
         else lg::text_list(0, lg::HEAD + 2, W, H - lg::HEAD - 2, s_sub_count, s_sub_sel, &s_lg_sscroll,
                            [](int i, void *) -> const char * { return s_sub_items[i]; }, nullptr, nullptr, nullptr, ACC);
@@ -1983,9 +1925,8 @@ static void draw_companion(void)
             return;
         }
         if (s_set_open) {
-            static const char *const T[4] = { "Play", "Audio", "Queue", "Find" }, *const T_IT[4] = { "Riproduci", "Audio", "Coda", "Cerca" };
             d.setFont(&fonts::FreeSansBold9pt7b); d.setTextColor(FG, BG);
-            char t[40]; snprintf(t, sizeof t, "%s: %s", TR("Impostazioni", "Settings"), TR(T_IT[s_set_tab], T[s_set_tab])); d.drawString(t, 8, y + 4);
+            char t[40]; snprintf(t, sizeof t, "%s: %s", TR("Impostazioni", "Settings"), tab_name(s_set_tab)); d.drawString(t, 8, y + 4);
             d.setFont(&fonts::Font0); d.setTextColor(MUTED, BG);
             char v[32]; snprintf(v, sizeof v, TR("volume %d%%", "volume %d%%"), nucleo_audio_volume()); d.drawString(v, 8, y + 28);
             lg::comp_keys(s_set_edit ? TR("su/giu volume  INVIO fatto", "up/dn volume  ENTER done") : TR("su/giu riga  -> scheda  INVIO ok", "up/dn row  -> tab  ENTER ok"));
@@ -1999,7 +1940,7 @@ static void draw_companion(void)
             if (s_np_meta[0]) { char m[48]; snprintf(m, sizeof m, "%.38s", s_np_meta); d.drawString(m, 8, y + 44); }
             if (st->qn) { char q[16]; snprintf(q, sizeof q, "%d/%d", st->qidx + 1, st->qn); d.setTextDatum(top_right); d.drawString(q, 232, y + 44); d.setTextDatum(top_left); }
             lg::comp_keys(s_np ? TR("INVIO pausa  [ ]  </> 10s  su/giu vol", "ENTER pause  [ ]  </> 10s  up/dn vol")
-                               : TR("INVIO apri  spazio pausa  -> in riprod.", "ENTER open  space pause  -> playing"));
+                               : TR("INVIO apri  spazio pausa  -> brano", "ENTER open  space pause  -> playing"));
             if (!active) return;
         } else {                                                      // the pick
             if (s_n && s_sel < s_n) {

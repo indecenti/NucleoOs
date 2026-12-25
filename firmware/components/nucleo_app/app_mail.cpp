@@ -65,6 +65,7 @@ static char s_status[64];
 static int64_t s_status_until = 0;
 static int  s_nacct = 0, s_def = -1, s_nrec = 0;
 static int  s_asel = 0, s_ascroll = 0;
+static bool s_del = false, s_del_yes = false;   // "delete this account?" is open; which button has the focus
 static int  s_wfield = 0;
 #define W_FIELDS 4
 static bool s_topick = false; static int s_tpsel = 0, s_tpscroll = 0;
@@ -88,6 +89,13 @@ static void set_status(const char *s) { strncpy(s_status, s, sizeof s_status - 1
 static void txt(int x, int y, const char *s, int size, unsigned short fg) {
     d.setTextSize(size); d.setTextColor(fg); d.drawString(s, x, y); }
 static int tw(const char *s, int size) { return (int)strlen(s) * 6 * size; }
+// A row that may be long (an address, a subject): size 2 when it fits, else the narrower Font2, else cut with "..".
+static void txtfit(int x, int y, const char *s, int maxw, unsigned short fg) {
+    if (tw(s, 2) <= maxw) { txt(x, y, s, 2, fg); return; }
+    char t[80];
+    d.setFont(&fonts::Font2); d.setTextSize(1); lg::fit(t, sizeof t, s, maxw);
+    d.setTextColor(fg); d.drawString(t, x, y); d.setFont(&fonts::Font0);
+}
 static void ctxt(int y, const char *s, int size, unsigned short fg) { txt((W - tw(s, size)) / 2, y, s, size, fg); }
 
 // case-insensitive substring (empty needle matches all)
@@ -267,7 +275,7 @@ static void draw_list(const char *items[], const bool dimmable[], int count, int
         char num[4]; if (idx < 9) snprintf(num, sizeof num, "%d", idx + 1); else num[0] = 0;
         if (num[0]) txt(10, y + 6, num, 2, s ? WHITE : MUTED);
         unsigned short fg = s ? WHITE : (dimmable && dimmable[idx] ? C_GREEN : FG);
-        txt(30, y + 6, items[idx], 2, fg);
+        txtfit(30, y + 5, items[idx], W - 40, fg);
     }
     if (count > rows) {
         int th = CB - top, kh = th * rows / count, ky = top + th * first / count;
@@ -287,14 +295,21 @@ static void draw_editor(void) {
     txt(8, y, TR(s_edlabel, s_edlabel_en), 2, MUTED); y += 22;
     char shown[160]; const char *v = s_edbuf ? s_edbuf : "";
     if (s_edsecret) { int n = (int)strlen(v); if (n > 24) n = 24; memset(shown, '*', n); shown[n] = 0; v = shown; }
-    int maxc = 18, lh = 22, lines = 0, len = (int)strlen(v), p = 0; char line[22];
-    while (p < len && lines < 3) {
-        int take = (len - p > maxc) ? maxc : (len - p);
-        memcpy(line, v + p, take); line[take] = 0;
-        if (p + take >= len && s_blink && take < maxc) { line[take] = '|'; line[take + 1] = 0; }
-        txt(8, y + lines * lh, line, 2, FG); p += take; lines++;
+    // Word-wrapped, the last three lines in view: what is being typed is always on screen.
+    const int maxc = 18, len = (int)strlen(v);
+    int start[3], n = 0;
+    for (int p = 0;;) {
+        start[n++ % 3] = p;
+        if (len - p <= maxc) break;
+        int take = maxc;
+        for (int k = maxc; k > 0; --k) if (v[p + k - 1] == ' ') { take = k; break; }
+        p += take;
     }
-    if (len == 0) txt(8, y, s_blink ? "|" : " ", 2, FG);
+    for (int i = n > 3 ? n - 3 : 0, row = 0; i < n; ++i, ++row) {
+        const int from = start[i % 3], to = i + 1 < n ? start[(i + 1) % 3] : len;
+        char line[22]; snprintf(line, sizeof line, "%.*s%s", to - from, v + from, i + 1 == n && s_blink ? "|" : "");
+        txt(8, y + row * 22, line, 2, FG);
+    }
     // recipient autocomplete: show matching contacts, TAB fills/cycles them
     if (s_edt == ED_TO && s_nrec) {
         int idx[2]; int c = mail_suggest(idx, 2);
@@ -305,9 +320,8 @@ static void draw_editor(void) {
             txt(8, sy + i * 16, b, 1, pick ? ACC : MUTED);
         }
     }
-    const char *foot = (s_edt == ED_W_NAME) ? TR("Invio = salta/avanti", "Enter = skip/next") : TR("Invio = avanti", "Enter = next");
-    if (s_edt == ED_TO || s_edt == ED_SUBJ || s_edt == ED_BODY) foot = TR("Invio = conferma", "Enter = confirm");
-    txt(8, CB - 16, foot, 1, MUTED);
+    if (s_edt == ED_W_NAME)                               // the footer has the keys; only this field may stay empty
+        txt(8, CB - 12, TR5("facoltativo", "optional", "opcional", "facultatif", "optional"), 1, MUTED);
 }
 static void draw_wizard(void) {
     d.fillScreen(BG);
@@ -320,10 +334,10 @@ static void draw_wizard(void) {
         return;
     }
     draw_header(TR("Conferma", "Confirm")); draw_dots(HDR + 8, s_wi, s_wn);
-    int y = HDR + 18; char l[64];
-    snprintf(l, sizeof l, "%s", M->edit.name[0] ? M->edit.name : M->edit.host); txt(8, y, l, 2, ACC); y += 20;
-    snprintf(l, sizeof l, "%.30s", M->edit.user); txt(8, y, l, 2, FG); y += 18;
-    snprintf(l, sizeof l, "%s:%d", M->edit.host, M->edit.port); txt(8, y, l, 1, MUTED); y += 14;
+    int y = HDR + 14; char l[80];
+    snprintf(l, sizeof l, "%s", M->edit.name[0] ? M->edit.name : M->edit.host); txtfit(8, y, l, W - 16, ACC); y += 17;
+    txtfit(8, y, M->edit.user, W - 16, FG); y += 18;
+    snprintf(l, sizeof l, "%s:%d", M->edit.host, M->edit.port); txt(8, y, l, 1, MUTED); y += 11;
     txt(8, y, M->edit.pass[0] ? TR("Password: impostata", "Password: set")
                              : (s_edit_idx < 0 ? TR("Password: MANCANTE", "Password: MISSING") : TR("Password: invariata", "Password: unchanged")),
         1, (M->edit.pass[0] || s_edit_idx >= 0) ? C_GREEN : C_RED);
@@ -354,16 +368,17 @@ static void draw_topick(void) {
 static void draw_write(void) {
     d.fillScreen(BG); draw_header(TR("Scrivi", "Write"));
     if (s_sending) { ctxt((CB + HDR) / 2 - 8, TR("Invio in corso...", "Sending..."), 2, ACC); return; }
-    static const char *pre[3]    = { "A:  ", "Ogg: ", "Txt: " };
-    static const char *pre_en[3] = { "To: ", "Sub: ", "Txt: " };
+    static const char *pre[3]    = { "A", "Ogg", "Txt" };
+    static const char *pre_en[3] = { "To", "Sub", "Txt" };
     const char *val[3] = { M->to[0] ? M->to : TR("(scegli)", "(pick)"), M->subj[0] ? M->subj : TR("(vuoto)", "(empty)"), M->body[0] ? M->body : TR("(vuoto)", "(empty)") };
     int y = HDR + 4, rh = 22;
     for (int i = 0; i < 3; ++i) {
         bool s = (s_wfield == i);
         if (s) d.fillRoundRect(4, y, W - 8, rh - 1, 5, ACC);
-        char b[30]; snprintf(b, sizeof b, "%s%.21s", TR(pre[i], pre_en[i]), val[i]);
+        char b[48]; snprintf(b, sizeof b, "%.47s", val[i]);
         for (char *q = b; *q; ++q) if (*q == '\n') *q = ' ';
-        txt(8, y + 4, b, 2, s ? WHITE : FG); y += rh;
+        txt(8, y + 4, TR(pre[i], pre_en[i]), 2, s ? WHITE : MUTED);
+        txtfit(56, y + 3, b, W - 64, s ? WHITE : FG); y += rh;
     }
     bool s = (s_wfield == 3);
     d.fillRoundRect(8, y + 1, W - 16, rh, 6, s ? C_GREEN : THEME_LINE);
@@ -376,16 +391,18 @@ static void draw_sent(void) {
     d.fillScreen(BG); draw_header(TR("Inviate", "Sent"));
     const int n = lg_sent_load();
     if (!n) { ctxt((CB + HDR) / 2, TR("Nessuna inviata", "None sent"), 2, MUTED); return; }
-    int show = (n < 4) ? n : 4, y = CT;
+    int show = (n < 3) ? n : 3, y = CT;
     for (int i = 0; i < show; ++i) {
         char ts[20], to[64], subj[64]; bool ok;
         lg_sent_split(i, n, ts, to, subj, &ok);
         d.fillCircle(12, y + 11, 4, ok ? C_GREEN : C_RED);
-        to[22] = 0; txt(24, y + 2, to, 2, FG);
-        subj[32] = 0; txt(24, y + 18, subj, 1, MUTED);
-        y += 30;
+        txtfit(24, y, to, W - 32, FG);
+        subj[34] = 0; txt(24, y + 18, subj, 1, MUTED);
+        y += 32;
     }
 }
+static const char *acct_name(int i) { return M->accts[i].name[0] ? M->accts[i].name : M->accts[i].user; }
+static const char *DEL_TITLE(void) { return TR5("Elimina account?", "Delete account?", "Borrar cuenta?", "Supprimer ?", "Konto loeschen?"); }
 static void draw_companion(void);
 static void on_draw(void) {
     if (!s_dirty) return;
@@ -395,7 +412,10 @@ static void on_draw(void) {
     if (s_ed)          draw_editor();
     else if (s_wiz)    draw_wizard();
     else if (s_topick) draw_topick();
-    else if (s_tab == TAB_ACCT)  draw_acct();
+    else if (s_tab == TAB_ACCT) {
+        draw_acct();
+        if (s_del) app_ui_confirm(DEL_TITLE(), acct_name(s_asel), s_del_yes);
+    }
     else if (s_tab == TAB_WRITE) draw_write();
     else               draw_sent();
 }
@@ -434,6 +454,13 @@ static void on_key(int key, char ch) {
         }
         return;
     }
+    if (s_del) {                                  // the password goes with it: ask first
+        const int r = app_ui_confirm_key(key, ch, &s_del_yes);
+        if (r >= 0) s_del = false;
+        if (r == 1 && s_asel < s_nacct) { nucleo_mailcfg_delete(s_asel); reload(); set_status(TR("Eliminato", "Deleted")); }
+        mark();
+        return;
+    }
     if (s_tab == TAB_ACCT) {
         int n = s_nacct + 1;
         if (key == NK_UP && s_asel > 0) { s_asel--; mark(); }
@@ -443,7 +470,7 @@ static void on_key(int key, char ch) {
         } else if (key == NK_ENTER || key == NK_RIGHT) {
             if (s_asel == s_nacct) wiz_start_new(); else wiz_start_edit(s_asel);
         } else if (key == NK_CHAR && (ch == 'x' || ch == 'X') && s_asel < s_nacct) {
-            nucleo_mailcfg_delete(s_asel); reload(); set_status(TR("Eliminato", "Deleted"));
+            s_del = true; s_del_yes = false; mark();
         } else if (key == NK_CHAR && (ch == 't' || ch == 'T') && s_asel < s_nacct) {
             nucleo_mailcfg_set_default(s_asel); reload(); set_status(TR("Default impostato", "Default set"));
         }
@@ -503,7 +530,7 @@ static void on_tab(void) {
         }
         return;
     }
-    if (s_wiz || s_topick) return;
+    if (s_wiz || s_topick || s_del) return;
     s_tab = (s_tab + 1) % NTABS; s_asel = 0; s_wfield = 0; s_status[0] = 0; mark();
 }
 static bool on_back(int key) {
@@ -512,6 +539,7 @@ static bool on_back(int key) {
         if (s_edwiz) wiz_back(); else editor_close();
         return true;
     }
+    if (s_del) { if (key == NK_LEFT) s_del_yes = !s_del_yes; else s_del = false; mark(); return true; }
     if (s_topick) { s_topick = false; mark(); return true; }
     if (s_wiz) { wiz_back(); return true; }
     if (key == NK_LEFT) { on_tab(); return true; }
@@ -519,7 +547,7 @@ static bool on_back(int key) {
 }
 static void on_enter(void) {
     M = (mail_state_t *)calloc(1, sizeof(mail_state_t));   // heap-on-enter, NEVER .bss
-    s_tab = TAB_ACCT; s_asel = 0; s_status[0] = 0; s_ed = false; s_wiz = false; s_topick = false;
+    s_tab = TAB_ACCT; s_asel = 0; s_status[0] = 0; s_ed = false; s_del = false; s_wiz = false; s_topick = false;
     s_sending = false; s_send_done = false; s_send_phase = 0; s_wfield = 0;
     nucleo_app_set_tab_handler(on_tab);
     nucleo_app_set_back_handler(on_back);
@@ -600,7 +628,7 @@ static bool lg_key(int key, char ch)
         }
         return false;
     }
-    if (s_wiz || s_topick) return false;
+    if (s_wiz || s_topick || s_del) return false;
     if (ch >= LGK_TAB0 && ch < LGK_TAB0 + (int)NTABS) { s_tab = ch - LGK_TAB0; s_asel = 0; s_wfield = 0; s_status[0] = 0; mark(); return true; }
     if (s_tab == TAB_WRITE && ch >= LGK_FIELD0 && ch < LGK_FIELD0 + W_FIELDS) { s_wfield = ch - LGK_FIELD0; on_key(NK_ENTER, 0); return true; }
     if (ch == LGK_BUP || ch == LGK_BDN) { s_lg_boff += ch == LGK_BUP ? -1 : 1; if (s_lg_boff < 0) s_lg_boff = 0; mark(); return true; }
@@ -612,12 +640,10 @@ static bool lg_key(int key, char ch)
     return false;
 }
 
-static const char *lg_acct_name(int i) { return M->accts[i].name[0] ? M->accts[i].name : M->accts[i].user; }
-
 static void lg_acct_row(int i, int x, int y, int w, int h, bool focus, unsigned short bg, void *)
 {
     if (i >= s_nacct) { lg::row_text(x, y, w, h, focus, bg, TR("+ Nuovo account", "+ New account"), nullptr, C_GREEN); return; }
-    lg::row_text(x, y, w, h, focus, bg, lg_acct_name(i), i == s_def ? "*" : nullptr, FG);
+    lg::row_text(x, y, w, h, focus, bg, acct_name(i), i == s_def ? "*" : nullptr, FG);
 }
 static void lg_prov_row(int i, int x, int y, int w, int h, bool focus, unsigned short bg, void *)
 {
@@ -685,6 +711,15 @@ static void lg_editor(void)
     }
 }
 
+// What the next steps will ask for, in the user's language (the preset table's own notes are English).
+static const char *prov_hint(const smtp_preset_t *p)
+{
+    if (!p->host[0]) return TR5("Scrivi tu server e porta.", "You type the server and port.", "Escribes tu servidor y puerto.", "Vous tapez serveur et port.", "Server und Port selbst eingeben.");
+    if (strstr(p->host, "brevo")) return TR5("Gratis: usa la chiave SMTP del tuo profilo.", "Free: use the SMTP key of your profile.", "Gratis: usa la clave SMTP de tu perfil.", "Gratuit : la cle SMTP de votre profil.", "Gratis: SMTP-Schluessel aus dem Profil.");
+    return TR5("Serve una password per le app, non quella dell'account.", "Needs an app password, not the account's one.", "Pide una clave de aplicacion, no la de la cuenta.",
+               "Il faut un mot de passe d'application.", "Braucht ein App-Passwort, nicht das des Kontos.");
+}
+
 static void lg_wizard(void)
 {
     const int W = d.width(), H = d.height();
@@ -702,7 +737,7 @@ static void lg_wizard(void)
         lg::font(0); d.setTextColor(MUTED, cb);
         if (p && p->host[0]) { char h[64]; lg::fit(h, sizeof h, p->host, cw - 20); d.drawString(h, cx + 10, cy + 36); }
         d.setTextColor(FG, cb);
-        if (p) lg::wrap(p->hint, cx + 10, cy + 60, cw - 20, 18, 4);
+        if (p) lg::wrap(prov_hint(p), cx + 10, cy + 60, cw - 20, 18, 4);
         lg::button(cx + 8, cy + ch - 40, cw - 16, 32, TR("Scegli", "Choose"), ACC, INK, NK_ENTER, 0);
         return;
     }
@@ -781,7 +816,7 @@ static void draw_large(void)
             lg::button(cx + 8, y + ch - 40, cw - 16, 32, TR("Configura", "Set up"), ACC, INK, NK_ENTER, 0);
         } else {
             const smtp_account_t *a = &M->accts[s_asel];
-            lg::font(1); d.setTextColor(ACC, cb); char t[48]; lg::fit(t, sizeof t, lg_acct_name(s_asel), cw - 20); d.drawString(t, cx + 10, y + 8);
+            lg::font(1); d.setTextColor(ACC, cb); char t[48]; lg::fit(t, sizeof t, acct_name(s_asel), cw - 20); d.drawString(t, cx + 10, y + 8);
             lg::font(0); d.setTextColor(FG, cb); lg::fit(t, sizeof t, a->user, cw - 20); d.drawString(t, cx + 10, y + 32);
             char hp[80]; snprintf(hp, sizeof hp, "%s:%d", a->host, a->port);
             d.setTextColor(MUTED, cb); lg::fit(t, sizeof t, hp, cw - 20); d.drawString(t, cx + 10, y + 50);
@@ -793,6 +828,15 @@ static void draw_large(void)
             lg::button(cx + 16 + b3, by + 38, b3, 30, TR("Elimina", "Delete"), LINE, C_RED, NK_CHAR, 'x');
         }
         if (s_status[0]) { lg::font(0); d.setTextColor(C_GREEN, BG); char t[64]; lg::fit(t, sizeof t, s_status, LW - 12); d.drawString(t, 8, H - 18); }
+        if (s_del) {                                                      // over it: only its two buttons answer
+            nucleo_touch_clear();
+            const int dw = 268, dh = 122, dx = (W - dw) / 2, dy = (H - dh) / 2, b2 = (dw - 36) / 2;
+            lg::panel(dx, dy, dw, dh); d.drawRoundRect(dx, dy, dw, dh, 8, C_RED);
+            lg::font(1); d.setTextColor(C_RED, cb); d.drawString(DEL_TITLE(), dx + 16, dy + 12);
+            char t[64]; lg::font(0); d.setTextColor(FG, cb); lg::fit(t, sizeof t, acct_name(s_asel), dw - 32); d.drawString(t, dx + 16, dy + 40);
+            lg::button(dx + 12, dy + dh - 50, b2, 38, TR5("No", "No", "No", "Non", "Nein"), s_del_yes ? LINE : ACC, s_del_yes ? FG : INK, NK_CHAR, 'n');
+            lg::button(dx + 24 + b2, dy + dh - 50, b2, 38, TR5("Elimina", "Delete", "Borrar", "Supprimer", "Loeschen"), s_del_yes ? C_RED : LINE, s_del_yes ? INK : FG, NK_CHAR, 'y');
+        }
     } else if (s_tab == TAB_WRITE) {
         d.fillRect(0, y, W, bh, BG);
         if (s_sending) lg::message(0, y, W, bh, TR("Invio in corso...", "Sending..."), M->to, ACC);
@@ -873,11 +917,13 @@ static void draw_companion(void)
     }
     if (s_tab == TAB_ACCT) {
         d.setTextColor(s_asel >= s_nacct ? C_GREEN : FG, BG);
-        d.drawString(s_asel >= s_nacct ? TR("+ Nuovo account", "+ New account") : lg_acct_name(s_asel), 8, y + 6);
+        d.drawString(s_asel >= s_nacct ? TR("+ Nuovo account", "+ New account") : acct_name(s_asel), 8, y + 6);
         d.setFont(&fonts::Font0); d.setTextColor(MUTED, BG);
         if (s_asel < s_nacct) d.drawString(M->accts[s_asel].user, 8, y + 30);
         if (s_status[0]) { d.setTextColor(C_GREEN, BG); d.drawString(s_status, 8, y + 46); }
-        lg::comp_keys(TR("INVIO apri  x elim  t predef  TAB", "ENTER open  x del  t default  TAB"));
+        if (s_del) { d.setTextColor(C_RED, BG); d.drawString(DEL_TITLE(), 8, y + 46); }
+        lg::comp_keys(s_del ? TR5("y elimina   n no", "y delete   n no", "y borra   n no", "y supprime   n non", "y loeschen   n nein")
+                            : TR("INVIO apri  x elim  t predef  TAB", "ENTER open  x del  t default  TAB"));
     } else if (s_tab == TAB_WRITE) {
         static const char *fit[W_FIELDS] = { "A", "Oggetto", "Testo", "Invia" }, *fen[W_FIELDS] = { "To", "Subject", "Text", "Send" };
         char fl[32]; snprintf(fl, sizeof fl, "> %s", TR(fit[s_wfield], fen[s_wfield]));
