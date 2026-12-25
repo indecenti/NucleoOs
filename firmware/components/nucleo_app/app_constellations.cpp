@@ -707,6 +707,8 @@ static Mission s_genm;
 // Generate the mission in `slot` at the current system into s_genm, plus its flavor into s_fv. The
 // display/combat code reads s_genm exactly like a flash MISSIONS[] row; the board/brief painters read
 // s_fv for the rarity colour, named target, gang and modifiers.
+// 1..8 for the briefing's red pips: a generated mission has 18 (6 waves of 3) to about 50 ships.
+static int diff_pips(const Mission *m) { return clampi(1 + (m->waves * m->per_wave + (m->ace ? 2 : 0) - 18) / 4, 1, 8); }
 static const Mission *cur_mission(int slot)
 {
     int sf = SYSTEMS[g.sys].faction;
@@ -2624,7 +2626,7 @@ static void miss_row_fn(int idx, int bx, int by, int bw, int bh, int tier)
         draw_stars(xr, by + 4, s_fv.rarity, rc);                                        // rarity pips, top-right
         text_at(x0, by + 19, 1, COL_AMBER, rew);                                        // reward
         text_at(x0 + 46, by + 19, 1, COL_DIM, lp(FA_NAME[s_fv.arch]));                  // archetype tag
-        int diff = m->waves * m->per_wave + (m->ace ? 2 : 0);                           // difficulty pips, right
+        int diff = diff_pips(m);                                                        // difficulty pips, right
         for (int s = 0; s < diff && s < 8; s++) d.fillRect(xr - 3 - (7 - s) * 5, by + 21, 3, 3, COL_RED);
     } else {
         int rw = (int)strlen(rew) * 6;
@@ -3894,7 +3896,7 @@ static void lp_missions(void)
         char b[24]; snprintf(b, sizeof b, "%d cr", m->reward_cr);
         int rw = ltf(40, y + 26, 0, COL_AMBER, b, 90);
         ltf(40 + rw + 12, y + 26, 0, COL_GREY, lp(FA_NAME[s_fv.arch]), 130);
-        int diff = m->waves * m->per_wave + (m->ace ? 2 : 0);
+        int diff = diff_pips(m);
         for (int sd = 0; sd < diff && sd < 8; sd++) G.fillRect(LW - 18 - (7 - sd) * 8, y + 31, 5, 5, COL_RED);
         nucleo_touch_add(6, y, LW - 12, rh - 4, NK_CHAR, (char)(NUCLEO_TOUCH_ROW + i));
     }
