@@ -1901,9 +1901,9 @@ static void lg_net_pane(int top, int H2, int sel)
         d.fillRoundRect(px + pw - 36, top + 98, 28, 26, 7, pref ? GOOD : LINE);
         ui_glyph(&d, UG_STAR, px + pw - 22, top + 111, 5, pref ? INK : MUTED, pref ? GOOD : LINE);
         nucleo_touch_add(px + pw - 40, top + 92, 36, 34, NK_CHAR, 'p');
-        lg::button(px + 8, top + ph - (cur ? 40 : 72), pw - 16, cur ? 34 : 30, TR5("Dimentica", "Forget", "Olvidar", "Oublier", "Vergessen"), LINE, BAD, NK_DEL, 0);
+        lg::button(px + 8, top + ph - (cur ? 40 : 76), pw - 16, 34, TR5("Dimentica", "Forget", "Olvidar", "Oublier", "Vergessen"), LINE, BAD, NK_DEL, 0);
     }
-    if (!cur) lg::button(px + 8, top + ph - 38, pw - 16, 32, TR5("Collegati", "Join", "Conectar", "Rejoindre", "Verbinden"), ACC, INK, NK_ENTER, 0);
+    if (!cur) lg::button(px + 8, top + ph - 38, pw - 16, 34, TR5("Collegati", "Join", "Conectar", "Rejoindre", "Verbinden"), ACC, INK, NK_ENTER, 0);
 }
 
 static void lg_nets(int top, int H2)
