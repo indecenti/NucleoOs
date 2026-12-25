@@ -15,11 +15,25 @@ extern "C" {
 #include "app_large.h"         // two screens: a touch keypad on the 320x240 panel, the Cardputer as companion
 
 #include "app_gfx.h"
-static const unsigned short BG = 0x0841, FG = 0xFFFF, MUTED = 0x8C71, ACC = 0x8FF3, ERR = 0xF96B;
+#define BG    THEME_BG
+#define FG    THEME_FG
+#define MUTED THEME_MUTED
+static const unsigned short ACC = 0x8FF3, ERR = 0xF96B;    // the app's green, the error red
 
 static char s_expr[64];
 static char s_prev[64];       // expression that produced the shown result (small upper line)
 static bool s_error;
+
+// The tape: the last sums and their results, newest first. APP_RAM (0 bytes while the app is closed).
+#define TAPE_N 5
+typedef struct { char e[64], r[20]; } tape_t;
+static tape_t *s_tape;
+static int s_tape_n;          // how many are filled
+static int s_rec = -1;        // the one being recalled (arrow up walks back)
+
+static const char *keys(void)    { return TR5("invio =   su ultimi conti   c azzera", "enter =   up past sums   c clear", "intro =   arriba anteriores   c borra", "entree =   haut precedents   c efface", "enter =   auf letzte   c loeschen"); }
+static const char *t_title(void) { return TR5("Calcolatrice", "Calculator", "Calculadora", "Calculatrice", "Rechner"); }
+static const char *t_error(void) { return TR5("Errore", "Error", "Error", "Erreur", "Fehler"); }
 
 // Characters the calculator accepts. The keyboard delivers '.' as NK_DOWN and '/'
 // as NK_RIGHT, but both still carry the right ch, so we filter purely on ch.
@@ -35,15 +49,39 @@ static bool on_back(int key)
     return true;
 }
 
-static void enter(void) { nucleo_app_set_back_handler(on_back); nucleo_app_set_direct_draw(true); s_expr[0] = 0; s_prev[0] = 0; s_error = false; nucleo_app_set_hint(TR5("0-9 + - * / ( )  invio =  canc  esc", "0-9 + - * / ( )  enter =  del  esc", "0-9 + - * / ( )  intro =  supr  esc", "0-9 + - * / ( )  entree =  suppr  esc", "0-9 + - * / ( )  eingabe =  entf  esc")); }   // static UI: draw direct, free the 32 KB menu buffer
+static void enter(void)
+{
+    nucleo_app_set_back_handler(on_back);
+    nucleo_app_set_direct_draw(true);   // static UI: draw direct, free the 32 KB menu buffer
+    s_expr[0] = 0; s_prev[0] = 0; s_error = false; s_tape_n = 0; s_rec = -1;
+    nucleo_app_set_hint(keys());
+}
 static void tick(void) {}
 
 static void evaluate(void)
 {
     if (!s_expr[0]) return;                 // nothing typed: leave the "0"
     bool ok; double r = calc_eval(s_expr, &ok);
-    if (ok) { snprintf(s_prev, sizeof(s_prev), "%s", s_expr); snprintf(s_expr, sizeof(s_expr), "%.10g", r); s_error = false; }
+    if (ok) {
+        snprintf(s_prev, sizeof(s_prev), "%s", s_expr); snprintf(s_expr, sizeof(s_expr), "%.10g", r); s_error = false;
+        if (strcmp(s_prev, s_expr)) {        // a bare number is no sum: nothing to remember
+            memmove(s_tape + 1, s_tape, sizeof(tape_t) * (TAPE_N - 1));
+            snprintf(s_tape[0].e, sizeof s_tape[0].e, "%s", s_prev); snprintf(s_tape[0].r, sizeof s_tape[0].r, "%s", s_expr);
+            if (s_tape_n < TAPE_N) s_tape_n++;
+        }
+        s_rec = -1;
+    }
     else    { s_error = true; s_prev[0] = 0; }
+    nucleo_app_request_draw();
+}
+
+// Arrow up (and a tap on the panel's display): a past sum back on the line, to correct and run again; each press goes one
+// further back.
+static void recall(void)
+{
+    if (!s_tape_n) return;
+    s_rec = (s_rec + 1) % s_tape_n;
+    snprintf(s_expr, sizeof s_expr, "%s", s_tape[s_rec].e); s_prev[0] = 0; s_error = false;
     nucleo_app_request_draw();
 }
 
@@ -52,6 +90,8 @@ static void on_key(int key, char ch)
 {
     if (lg_tap_key(key, ch)) return;
     if (key == NK_ENTER || ch == '=') { evaluate(); return; }
+    if (key == NK_UP) { recall(); return; }
+    s_rec = -1;
     // NK_LEFT (the ',' key) steps back one character like DEL
     if (key == NK_DEL || key == NK_LEFT) { int l = strlen(s_expr); if (l) s_expr[l - 1] = 0; s_error = false; s_prev[0] = 0; }
     else if (ch == 'c' || ch == 'C') { s_expr[0] = 0; s_error = false; s_prev[0] = 0; }
@@ -64,6 +104,25 @@ static void on_key(int key, char ch)
     nucleo_app_request_draw();
 }
 
+// The tape, newest at the bottom like a printed one: the sum on the left, its result on the right. Font2, 16 px a line.
+static void draw_tape(int y, int rows, unsigned short res, unsigned short sum)
+{
+    d.setFont(&fonts::Font2); d.setTextSize(1);
+    if (!s_tape_n) {
+        d.setTextColor(MUTED, BG); d.setTextDatum(top_left);
+        d.drawString(TR5("Scrivi un conto, INVIO = risultato", "Type a sum, ENTER = result", "Escribe una cuenta, INTRO = resultado", "Tape un calcul, ENTREE = resultat", "Rechnung tippen, ENTER = Ergebnis"), 8, y + 4);
+    }
+    const int n = s_tape_n < rows ? s_tape_n : rows;
+    for (int i = n - 1; i >= 0; i--, y += 16) {
+        char t[72]; snprintf(t, sizeof t, "= %s", s_tape[i].r);
+        d.setTextDatum(top_right); d.setTextColor(res, BG); d.drawString(t, 232, y);
+        const int w = d.textWidth(t);
+        char e[72]; lg::fit(e, sizeof e, s_tape[i].e, 224 - w - 10);
+        d.setTextDatum(top_left); d.setTextColor(sum, BG); d.drawString(e, 8, y);
+    }
+    d.setFont(&fonts::Font0); d.setTextDatum(top_left);
+}
+
 static void draw_companion(void);
 
 static void draw(void)
@@ -71,23 +130,22 @@ static void draw(void)
     if (nucleo_app_two_screens()) { draw_companion(); return; }
     int top = nucleo_app_content_top(), h = nucleo_app_content_height();
     d.fillRect(0, top, 240, h, BG);   // direct draw: clear the whole content area (no framebuffer wipes it for us)
-    app_ui_title("Calculator", ACC, nullptr);
-
-    // small upper line: the source expression after '=', else a gentle prompt
-    char upper[72];
-    if (s_error) upper[0] = 0;
-    else if (s_prev[0]) snprintf(upper, sizeof(upper), "%s =", s_prev);
-    else if (!s_expr[0]) snprintf(upper, sizeof(upper), "type a sum, Enter = result");
-    else upper[0] = 0;
-    if (upper[0]) { d.setTextSize(1); d.setTextColor(MUTED, BG); int ul = strlen(upper); d.setCursor(238 - ul * 6, top + 30); d.print(upper); }
+    const int y0 = app_ui_title(t_title(), ACC, nullptr);
+    draw_tape(y0, 3, FG, MUTED);
 
     // big lower line: current input or result, auto-fit, right-aligned
-    const char *shown = s_error ? "Error" : (s_expr[0] ? s_expr : "0");
+    const char *shown = s_error ? t_error() : (s_expr[0] ? s_expr : "0");
     int len = (int)strlen(shown);
     int size = len <= 8 ? 3 : len <= 16 ? 2 : 1;
+    if (size == 1) {                                             // long: Font2, the end stays in view
+        d.setFont(&fonts::Font2); d.setTextSize(1);
+        while (*shown && d.textWidth(shown) > 224) shown++;
+        d.setTextDatum(top_right); d.setTextColor(FG, BG); d.drawString(shown, 232, top + h - 22);
+        d.setTextDatum(top_left); d.setFont(&fonts::Font0); return;
+    }
     int chw = size * 6;
     int x = 240 - 10 - len * chw; if (x < 6) x = 6;
-    int y = top + h - (size == 3 ? 30 : size == 2 ? 22 : 14);
+    int y = top + h - (size == 3 ? 30 : 22);
     d.setTextSize(size); d.setTextColor(s_error ? ERR : FG, BG);
     d.setCursor(x, y); d.print(shown);
 }
@@ -133,13 +191,13 @@ static void lg_paint(void *)
     for (int o = 0; o < 2; o++) { d.drawLine(x + 18 + o, y + 12, x + 11 + o, y + 19, ACC); d.drawLine(x + 11 + o, y + 19, x + 18 + o, y + 26, ACC); }
     nucleo_touch_add(0, 0, 48, 40, NK_BACK, 0);
     char upper[72];                                              // the expression that gave the result, or a prompt
-    if (s_error) snprintf(upper, sizeof upper, "%s", TR("espressione non valida", "invalid expression"));
+    if (s_error) snprintf(upper, sizeof upper, "%s", TR5("espressione non valida", "invalid expression", "expresion no valida", "expression invalide", "ungueltiger Ausdruck"));
     else if (s_prev[0]) snprintf(upper, sizeof upper, "%s =", s_prev);
-    else if (!s_expr[0]) snprintf(upper, sizeof upper, "%s", TR("tocca i tasti o scrivi", "tap the keys or type"));
+    else if (!s_expr[0]) snprintf(upper, sizeof upper, "%s", s_tape_n ? TR5("tocca qui: ultimo conto", "tap here: last sum", "toca aqui: ultima cuenta", "touche ici : dernier calcul", "hier tippen: letzte Rechnung") : TR5("tocca i tasti o scrivi", "tap the keys or type", "toca las teclas o escribe", "touche ou tape", "tippen oder schreiben"));
     else upper[0] = 0;
     lg::font(0); d.setTextDatum(top_right); d.setTextColor(s_error ? ERR : THEME_MUTED, THEME_INK);
     char u[72]; lg::fit(u, sizeof u, upper, w - 50); d.drawString(u, x + w - 12, y + 6);
-    const char *shown = s_error ? TR("Errore", "Error") : (s_expr[0] ? s_expr : "0");
+    const char *shown = s_error ? t_error() : (s_expr[0] ? s_expr : "0");
     const int bw = w - 44;                                       // the biggest face it fits in, else the tail of it
     int f = 3; lg::font(f);
     while (f > 0 && d.textWidth(shown) > bw) lg::font(f = f == 3 ? 2 : 0);
@@ -168,7 +226,7 @@ static bool lg_tap_key(int key, char ch)
 {
     int x, y;
     if (!lg::tap(key, ch, &x, &y)) return false;
-    if (y < LG_DISP_H) return true;                              // the display: nothing to press
+    if (y < LG_DISP_H) { recall(); return true; }                 // the display: the last sum back on the line
     const int c = x * LG_COLS / 320, r = (y - LG_DISP_H) * LG_ROWS / (240 - LG_DISP_H);
     const char k = LG_KEYS[(r < LG_ROWS ? r : LG_ROWS - 1) * LG_COLS + (c < LG_COLS ? c : LG_COLS - 1)];
     if (k == '=') on_key(NK_ENTER, 0);
@@ -177,27 +235,22 @@ static bool lg_tap_key(int key, char ch)
     return true;
 }
 
-// The Cardputer while the panel shows the keypad: what is being typed, large, and its keys.
+// The Cardputer while the panel shows the keypad: the tape of the last sums, and its keys.
 static void draw_companion(void)
 {
     const int top = nucleo_app_content_top(), h = nucleo_app_content_height();
-    d.fillRect(0, top, 240, h, THEME_BG);
-    int y = lg::comp_head(TR("CALCOLATRICE", "CALCULATOR"), ACC);
-    const char *shown = s_error ? TR("Errore", "Error") : (s_expr[0] ? s_expr : "0");
-    d.setFont(&fonts::Font0);
-    if (s_prev[0] && !s_error) { d.setTextColor(THEME_MUTED, THEME_BG); char u[48]; snprintf(u, sizeof u, "%.36s =", s_prev); d.drawString(u, 8, y + 2); }
-    const int len = (int)strlen(shown), sz = len <= 12 ? 3 : len <= 18 ? 2 : 1;
-    const char *tail = len * 6 * sz > 224 ? shown + len - 224 / (6 * sz) : shown;
-    d.setTextSize(sz); d.setTextColor(s_error ? ERR : THEME_FG, THEME_BG);
-    d.setCursor(8, y + 16); d.print(tail); d.setTextSize(1);
-    lg::comp_keys(TR("INVIO =  CANC o , cancella  c azzera", "ENTER =  DEL or , erase  c clear"));
+    d.fillRect(0, top, 240, h, BG);
+    draw_tape(lg::comp_head(t_title(), ACC) + 4, TAPE_N, FG, MUTED);
+    lg::comp_keys(keys());
 }
+
+static const nucleo_app_ram_t APP_RAM[] = { { (void **)&s_tape, sizeof(tape_t) * TAPE_N }, { nullptr, 0 } };
 
 extern "C" void nucleo_register_calc(void)
 {
     static const nucleo_app_def_t app = {
         "calc", "Calculator", "Office", "Type sums on the keyboard",
-        '=', 0x8FF3, enter, on_key, tick, draw, nullptr, 0, nullptr, draw_large
+        '=', 0x8FF3, enter, on_key, tick, draw, nullptr, 0, APP_RAM, draw_large
     };
     nucleo_app_register(&app);
 }

@@ -9,3 +9,6 @@ tapsum  tap:120,92 tap:40,124 tap:280,188 tap:120,156 tap:200,92 tap:280,124 tap
 tapeq   tap:120,92 tap:40,124 tap:280,188 tap:120,156 tap:200,92 tap:280,124 tap:120,188 tap:280,220
 taperase t:12+7 tap:200,220 tap:200,220
 tapclear t:12+7 ENTER tap:40,92
+tape    t:12+7*3 ENTER c:c t:1250/12 ENTER c:c t:(18.5+4)*2 ENTER
+recall  t:12+7*3 ENTER c:c t:1250/12 ENTER U U
+recalltap t:12+7*3 ENTER tap:160,40
