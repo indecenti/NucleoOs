@@ -633,9 +633,19 @@ def _pack_of(rel):
             return pack
     return "core"
 
-def build_release(out, tag, log, manifest_path=None):
+def _tracked_files():
+    """What a clean checkout holds: the files git tracks, as resolved paths."""
+    root = Path(__file__).resolve().parents[2]
+    r = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True)
+    if r.returncode:
+        raise RuntimeError("release --tracked: git ls-files failed")
+    return {os.path.normcase(str(root / n)) for n in r.stdout.decode("utf-8").split("\0") if n}
+
+def build_release(out, tag, log, manifest_path=None, tracked=False):
     """Assemble the public SD payload into `out` + write the device manifest. Returns (stats, errors);
-    any error means the payload must not ship. Never touches deploy/sd-master or a card."""
+    any error means the payload must not ship. Never touches deploy/sd-master or a card.
+    tracked: only the files git tracks, the payload of a clean checkout (CI). Without it a developer's own ROMs or
+    notes in the simulator's tools/sd-sim/data are errors, never shipped."""
     out = Path(out).resolve()
     # `out` is wiped and rebuilt: never let that be a card, a drive root or anything outside a build dir.
     if out.parent == out or len(out.parts) < 3:
@@ -675,6 +685,9 @@ def build_release(out, tag, log, manifest_path=None):
             plan[rel] = ("copy", f)
             if rule["gz"] and f.suffix.lower() in GZ_EXT:
                 plan.setdefault(rel + ".gz", ("gz", f))
+    if tracked:
+        known = _tracked_files()
+        plan = {rel: e for rel, e in plan.items() if os.path.normcase(str(Path(e[1]).resolve())) in known}
     errors, dropped = [], dict(heavy=0, state=0, orphan=0, other=0)
     # 2) AKB5: ship exactly the shards the shipped manifest routes to (the sd-sim tree carries extra,
     #    unreferenced shards — ~72 MB nobody reads).
@@ -1227,7 +1240,7 @@ def main():
     elif args[0] == "verify" and len(args) > 1:
         verify(args[1], log)
     elif args[0] == "release" and len(args) > 1:
-        # release <out-dir> [--tag vX.Y.Z] [--manifest <path>]   (headless; exit 1 on any error)
+        # release <out-dir> [--tag vX.Y.Z] [--manifest <path>] [--tracked]   (headless; exit 1 on any error)
         tag = "v" + (REPO / "firmware" / "version" / "VERSION").read_text(encoding="utf-8").strip()
         man = None
         if "--tag" in args:
@@ -1235,7 +1248,7 @@ def main():
         if "--manifest" in args:
             man = args[args.index("--manifest") + 1]
         try:
-            _, errors = build_release(args[1], tag, log, man)
+            _, errors = build_release(args[1], tag, log, man, "--tracked" in args)
         except RuntimeError as e:
             log("ERROR " + str(e))
             sys.exit(1)

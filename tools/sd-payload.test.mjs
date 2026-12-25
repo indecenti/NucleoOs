@@ -36,7 +36,8 @@ const out = join(tmp, 'sd');
 const man = join(tmp, 'sd-manifest.txt');
 let build;
 test.before(() => {
-  build = spawnSync(PY, [TOOL, 'release', out, '--tag', 'v9.9.9', '--manifest', man], { cwd: ROOT, encoding: 'utf8' });
+  // --tracked: the tree CI ships, not the developer's own files in the simulator's SD (ROMs, videos, notes)
+  build = spawnSync(PY, [TOOL, 'release', out, '--tag', 'v9.9.9', '--manifest', man, '--tracked'], { cwd: ROOT, encoding: 'utf8' });
 });
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
