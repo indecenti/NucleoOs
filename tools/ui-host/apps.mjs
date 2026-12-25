@@ -91,7 +91,7 @@ const compIncludes = readdirSync(FW).flatMap((c) => (existsSync(join(FW, c, 'inc
 const INC = [
   '-I', join(here, 'shim'), '-I', join(here, 'gshim'), '-I', GFX, '-I', join(root, 'build', 'ui-host'),
   '-I', APPS, ...compIncludes, '-I', CJSON, '-I', join(FW, 'libssh2', 'upstream', 'include'),
-  '-I', join(root, 'firmware', 'managed_components', 'espressif__esp_new_jpeg', 'include'),
+  '-I', join(root, 'firmware', 'managed_components', 'espressif__esp_new_jpeg', 'include'), '-I', join(FW, 'nucleo_setup'),
 ];
 const COMPAT = ['-include', join(here, 'shim', 'host_compat.h'), '-include', 'esp_timer.h', '-include', 'esp_heap_caps.h'];
 function run(cmd, argv) {
