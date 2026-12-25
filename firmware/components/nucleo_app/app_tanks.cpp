@@ -2861,8 +2861,8 @@ static void draw_companion(void) {
             d.setTextColor(WEAPS[s_tk[me].weap].col, BG); d.drawString(l, 8, y + 62);
         } else {
             int win = s_tk[0].dead ? 1 : 0; bool mywin = (s_mode == MODE_GUEST) ? (win == 1) : (win == 0);
-            lg::font(1); d.setTextColor(mywin ? COL_GREEN : COL_RED, BG);
-            d.drawString(mywin ? GT("Vittoria!", "Victory!") : GT("Sconfitta", "Defeat"), 8, y + 34);
+            lg::font(1); d.setTextColor(s_draw_flag ? COL_GOLD : mywin ? COL_GREEN : COL_RED, BG);
+            d.drawString(s_draw_flag ? GT("PAREGGIO!", "DRAW!") : mywin ? GT("Vittoria!", "Victory!") : GT("Sconfitta", "Defeat"), 8, y + 34);
             lg::font(0); d.setTextColor(0xFFFF, BG);
             snprintf(l, sizeof l, GT("Serie  %d - %d", "Series  %d - %d"), s_wins[0], s_wins[1]); d.drawString(l, 8, y + 56);
         }
