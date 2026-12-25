@@ -165,12 +165,15 @@ extern "C" bool nucleo_extdisp_draw_internal(void (*fn)(void *gfx)) { if (!s_gla
 static const uint16_t STALE = 0xF81F;
 static uint8_t s_ref[240 * 135];
 static int q332(uint16_t c) { return ((c >> 13) << 5) | (((c >> 8) & 7) << 2) | ((c >> 3) & 3); }
+// Off by more than one step of a channel: the kit lifts a dark tint for the 8-bit canvas (survive() in app_large.cpp) and
+// the 16-bit strips show the tint itself, so a step apart is the same picture; a misplaced glyph or card is not.
+static bool far332(int a, int b) { return abs((a >> 5) - (b >> 5)) > 1 || abs(((a >> 2) & 7) - ((b >> 2) & 7)) > 1 || abs((a & 3) - (b & 3)) > 1; }
 static int glass_count(bool stale)                       // px still stale / px that differ from the canvas' frame
 {
     int n = 0;
     for (int y = 0; y < 135; y++) for (int x = 0; x < 240; x++) {
         const uint16_t c = (uint16_t)s_glass->readPixel(x, y);
-        n += stale ? c == STALE : q332(c) != s_ref[y * 240 + x];
+        n += stale ? c == STALE : far332(q332(c), s_ref[y * 240 + x]);
     }
     return n;
 }
