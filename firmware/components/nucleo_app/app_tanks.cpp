@@ -762,6 +762,7 @@ static void build_match(int mode, uint32_t seed, int wind, int t0x, int t1x, int
     start_turn();
 }
 static void new_match(void) {   // local vs CPU: random params
+    s_seat = 0;                 // (1 after a match as a guest)
     build_match(MODE_AI, esp_random(), (int)frnd(-70, 70), (int)frnd(70, 160), (int)frnd(WW - 160, WW - 70), esp_random() & 1);
 }
 
