@@ -208,6 +208,10 @@ static bool poll(void)
         return true;
     }
 
+    if (g.net && !g.is_host && !bnet_available() && (g.screen == SC_PAUSE || g.screen == SC_OVER || g.screen == SC_CLEAR)) {
+        bnet_stop(); g.net = false; g.paused = false; menu_goto(SC_MENU);        // the host is gone
+    }
+
     if (g.screen == SC_PLAY && !g.paused) {
         if (g.net && !g.is_host) {
             // GUEST: the host is authoritative. The snapshot (applied in bnet_poll above) drives g.f[]
