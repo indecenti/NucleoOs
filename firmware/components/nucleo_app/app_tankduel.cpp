@@ -1039,7 +1039,7 @@ static void net_handle(const pnet_pkt_t *p){
             s_shop_zone[0]=s_shop_zone[1]=-1; s_shop_done[0]=s_shop_done[1]=-1;
             s_flash=0; s_shake=0;
             s_match_ms=180000; s_winner=-1;
-            s_rxseq=0; s_txseq=0; s_last_rx=s_last_tx=s_now;
+            s_rxseq=0; s_txseq=0; s_last_rx=s_last_tx=s_now; s_peerleft=false;
             cam_update();
             go(GS_PLAY);
         }
