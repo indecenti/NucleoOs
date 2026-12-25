@@ -6,6 +6,7 @@
 #include "nucleo_app.h"
 #include "nucleo_kbd.h"
 #include "nucleo_touch.h"
+#include "nucleo_extdisp.h"  // companion(): the Cardputer's own panel
 #include "nucleo_i18n.h"
 #include <M5GFX.h>
 #include <new>
@@ -677,6 +678,154 @@ bool frame_rect(void (*paint)(void *ud), void *ud, int x0, int y0, int w, int h,
     panel->waitDMA();
     strip_close(c);
     return true;
+}
+
+// ---- the companion's frame (companion) ----------------------------------------------------------------------
+// An app's on_draw was written for the whole canvas: it may reset the clip, draw gradients, read pixels back. So a
+// strip of it is not the bare window frame() uses (only the clip protects that one) but a panel of its own: 240x135
+// for whoever draws, backed by the strip's rows only; every write outside them is dropped here. RGB565.
+struct StripPanel : public lgfx::Panel_Sprite {
+    int oy = 0, n = 0;                                        // the rows that exist: [oy, oy + n)
+    bool cut(uint_fast16_t &y, uint_fast16_t &h, int *skip) const
+    {
+        int a = (int)y, b = (int)(y + h);
+        if (a < oy) a = oy;
+        if (b > oy + n) b = oy + n;
+        if (a >= b) return false;
+        *skip = a - (int)y; y = (uint_fast16_t)(a - oy); h = (uint_fast16_t)(b - a);
+        return true;
+    }
+    void drawPixelPreclipped(uint_fast16_t x, uint_fast16_t y, uint32_t c) override
+    {
+        if ((int)y >= oy && (int)y < oy + n) Panel_Sprite::drawPixelPreclipped(x, y - oy, c);
+    }
+    void writeFillRectPreclipped(uint_fast16_t x, uint_fast16_t y, uint_fast16_t w, uint_fast16_t h, uint32_t c) override
+    {
+        int k;
+        if (cut(y, h, &k)) Panel_Sprite::writeFillRectPreclipped(x, y, w, h, c);
+    }
+    void writeImage(uint_fast16_t x, uint_fast16_t y, uint_fast16_t w, uint_fast16_t h, lgfx::pixelcopy_t *p, bool dma) override
+    {
+        int k;
+        if (!cut(y, h, &k)) return;
+        p->src_y32 += (uint32_t)k << lgfx::pixelcopy_t::FP_SCALE;
+        Panel_Sprite::writeImage(x, y, w, h, p, dma);
+    }
+    void writeImageARGB(uint_fast16_t x, uint_fast16_t y, uint_fast16_t w, uint_fast16_t h, lgfx::pixelcopy_t *p) override
+    {
+        int k;
+        if (!cut(y, h, &k)) return;
+        p->src_y32 += (uint32_t)k << lgfx::pixelcopy_t::FP_SCALE;
+        Panel_Sprite::writeImageARGB(x, y, w, h, p);
+    }
+    void writePixels(lgfx::pixelcopy_t *p, uint32_t len, bool) override   // a pixel stream into the open window
+    {
+        uint16_t drop[240];
+        while (len) {
+            uint32_t k = (uint32_t)(_xe + 1 - _xpos);
+            if (k > len) k = len;
+            if ((int)_ypos >= oy && (int)_ypos < oy + n) p->fp_copy(_img.img8() + (_ypos - oy) * _bitwidth * 2, _xpos, _xpos + k, p);
+            else p->fp_copy(drop, 0, k, p);
+            len -= k;
+            if ((_xpos += k) > _xe) { _xpos = _xs; _ypos = _ypos == _ye ? _ys : _ypos + 1; }
+        }
+    }
+    void readRect(uint_fast16_t x, uint_fast16_t y, uint_fast16_t w, uint_fast16_t h, void *dst, lgfx::pixelcopy_t *p) override
+    {
+        const size_t row = w * (size_t)((p->no_convert ? _write_bits : p->dst_bits) >> 3);
+        uint8_t *o = (uint8_t *)dst;
+        for (; h; h--, y++, o += row)
+            if ((int)y >= oy && (int)y < oy + n) Panel_Sprite::readRect(x, y - oy, w, 1, o, p);
+            else memset(o, 0, row);
+    }
+    void copyRect(uint_fast16_t, uint_fast16_t, uint_fast16_t, uint_fast16_t, uint_fast16_t, uint_fast16_t) override {}   // a scroll needs the whole frame
+};
+struct StripGfx : public lgfx::LovyanGFX {
+    StripPanel p;
+    StripGfx() { _panel = &p; setColorDepth(lgfx::rgb565_2Byte); }
+    void open(void *buf, int w, int h, int y, int rows)
+    {
+        p.setBuffer(buf, w, h, &_write_conv);
+        p.oy = y; p.n = rows;
+        clearClipRect(); clearScrollRect();
+    }
+};
+
+enum { CP_NONE = 0, CP_CANVAS, CP_STRIPS };
+static struct { void (*paint)(void); M5Canvas *cv; bool force; } s_cp;   // one companion() call, for its callbacks
+static uint8_t  s_cp_how;                                     // how the Cardputer's glass was last painted...
+static uint8_t  s_cp_rows;
+static uint32_t s_cp_hash[17];                                // ...and what it shows: the canvas ([0]), or each strip
+
+static uint32_t cp_hash(const void *buf, size_t bytes)        // FNV-1a over 32-bit words
+{
+    const uint32_t *w = (const uint32_t *)buf;
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < bytes / 4; i++) { h ^= w[i]; h *= 16777619u; }
+    return h;
+}
+
+static void cp_push_canvas(void *g)
+{
+    LovyanGFX *panel = (LovyanGFX *)g;
+    s_cp.cv->pushSprite(panel, 0, 0);
+    // The ADV's canvas is fitted to 130 rows (nucleo_screen_acquire): the Cardputer's last rows lie below it and kept
+    // whatever was drawn there before (the launcher's companion keys under the screensaver's status). They get the
+    // colour of the canvas' own bottom row, so the frame reads as one piece. No-op with a full-height canvas.
+    const int ch = s_cp.cv->height(), ph = panel->height();
+    if (ch > 0 && ch < ph) panel->fillRect(0, ch, panel->width(), ph - ch, (uint16_t)s_cp.cv->readPixel(0, ch - 1));
+}
+
+static void cp_direct(void *g)
+{
+    if (!s_cp.paint) return;
+    nucleo_app_set_gfx_glass((LovyanGFX *)g);                 // not a buffer: an app that can repaints only what moved
+    s_cp.paint();
+    nucleo_app_set_gfx(nullptr);
+}
+
+static void cp_strips(void *g)
+{
+    static StripGfx *sg = nullptr;                            // created once, only where a second screen lost its canvas
+    LovyanGFX *panel = (LovyanGFX *)g;
+    const int W = panel->width(), H = panel->height();
+    if (!sg) sg = new (std::nothrow) StripGfx();
+    M5Canvas *c = sg ? strip_open(W * 2) : nullptr;           // 2 bytes a pixel
+    if (!c) { if (s_cp.force) { s_cp_how = CP_NONE; cp_direct(g); } return; }         // not even that: in place, and only when it must
+    const int rows = c->height();
+    const bool all = s_cp.force || s_cp_how != CP_STRIPS || s_cp_rows != rows;
+    s_cp_how = CP_STRIPS; s_cp_rows = (uint8_t)rows;
+    for (int oy = 0, i = 0; oy < H; oy += rows, i++) {
+        const int sh = H - oy < rows ? H - oy : rows;
+        sg->open(c->getBuffer(), W, H, oy, sh);
+        nucleo_app_set_gfx(sg);
+        sg->fillScreen(BG);
+        if (s_cp.paint) s_cp.paint();
+        nucleo_app_set_gfx(nullptr);
+        const uint32_t h = cp_hash(c->getBuffer(), (size_t)W * sh * 2);
+        if (!all && i < 17 && h == s_cp_hash[i]) continue;
+        if (i < 17) s_cp_hash[i] = h;
+        panel->pushImage(0, oy, W, sh, (const lgfx::swap565_t *)c->getBuffer());
+        panel->waitDMA();                                     // the next strip reuses these bytes
+    }
+    nucleo_touch_clear();                                     // the Cardputer has no touch
+    strip_close(c);
+}
+
+void companion(void (*paint)(void), bool direct, bool force)
+{
+    s_cp.paint = paint; s_cp.force = force;
+    if (direct) { s_cp_how = CP_NONE; nucleo_extdisp_draw_internal(cp_direct); return; }   // the next composed frame goes up whole
+    M5Canvas *cv = s_cp.cv = nucleo_screen();
+    if (!cv) { nucleo_extdisp_draw_internal(cp_strips); return; }
+    nucleo_app_set_gfx(cv);
+    cv->fillSprite(BG);
+    if (paint) paint();
+    nucleo_app_set_gfx(nullptr);
+    const uint32_t h = cp_hash(cv->getBuffer(), (size_t)cv->width() * cv->height());   // pushed only when it changed: no re-send per key
+    if (!force && s_cp_how == CP_CANVAS && h == s_cp_hash[0]) return;
+    s_cp_how = CP_CANVAS; s_cp_hash[0] = h;
+    nucleo_extdisp_draw_internal(cp_push_canvas);
 }
 
 void field(int x, int y, int w, int h) { nucleo_touch_add(x, y, w, h, NK_CHAR, NUCLEO_TOUCH_FIELD); }

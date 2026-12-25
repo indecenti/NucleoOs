@@ -18,6 +18,10 @@ All notable user-facing changes to NucleoOS. Format loosely follows
 - **The clock screensaver no longer flickers on the second screen**: when memory was too fragmented for the shared
   canvas, every tick cleared and repainted the whole panel. The kit now composes in small strips and redraws only what
   changed.
+- **With a second screen, the Cardputer's own screen no longer keeps an old image** when memory is fragmented or after
+  a Store download, and no longer flickers while the recorder waits for the AI.
+- **No more repeated failed allocations while memory is short**: the shared canvas asks the heap first, and the log
+  gets one line per shortage.
 - **SSH refuses a server whose key it cannot check**: when the check itself failed (no memory, unreadable list) the
   connection went on as if the key were known. A new key that cannot be saved is now reported too.
 - **SSH login with a private key works**: RSA keys were sent damaged and always refused, ECDSA keys were never accepted.

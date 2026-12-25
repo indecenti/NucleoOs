@@ -25,6 +25,7 @@ void host_display_begin(void);
 void nucleo_screen_release(void);
 M5Canvas *nucleo_screen(void);
 void nucleo_app_set_gfx(LovyanGFX *g);
+extern "C" bool nucleo_extdisp_draw_internal(void (*)(void *)) { return false; }   // the companion is checked by the app gallery (gallery.cpp)
 
 // ---- registry: the real app table, gated per board like register_builtins -----------------------
 static nucleo_app_def_t s_reg[NUCLEO_APP_MAX];

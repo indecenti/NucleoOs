@@ -854,29 +854,6 @@ static bool app_ram_alloc(const nucleo_app_def_t *def)
 
 // The launcher's companion on the Cardputer's own panel while its home lives on the external one.
 static void companion_cb(void *g) { launcher_render_companion((lgfx::LovyanGFX *)g); }
-// Two-screen apps: their compact frame (composited in the shared canvas) goes to the Cardputer's panel.
-static M5Canvas *s_compact_cv = nullptr;
-// The ADV's canvas is fitted to 130 rows (nucleo_screen_acquire): the Cardputer's last rows lie below it and kept
-// whatever was drawn there before (the launcher's companion keys under the screensaver's status). They get the
-// colour of the canvas' own bottom row, so the frame reads as one piece. No-op with a full-height canvas.
-static void compact_cb(void *g)
-{
-    if (!s_compact_cv) return;
-    lgfx::LovyanGFX *panel = (lgfx::LovyanGFX *)g;
-    s_compact_cv->pushSprite(panel, 0, 0);
-    const int ch = s_compact_cv->height(), ph = panel->height();
-    if (ch > 0 && ch < ph) panel->fillRect(0, ch, panel->width(), ph - ch, (uint16_t)s_compact_cv->readPixel(0, ch - 1));
-}
-// A direct-draw app (no canvas: it gave the 32 KB back) on two screens: its compact frame is drawn straight on the
-// Cardputer's own panel. Without this its on_draw never ran there and the small screen kept the launcher's last frame.
-static const nucleo_app_def_t *s_compact_def;
-static void compact_direct_cb(void *g)
-{
-    if (!s_compact_def || !s_compact_def->on_draw) return;
-    nucleo_app_set_gfx((lgfx::LovyanGFX *)g);
-    s_compact_def->on_draw();
-    nucleo_app_set_gfx(nullptr);
-}
 
 extern "C" void nucleo_native_trace(const char *id, const char *step);   // native_apps.cpp: maintainer breadcrumbs
 static void open_app_def(const nucleo_app_def_t *def)
@@ -1258,7 +1235,7 @@ void nucleo_app_set_direct_draw(bool on)
     else    nucleo_screen_acquire();
 }
 int  nucleo_app_content_top(void)    { return 0; }
-int  nucleo_app_content_height(void) { return (nucleo_surface_large() && !nucleo_app_is_buffered()) ? (int)d.height() : s_app_fullscreen ? H : (H - HINT); }   // large: no footer there
+int  nucleo_app_content_height(void) { return (nucleo_surface_large() && !nucleo_app_is_buffered() && d.width() > W) ? (int)d.height() : s_app_fullscreen ? H : (H - HINT); }   // large: no footer there
 void nucleo_app_set_keep_awake(bool on) { s_app_keep_awake = on; }
 void nucleo_app_set_fullscreen(bool on)
 {
@@ -2754,27 +2731,10 @@ void nucleo_app_run(void)
                 // controls) on the Cardputer. Same shared canvas for the compact frame, no extra RAM.
                 s_dirty = false;
                 if (!s_fg_was_fg) s_repaint_gen++;
-                M5Canvas *cv = s_app_direct ? nullptr : nucleo_screen();
-                if (cv) {
-                    nucleo_app_set_gfx(cv);
-                    cv->fillSprite(BG);
-                    if (def->on_draw) def->on_draw();       // the Cardputer's summary (no touch there)
-                    nucleo_app_set_gfx(nullptr);
-                    uint32_t h = fg_canvas_hash(cv);         // pushed only when it changed: no re-send per key
-                    static uint32_t s_compact_hash = 0;
-                    if (h != s_compact_hash || !s_fg_was_fg) {
-                        s_compact_hash = h;
-                        s_compact_cv = cv;
-                        nucleo_extdisp_draw_internal(compact_cb);
-                        s_compact_cv = nullptr;
-                    }
-                } else if (s_app_direct && def->on_draw && def->on_draw != def->on_draw_large) {
-                    // (an app whose one painter serves both screens - ANIMA - draws its compact frame itself: calling it
-                    // here too spent its dirty flags on the small panel and repainted the large one whole: flicker)
-                    s_compact_def = def;
-                    nucleo_extdisp_draw_internal(compact_direct_cb);
-                    s_compact_def = nullptr;
-                }
+                // (an app whose one painter serves both screens - ANIMA - draws its compact frame itself: calling it
+                // here too spent its dirty flags on the small panel and repainted the large one whole: flicker)
+                if (def->on_draw != def->on_draw_large || !s_app_direct)
+                    lg::companion(def->on_draw, s_app_direct, !s_fg_was_fg);
                 d.startWrite();
                 def->on_draw_large();
                 d.endWrite();

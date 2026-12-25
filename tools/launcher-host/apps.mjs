@@ -45,7 +45,8 @@ export function readRegistry() {
   const loose = [];             // defs outside any nucleo_register_* body (e.g. nucleo_setup's device app)
   for (const f of sources()) {
     const raw = readFileSync(f, 'utf8');
-    const src = stripComments(raw);
+    // `#ifdef NAP_MODULE <store module> #else <firmware> #endif` (no nested #if): the firmware's half.
+    const src = stripComments(raw).replace(/#ifdef\s+NAP_MODULE\b(?:(?!#if|#else|#endif)[\s\S])*#else\b((?:(?!#if|#endif)[\s\S])*)#endif/g, '$1');
     // A registration only a store module compiles (`#ifdef NAP_MODULE ... #endif`, no nested #if) never runs in
     // the firmware: it does not take a built-in slot.
     // A whole store-only file (its first conditional is `#if defined(NAP_MODULE) || !defined(ESP_PLATFORM)`,

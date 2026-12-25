@@ -4,7 +4,8 @@
 // Compiles the REAL firmware sources of the external-display backend — extdisp_probe.c (pin rules,
 // XPT2046 fingerprint, attach decision) and extdisp_mirror.cpp (the panel that tees the internal
 // display onto the ILI9341) — against the REAL LovyanGFX core the firmware links, with MinGW, and runs
-// tools/extdisp-host/main.cpp. No device, no flash. Writes build/extdisp-host/{internal,external}.png.
+// tools/extdisp-host/main.cpp; then canvas.cpp, the shared canvas of the real nucleo_ui.cpp when the heap has no
+// block for it. No device, no flash. Writes build/extdisp-host/{internal,external}.png.
 //   node tools/extdisp-host/run.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync, existsSync, statSync, readdirSync } from 'node:fs';
@@ -17,6 +18,7 @@ const root = join(here, '..', '..');
 const UI = join(root, 'firmware', 'components', 'nucleo_ui');
 const GFX = join(root, 'firmware', 'managed_components', 'm5stack__m5gfx', 'src');
 const UIHOST = join(root, 'tools', 'ui-host');
+const CJSON = 'C:/esp/esp-idf/components/json/cJSON';
 const OUT = join(root, 'build', 'extdisp-host');
 const OBJ = join(OUT, 'obj');
 const LGFX_OBJ = join(OUT, 'lgfx');
@@ -72,6 +74,12 @@ try {
     const cpp = src.endsWith('.cpp');
     return compile(cpp ? GPP : GCC, src, obj, [cpp ? '-std=gnu++17' : '-std=gnu11', '-O0', '-g', '-Wall', '-Wextra', '-Wno-unused-parameter', ...INC]);
   }));
+  const comp = (c) => ['-I', join(root, 'firmware', 'components', c, 'include')];
+  const canvasObjs = await pool([join(here, 'canvas.cpp'), join(UI, 'nucleo_theme.cpp'), join(CJSON, 'cJSON.c')].map((src) => () =>
+    compile(src.endsWith('.c') ? GCC : GPP, src, join(OBJ, basename(src) + '.o'), [src.endsWith('.c') ? '-std=gnu11' : '-std=gnu++17', '-O0', '-g', '-w', '-I', CJSON, '-I', join(UIHOST, 'shim'), '-I', join(UIHOST, 'gshim'),
+      '-include', join(UIHOST, 'shim', 'host_compat.h'), '-I', GFX, '-I', UI, '-I', join(root, 'firmware', 'components', 'nucleo_app'),
+      ...['nucleo_ui', 'nucleo_kbd', 'nucleo_power', 'nucleo_storage', 'nucleo_board'].flatMap(comp)])));
+  execFileSync(GPP, [...canvasObjs, ...lgfxObjs, '-o', join(OUT, 'canvas_host.exe')], { env, stdio: 'inherit' });
   execFileSync(GPP, [...objs, ...lgfxObjs, '-o', join(OUT, 'extdisp_host.exe')], { env, stdio: 'inherit' });
 } catch (e) {
   console.error('extdisp-host: BUILD FAILED\n' + e.message);
@@ -79,11 +87,13 @@ try {
 }
 
 let code = 0;
-try {
-  process.stdout.write(execFileSync(join(OUT, 'extdisp_host.exe'), [OUT], { env, encoding: 'utf8' }));
-} catch (e) {
-  process.stdout.write(e.stdout || '');
-  code = e.status || 1;
+for (const exe of ['extdisp_host.exe', 'canvas_host.exe']) {
+  try {
+    process.stdout.write(execFileSync(join(OUT, exe), [OUT], { env, encoding: 'utf8' }));
+  } catch (e) {
+    process.stdout.write(e.stdout || '');
+    code = e.status || 1;
+  }
 }
 
 function png(rgb, w, h, scale) {
