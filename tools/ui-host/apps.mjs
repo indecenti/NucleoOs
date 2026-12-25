@@ -27,7 +27,7 @@
 // Golden: tools/ui-host/apps-golden.json. A changed shot fails the run; accept with --update.
 //   node tools/ui-host/apps.mjs [--app a,b] [--update] [--lang en]
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync, existsSync, statSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync, statSync, readdirSync, rmSync, utimesSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -218,6 +218,7 @@ const VARIANTS = ['compact', 'companion', 'large'];
 const golden = existsSync(GOLDEN) ? JSON.parse(readFileSync(GOLDEN, 'utf8')) : {};
 const hashes = {}, problems = [], built = [];
 const BOX = join(OUT, 'box');
+const FILE_TIME = new Date('2026-09-28T08:05:00Z');   // the scene files' date: a details page shows it
 for (const key of keys) {
   const spec = readScenes(key);
   let b;
@@ -229,7 +230,7 @@ for (const key of keys) {
     const box = join(BOX, `${key}.${sc.name}.${v}`);
     rmSync(box, { recursive: true, force: true });
     for (const d of ['sd/system/config', 'cfg/config', 'sd/data']) mkdirSync(join(box, d), { recursive: true });
-    for (const [p, c] of spec.sd) { mkdirSync(dirname(join(box, 'sd', p)), { recursive: true }); writeFileSync(join(box, 'sd', p), c); }
+    for (const [p, c] of spec.sd) { mkdirSync(dirname(join(box, 'sd', p)), { recursive: true }); writeFileSync(join(box, 'sd', p), c); utimesSync(join(box, 'sd', p), FILE_TIME, FILE_TIME); }
     const p = spawn(b.exe, [SHOTS, `${key}.${sc.name}`, v, lang, ...sc.keys], { cwd: box, env: { ...env, ...(spec.app ? { GALLERY_APP: spec.app } : {}), ...(spec.direct ? { GALLERY_DIRECT: '1' } : {}) } });
     let out = '';
     p.stdout.on('data', (x) => { out += x; });
