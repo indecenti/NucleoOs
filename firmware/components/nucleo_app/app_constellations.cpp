@@ -1206,12 +1206,14 @@ static void new_game(void)
     s_ingame = true; s_target = (g.sys + 1) % NSYS; s_hubsel = 0;
     start_cine(CINE_INTRO);
 }
+static void advance_sector(void);
 static void continue_game(void)
 {
     if (!save_read(&g)) { s_has_save = false; s_save_bad = true; s_tmenu.sel = 0; sfx(SFX_DENY); req(); return; }
     regen_sector();                                               // rebuild the saved sector
     if (g.sys < 0 || g.sys >= NSYS) g.sys = entry_slot(g.sector);
     s_ingame = true; s_target = (g.sys + 1) % NSYS; s_hubsel = 0;
+    if (beacons_total() > 0 && beacons_lit() >= beacons_total()) { advance_sector(); return; }   // cut off during the last Beacon's scene
     go(ST_SYSTEM);
 }
 
