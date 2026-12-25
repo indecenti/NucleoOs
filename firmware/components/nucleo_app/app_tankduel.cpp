@@ -699,7 +699,7 @@ static void shop_apply(Tank &t, int item_type){
         case SI_SPEED:  t.spd*=1.20f; break;
         case SI_REPAIR: t.hp=t.hp_max; break;
         case SI_SHIELD: t.pu=PU_SHIELD; t.pu_ms=0; break;
-        case SI_EMP:    t.pu=PU_EMP;    t.pu_ms=3000; break;
+        case SI_EMP:    t.pu=PU_EMP;    t.pu_ms=0; break;   // held until used, like one picked up
         case SI_REGEN:  t.pu=PU_REGEN;  t.pu_ms=0; break;
         case SI_WP_MG:  t.weapon=WP_MG;     break;
         case SI_WP_RAIL:t.weapon=WP_RAIL;   break;
