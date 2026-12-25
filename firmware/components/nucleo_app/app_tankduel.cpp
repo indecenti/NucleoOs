@@ -2372,8 +2372,8 @@ static void draw_companion(void){
         d.setTextColor(COL_WHITE,BG); d.drawString(l,8,y+46);
         if(s_nplayers>=2){ snprintf(l,sizeof l,GT("Rivale HP %d","Rival HP %d"),s_tanks[1-s_local].hp<0?0:s_tanks[1-s_local].hp);
             d.setTextColor(s_local==0?COL_P2:COL_P1,BG); d.drawString(l,8,y+62); }
-        if(s_state==GS_OVER){ bool won=local_won(); lg::font(1); d.setTextColor(won?COL_GREEN:COL_RED,BG);
-            d.drawString(won?GT("Vittoria!","You win!"):GT("Sconfitta","You lose"),8,y+78); }
+        if(s_state==GS_OVER){ bool won=local_won(), draw=s_match_type!=MT_COOP&&s_winner<0; lg::font(1); d.setTextColor(draw?COL_GOLD:won?COL_GREEN:COL_RED,BG);
+            d.drawString(draw?GT("Pareggio","Draw"):won?GT("Vittoria!","You win!"):GT("Sconfitta","You lose"),8,y+78); }
         else if(s_state==GS_PAUSE){ lg::font(1); d.setTextColor(COL_GOLD,BG); d.drawString(GT("PAUSA","PAUSED"),8,y+78); }
         lg::comp_keys(s_state==GS_SHOP?GT("A/D scheda  frecce  INVIO  Esc","A/D tab  arrows  ENTER  Esc")
                       : s_state==GS_PLAY?GT("WASD muovi  K fuoco  L power  Esc","WASD move  K fire  L power  Esc")
