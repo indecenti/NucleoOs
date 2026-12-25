@@ -31,6 +31,7 @@ extern "C" const uint8_t *nucleo_store_app_icon(const char *id) __attribute__((w
 // blits the band region with a clipped push; apps reuse the same canvas. See app_gfx.h.
 M5Canvas *nucleo_screen(void);
 void      nucleo_screen_release(void);
+namespace lg { M5Canvas *strip_open(int w); void strip_close(M5Canvas *c); }   // app_large.cpp: a few rows for one frame, without the canvas
 M5Canvas *nucleo_screen_wide(int w);   // the same bytes seen w px wide: the 320-wide strips of the large surface
 
 // Geometry follows the live surface: the internal 240x135, or 320x240 while an external panel hosts the
@@ -1520,7 +1521,7 @@ template <typename T> static void draw_grid(T *c, int base)
     }
     grid_fit();
     int sel = launcher_sel(), cells = n, rows = (cells + GRID_COLS - 1) / GRID_COLS;
-    static unsigned s_eq_frame = 0; s_eq_frame++;
+    static unsigned s_eq_frame = 0; if (base >= 0) s_eq_frame++;     // once a frame: its strips (base < 0 after the first) agree
     bool audio_on = nucleo_audio_is_playing() && !nucleo_audio_is_paused();
     const char *ap = audio_on ? nucleo_audio_path() : "";
     bool is_stream = ap && strstr(ap, "://");
@@ -1713,20 +1714,24 @@ void launcher_render_list(void)
 {
     M5Canvas *c = lr_large() ? nucleo_screen_wide(W) : nucleo_screen();
     if (lr_large()) grid_register_touch();
-    s_band_buffered = (c != nullptr);                          // tells step_scroll to snap (not animate) on the direct path
+    s_band_buffered = (c != nullptr);                          // tells step_scroll to snap (not animate) without the canvas
+    // No canvas (fragmented heap): the grid still goes up in finished strips, of a block held for this frame only.
+    // Painted straight on the panel it was cleared and redrawn at every step, which flickered.
+    M5Canvas *strip = !c && lr_large() ? lg::strip_open(W * 2) : nullptr;
     if (c && c->height() >= LIST_BAND_H) {
         draw_list(c, 0);                                        // band-local: rows 0..LIST_BAND_H of the canvas
         d.setClipRect(0, LIST_TOP, W, LIST_BAND_H);            // land it in the band region only...
         c->pushSprite(0, LIST_TOP);                            // ...one blit -> no flicker (rows below are clipped)
         d.clearClipRect();
-    } else if (c) {
+    } else if (c || strip) {
         // Large surface: the band (320x218) is taller than the 32 KB canvas seen 320 wide, so it is composited
         // in strips through the SAME bytes — no extra RAM. Each strip is a finished slice of the frame, so the
         // panel never shows a cleared-then-redrawn intermediate. The bytes are seen as RGB565 (~50 rows a strip):
         // the tiles keep their exact theme colours (8-bit RGB332 turned the muted badges olive / grey).
         static M5Canvas s_l16;
         s_l16.setColorDepth(16);
-        s_l16.setBuffer(c->getBuffer(), W, c->height() / 2);
+        if (c) s_l16.setBuffer(c->getBuffer(), W, c->height() / 2);
+        else   s_l16.setBuffer(strip->getBuffer(), W, strip->height());
         const int sh = s_l16.height();
         for (int s = 0; s < LIST_BAND_H; s += sh) {
             draw_list(&s_l16, -s);                              // band row s lands on canvas row 0
@@ -1735,8 +1740,10 @@ void launcher_render_list(void)
             s_l16.pushSprite(&d, 0, LIST_TOP + s);
             d.clearClipRect();
         }
+        d.waitDMA();
+        lg::strip_close(strip);
     } else {
-        // No canvas (heap fragmented after a radio session): draw direct, batched into ONE SPI
+        // Not even a strip, or the Cardputer's own screen without its canvas: draw direct, batched into ONE SPI
         // transaction so the clear→rows repaint is as quick as possible. Paired with the snap-scroll
         // above (no per-frame animation) this keeps the menu clean instead of a flickery mess.
         d.startWrite();

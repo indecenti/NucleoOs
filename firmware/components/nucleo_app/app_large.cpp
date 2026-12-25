@@ -593,9 +593,10 @@ static M5Canvas s_out;                                       // the canvas bytes
 
 // The shared canvas needs ~28 KB in one block. When the heap has no such block (Wi-Fi up, fragmented: 23.5 KB was the
 // largest on an ADV) a frame is still composed off-screen, in small strips of a canvas that lives for this frame only:
-// painting straight to the panel clears it before redrawing, which is the flicker.
+// painting straight to the panel clears it before redrawing, which is the flicker. w bytes by 24, 16 or 8 rows, null when
+// even that does not fit; waitDMA() before strip_close(). launcher_render.cpp declares the two for its own strip loop.
 static M5Canvas *s_strip = nullptr;
-static M5Canvas *strip_open(int w)
+M5Canvas *strip_open(int w)
 {
     if (w <= 0) return nullptr;
     if (!s_strip && !(s_strip = new (std::nothrow) M5Canvas(&d))) return nullptr;
@@ -606,7 +607,7 @@ static M5Canvas *strip_open(int w)
         if (big >= (size_t)w * rows + 4096 && s_strip->createSprite(w, rows)) return s_strip;
     return nullptr;
 }
-static void strip_close(M5Canvas *c) { if (c && c == s_strip) s_strip->deleteSprite(); }
+void strip_close(M5Canvas *c) { if (c && c == s_strip) s_strip->deleteSprite(); }
 
 bool frame(void (*paint)(void *ud), void *ud, int y0, int h, bool exact)
 {

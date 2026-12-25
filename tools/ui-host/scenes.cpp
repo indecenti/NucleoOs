@@ -568,6 +568,7 @@ static void list_all(void)
         printf("launcher.%s.en.amoled.large\n", sc);
         printf("launcher.%s.en.cyberdeck.large\n", sc);
         printf("launcher.%s.en.classic.large-short\n", sc);   // ADV's fitted canvas seen 320 wide (97 rows)
+        printf("launcher.%s.en.classic.large-strip\n", sc);   // no canvas at all: 24-row strips; the same picture as .large
     }
     for (const char *sc : { "list", "folder", "subfolder", "old", "resume", "empty" }) {   // Video on the external panel (its own layout)
         printf("video.%s.it.classic.large\n", sc);
@@ -589,7 +590,9 @@ static int render_one(const char *full)
     if (large != g_host.large) { fprintf(stderr, "%s: a .large scene runs in its own process\n", full); return 2; }
     nucleo_theme_set(part[3]);
     nucleo_i18n_set_lang(part[2]);
-    g_host.canvas_ok = !direct;
+    const bool strips = large && !strcmp(part[4], "large-strip");
+    g_host.canvas_ok = !direct && !strips;
+    g_host.largest_block = strips ? 20000 : 0;
     // Every scene states its canvas height (no leak from a previous scene in this process). 130 rows is what
     // nucleo_screen_acquire() fits on the ADV: (31,744 B largest block - 512) / 240.
     g_host.canvas_rows = shortc ? 130 : 135;

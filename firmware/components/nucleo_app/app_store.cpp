@@ -517,6 +517,30 @@ static const char *progress_what(const st_state_t *st)
          : TR5("Scarico e verifico", "Downloading, verifying", "Descargando y verificando", "Telechargement, verification", "Lade und pruefe");
 }
 
+// The progress is polled every 150 ms, and while a download holds the canvas both screens are drawn in place: only what
+// moved is sent. One of these per screen (the store task updates the state between the two).
+struct ProgSeen { const char *what; unsigned gen; int pct; uint32_t line; };   // what = nullptr: not on that screen
+static ProgSeen s_seen_glass, s_seen_panel;
+static uint32_t prog_line(const st_state_t *st, int pct, int namew, char *s, size_t n)   // "3/12  file", and its hash
+{
+    if (st->files_total) snprintf(s, n, "%d/%d  %.*s", st->files_done, st->files_total, namew, st->cur);
+    else snprintf(s, n, "%d%%", pct);
+    uint32_t h = 2166136261u;
+    for (const char *p = s; *p; p++) { h ^= (uint8_t)*p; h *= 16777619u; }
+    return h;
+}
+// The bar from the percentage it shows (from < 0: not drawn yet) to pct: only the part between the two.
+static void prog_bar(int x, int y, int w, int h, int from, int pct)
+{
+    if (pct == from) return;
+    if (from >= 0 && pct > from) {
+        const int a = w * from / 100 - h, b = w * pct / 100;     // - h: the old round end goes too
+        d.setClipRect(x + (a > 0 ? a : 0), y, (b > h ? b : h) - (a > 0 ? a : 0), h);
+    }
+    lg::bar(x, y, w, h, pct, ACC);
+    d.clearClipRect();
+}
+
 static void draw_progress(int top, int h)
 {
     const st_state_t *st = nucleo_store_state();
@@ -927,16 +951,25 @@ static void lg_cats(int y, int H, int was)
 static void lg_progress(void)
 {
     const int W = d.width(), H = d.height();
-    d.fillRect(0, 0, W, H, BG);
     const st_state_t *st = nucleo_store_state();
     const char *what = progress_what(st);
-    lg::font(2); d.setTextDatum(top_center); d.setTextColor(FG, BG); d.drawString(what, W / 2, H / 2 - 44); d.setTextDatum(top_left);
+    ProgSeen &p = s_seen_panel;
+    if (!p.what || p.gen != nucleo_app_repaint_gen()) { d.fillRect(0, 0, W, H, BG); p = { nullptr, nucleo_app_repaint_gen(), -1, 0 }; }
+    if (what != p.what) {
+        if (p.what) d.fillRect(0, H / 2 - 48, W, 40, BG);
+        lg::font(2); d.setTextDatum(top_center); d.setTextColor(FG, BG); d.drawString(what, W / 2, H / 2 - 44); d.setTextDatum(top_left);
+        p.what = what;
+    }
     const int pct = st->pct < 0 ? 0 : st->pct > 100 ? 100 : st->pct;
-    lg::bar(30, H / 2, W - 60, 16, pct, ACC);
-    char s[48];
-    if (st->files_total) snprintf(s, sizeof s, "%d/%d  %.24s", st->files_done, st->files_total, st->cur);
-    else snprintf(s, sizeof s, "%d%%", pct);
-    lg::font(0); d.setTextDatum(top_center); d.setTextColor(MUTED, BG); d.drawString(s, W / 2, H / 2 + 30); d.setTextDatum(top_left);
+    prog_bar(30, H / 2, W - 60, 16, p.pct, pct); p.pct = pct;
+    char s[48]; const uint32_t line = prog_line(st, pct, 24, s, sizeof s);
+    if (line != p.line) {
+        p.line = line;
+        lg::font(0); d.setTextDatum(top_center); d.setTextColor(MUTED, BG);
+        const int tw = (int)d.textWidth(s), th = (int)d.fontHeight(), tx = W / 2 - tw / 2;   // the ends first, the text over its own box
+        d.fillRect(0, H / 2 + 30, tx, th, BG); d.fillRect(tx + tw, H / 2 + 30, W - tx - tw, th, BG);
+        d.drawString(s, W / 2, H / 2 + 30); d.setTextDatum(top_left);
+    }
 }
 
 static void lg_app(void)
@@ -1066,6 +1099,7 @@ static void draw_large_view(void)
     const int W = d.width(), H = d.height();
     const bool refreshing = nucleo_store_status() == NST_BUSY && nucleo_store_op() == NST_OP_REFRESH;
     if (nucleo_store_status() == NST_BUSY && !(refreshing && (s_view == V_LIST || s_view == V_CAT))) { s_lg_key = 0; lg_progress(); return; }
+    s_seen_panel.what = nullptr;
     if (s_view == V_CHOOSE) { s_lg_key = 0; lg_choose(); return; }
     if (s_view == V_APP || s_view == V_CONFIRM_REMOVE) { s_lg_key = 0; lg_app(); return; }
     if (s_view == V_QR) { s_lg_key = 0; lg_qr(); return; }
@@ -1129,19 +1163,36 @@ static void draw_large(void)
 static void draw_companion(void)
 {
     const int top = nucleo_app_content_top(), h = nucleo_app_content_height();
+    const bool busy = nucleo_store_status() == NST_BUSY;
+    ProgSeen &p = s_seen_glass;
+    if (busy && p.what && !s_direct_full && !nucleo_app_is_buffered() && p.gen == nucleo_app_repaint_gen()) {
+        const st_state_t *st = nucleo_store_state();
+        const int y = top + 16, pct = st->pct < 0 ? 0 : st->pct > 100 ? 100 : st->pct;   // 16: comp_head's height
+        prog_bar(8, y + 30, 224, 6, p.pct, pct); p.pct = pct;
+        char s[44]; const uint32_t line = prog_line(st, pct, 18, s, sizeof s);
+        if (line == p.line) return;
+        p.line = line;
+        d.setFont(&fonts::Font0); d.setTextColor(MUTED, BG);
+        const int tw = (int)d.textWidth(s);
+        d.fillRect(8 + tw, y + 44, 232 - tw, 8, BG);
+        d.drawString(s, 8, y + 44);
+        return;
+    }
+    p.what = nullptr;
     d.fillRect(0, top, 240, h, BG);
     const int y = lg::comp_head("STORE", ACC);
-    if (nucleo_store_status() == NST_BUSY) {
+    if (busy) {
         const st_state_t *st = nucleo_store_state();
         d.setFont(&fonts::FreeSansBold9pt7b); d.setTextColor(FG, BG);
         d.drawString(nucleo_store_op() == NST_OP_REMOVE ? TR5("Rimuovo...", "Removing...", "Quitando...", "Suppression...", "Entferne...")
                    : nucleo_store_op() == NST_OP_REFRESH ? TR5("Catalogo...", "Catalog...", "Catalogo...", "Catalogue...", "Katalog...")
                    : TR5("Installo...", "Installing...", "Instalando...", "Installation...", "Installiere..."), 8, y + 4);
-        const int pct = st->pct < 0 ? 0 : st->pct;
-        lg::bar(8, y + 30, 224, 6, pct, ACC);
+        const int pct = st->pct < 0 ? 0 : st->pct > 100 ? 100 : st->pct;
+        prog_bar(8, y + 30, 224, 6, -1, pct);
         d.setFont(&fonts::Font0); d.setTextColor(MUTED, BG);
-        char s[44]; if (st->files_total) snprintf(s, sizeof s, "%d/%d  %.18s", st->files_done, st->files_total, st->cur); else snprintf(s, sizeof s, "%d%%", pct);
+        char s[44]; const uint32_t line = prog_line(st, pct, 18, s, sizeof s);
         d.drawString(s, 8, y + 44);
+        if (!nucleo_app_is_buffered()) { s_direct_full = false; p = { progress_what(st), nucleo_app_repaint_gen(), pct, line }; }   // on the glass: from now on in place
         lg::comp_keys(TR5("attendi...", "please wait...", "espera...", "patientez...", "bitte warten..."));
         return;
     }
@@ -1420,6 +1471,7 @@ static bool on_back(int key)
 static void on_enter(void)
 {
     // Always the choice first: native and web are two stores, never one mixed list.
+    s_seen_glass.what = s_seen_panel.what = nullptr;
     s_view = V_CHOOSE; s_ch = s_ch_sel = native_ok() ? CH_NATIVE : CH_WEB;
     s_tab = TAB_NEW; s_sel = 0; s_cat = 0; s_cat_sel = 0; s_busy_seen = false; s_n = 0; s_nvis = 0; s_note = nullptr;
     s_last_status = nucleo_store_status();

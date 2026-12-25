@@ -20,6 +20,8 @@ All notable user-facing changes to NucleoOS. Format loosely follows
   changed.
 - **With a second screen, the Cardputer's own screen no longer keeps an old image** when memory is fragmented or after
   a Store download, and no longer flickers while the recorder waits for the AI.
+- **The launcher's grid on the second screen no longer flickers when memory is short**, and a Store download repaints
+  only the bar and the file name, on both screens. A full-screen app no longer leaves a black bar on the second screen.
 - **No more repeated failed allocations while memory is short**: the shared canvas asks the heap first, and the log
   gets one line per shortage.
 - **SSH refuses a server whose key it cannot check**: when the check itself failed (no memory, unreadable list) the

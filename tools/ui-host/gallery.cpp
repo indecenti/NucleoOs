@@ -219,6 +219,36 @@ static void companion_check(const char *shot)
     s_glass = nullptr;
 }
 
+// A download holds the canvas: both screens draw the Store's progress in place, ~7 times a second. A step may send only
+// what moved, nothing when nothing did, and must leave what a whole repaint would.
+static void progress_check(const char *shot, bool companion)
+{
+    static M5GFX glass;
+    if (companion) { glass.setColorDepth(16); glass.createSprite(240, 135); s_glass = &glass; }
+    M5GFX &g = companion ? glass : d;
+    auto draw = [&](bool force) {
+        if (force) s_gen++;
+        if (companion) lg::companion(s_app->on_draw, true, force);
+        else { d.startWrite(); s_app->on_draw_large(); d.endWrite(); }
+    };
+    static uint16_t want[320 * 240];
+    const int W = g.width(), H = g.height();
+    auto sent = [&] { int n = 0; for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) n += (uint16_t)g.readPixel(x, y) != STALE; return n; };
+    ui_host_scene(2); draw(true);
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) want[y * W + x] = (uint16_t)g.readPixel(x, y);
+    ui_host_scene(1); draw(true);
+    ui_host_scene(2); draw(false);
+    int off = 0;
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) off += (uint16_t)g.readPixel(x, y) != want[y * W + x];
+    if (off) printf("gallery-check: %s: a progress step leaves %d px unlike a whole repaint\n", shot, off);
+    g.fillScreen(STALE); draw(false);
+    if (sent()) printf("gallery-check: %s: an unchanged progress was sent again (%d px)\n", shot, sent());
+    ui_host_scene(1); draw(true);
+    g.fillScreen(STALE); ui_host_scene(2); draw(false);
+    if (sent() > W * H / 8 || !sent()) printf("gallery-check: %s: a progress step sent %d of %d px\n", shot, sent(), W * H);
+    s_glass = nullptr;
+}
+
 int main(int argc, char **argv)
 {
     _putenv("TZ=UTC0"); _tzset();
@@ -293,5 +323,6 @@ int main(int argc, char **argv)
         snprintf(p, sizeof p, "%s/%s.touch.rgb", out, shot); dump(p);
         printf("gallery-touch: %s %d targets\n", shot, s_tcn);
     }
+    if (g_host.two_screens && !strcmp(shot, "store.installing")) progress_check(shot, !g_host.large);
     return 0;
 }

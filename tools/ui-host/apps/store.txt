@@ -21,3 +21,4 @@ app-mine    c:2 TAB TAB TAB D D ENTER
 remove      c:2 TAB TAB TAB D D ENTER DEL
 qr          c:2 TAB TAB TAB D D ENTER c:q
 native-app  c:1 ENTER
+installing  c:2 ENTER host:1

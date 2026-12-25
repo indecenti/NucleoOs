@@ -1245,8 +1245,8 @@ void nucleo_app_set_fullscreen(bool on)
     if (!on) s_hint_dirty = true;    // leaving fullscreen -> repaint the footer over the reclaimed rows
     // A fitted (shorter-than-panel) canvas cannot reach the last few rows a fullscreen app claims
     // (see nucleo_screen_acquire): blank them once here so they never show stale pixels. No-op with
-    // a full-height canvas.
-    if (on && !s_app_direct) {
+    // a full-height canvas. Two screens: `d` is the external panel, and lg::companion covers those rows itself.
+    if (on && !s_app_direct && !nucleo_surface_large()) {
         M5Canvas *cv = nucleo_screen();
         if (cv && cv->height() < H) d.fillRect(0, cv->height(), W, H - cv->height(), 0x0000);
     }
