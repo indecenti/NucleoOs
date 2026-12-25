@@ -7,6 +7,7 @@
 // Palette comes from launcher_theme.h now, so Files follows the OS theme like every other app.
 // HistRec[15] (~1.2 KB) and Entry[96] (~6 KB) are malloc'd on enter(), freed on leave() — 0 RAM at rest.
 #include "nucleo_app.h"
+#include "esp_task_wdt.h"
 #include "app_ui.h"
 #include <M5GFX.h>
 #include <string.h>
@@ -296,6 +297,19 @@ static bool ci_contains(const char *hay, const char *needle)
     return false;
 }
 
+// The SD driver says what each entry is while it lists the folder. stat() looks the name up again from the start of the
+// folder: asked for every file of a full card it took the search past the watchdog, and the device restarted.
+static bool entry_is_dir(const struct dirent *e, const char *abs_dir)
+{
+#if defined(DT_DIR) && !defined(_WIN32)
+    if (e->d_type == DT_DIR) return true;
+    if (e->d_type == DT_REG) return false;
+#endif
+    char p[200]; snprintf(p, sizeof p, "%s%s", abs_dir, e->d_name);
+    struct stat st;
+    return stat(p, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
 // abs_dir and web_dir must end in '/'.  Results go into s_e (name = full web-path).
 static void search_walk(const char *abs_dir, const char *web_dir, int depth)
 {
@@ -303,15 +317,16 @@ static void search_walk(const char *abs_dir, const char *web_dir, int depth)
     DIR *dir = opendir(abs_dir); if (!dir) return;
     struct dirent *de;
     while ((de = readdir(dir)) != NULL && s_n < MAXE) {
+        if (esp_task_wdt_status(NULL) == ESP_OK) esp_task_wdt_reset();   // a full card takes longer than the watchdog's 8 s
         if (de->d_name[0] == '.') continue;
-        char abs_c[200]; snprintf(abs_c, sizeof abs_c, "%s%s", abs_dir, de->d_name);
-        struct stat st; if (stat(abs_c, &st) != 0) continue;
-        if (S_ISDIR(st.st_mode)) {
+        if (entry_is_dir(de, abs_dir)) {
             char asub[200], wsub[128];
             if (snprintf(asub, sizeof asub, "%s%s/", abs_dir, de->d_name) >= (int)sizeof asub ||
                 snprintf(wsub, sizeof wsub, "%s%s/", web_dir, de->d_name) >= (int)sizeof wsub) continue;
             search_walk(asub, wsub, depth+1);
         } else if (ci_contains(de->d_name, s_query)) {
+            char abs_c[200]; snprintf(abs_c, sizeof abs_c, "%s%s", abs_dir, de->d_name);
+            struct stat st; if (stat(abs_c, &st) != 0) continue;
             Entry *r = &s_e[s_n];
             // A truncated path would list a result that opens nothing (or the wrong file): skip + count it.
             if (snprintf(r->name, sizeof r->name, "%s%s", web_dir, de->d_name) >= (int)sizeof r->name) { s_search_long++; continue; }

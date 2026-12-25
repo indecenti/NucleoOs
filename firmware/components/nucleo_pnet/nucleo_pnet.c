@@ -48,6 +48,10 @@ static void lock_channel(void) {
 
 bool pnet_start(void) {
     if (s_inited) return true;
+    // A Solo boot can start with Wi-Fi off (an app that declares no network): esp_now_init() would dereference a
+    // driver that is not there. The caller plays without a peer.
+    wifi_mode_t mode;
+    if (esp_wifi_get_mode(&mode) != ESP_OK) { ESP_LOGW(TAG, "Wi-Fi is off: no local match"); return false; }
     s_rxq = xQueueCreate(12, sizeof(pnet_pkt_t));
     if (!s_rxq) { ESP_LOGE(TAG, "rxq alloc"); return false; }
     // esp_now is a global singleton: another path may have left it inited — treat EXIST as success.
