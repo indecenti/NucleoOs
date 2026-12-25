@@ -247,6 +247,8 @@ static void sc_mp(uint32_t seed, int loss) {
     check(compare("START", true) || terrain_diff() == 0, "START: the two boards differ");
     compare("START");
     g_loss = loss;
+    for (int k = 0; k < 2; k++) tap(k, '\t');           // the settings do not hear the rival: online they stay closed
+    check(both_play(), "TAB online opened the settings (screens %d / %d): the rival gives the match up", TA::s_screen, TB::s_screen);
 
     int turns = 0, desyncs = 0, wp = (int)(seed % 29), matches = 0;   // the seed picks where the weapon cycle starts
     while (turns < 160) {
@@ -279,6 +281,14 @@ static void sc_mp(uint32_t seed, int loss) {
         if (!compare(ctx)) desyncs++;
         turns++; wp++;
     }
+    if (TA::s_screen == TA::ST_OVER && TB::s_screen == TB::ST_OVER) {   // the series is decided: the rematch opens a new one
+        TA::s_wins[0] = TB::s_wins[0] = SERIES_TGT; TA::s_wins[1] = TB::s_wins[1] = 1;
+        tap(0, '\n'); run_until(both_play, 5000);
+        check(both_play() && !TA::s_wins[0] && !TA::s_wins[1] && !TB::s_wins[0] && !TB::s_wins[1],
+              "new series: A counts from %d-%d, B from %d-%d", TA::s_wins[0], TA::s_wins[1], TB::s_wins[0], TB::s_wins[1]);
+    }
+    g_cur = 1; TB::new_match(); g_cur = 0;             // the guest then plays the CPU: seat 0 again
+    check(TB::s_seat == 0, "vs CPU after a match as a guest: the player sits at %d", TB::s_seat);
     check(desyncs == 0, "mp: %d turn(s) left the two devices disagreeing", desyncs);
     note("%d turns, %d matches, %d packets sent, %d dropped", turns, matches, g_sent, g_dropped);
     close_dev(0); close_dev(1);
