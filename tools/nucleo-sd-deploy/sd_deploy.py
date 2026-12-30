@@ -533,10 +533,13 @@ def verify(root, log, master=MASTER, progress=None):
 RELEASE_MANIFEST = "sd-manifest.txt"
 RELEASE_MARKER = ".nucleo-release"     # <out>.nucleo-release NEXT TO the out dir: "build_release made this"
 RELEASE_MANIFEST_VERSION = 1
-# Heavy OPTIONAL assets a first install doesn't need (installable in-app) — same list package-release.mjs
-# used for the zip: image-diffusion + speech + WebLLM models and the big runtime wasm.
-RELEASE_HEAVY = ["/models/", "/vendor/onnxruntime-web/", "/vendor/ffmpeg/", "/vendor/wllama/", "/forge/vendor/"]
+# Heavy OPTIONAL assets a first install doesn't need: image-diffusion + speech + WebLLM models and the big
+# runtime wasm. Each must have another way in (an in-app installer or a CDN the app falls back to).
+RELEASE_HEAVY = ["/models/", "/vendor/wllama/", "/forge/vendor/"]
 RELEASE_HEAVY_EXT = (".pcm", ".gguf", ".npy", ".onnx")
+# Engines whose app downloads only the .wasm when the card lacks it (Paint, Video Studio). The scripts beside it
+# must ship: nothing else provides them (issue 21). Same split as nucleo-webos profiles/cardputer.json.
+RELEASE_HEAVY_WASM = re.compile(r"/vendor/(?:onnxruntime-web|ffmpeg)/[^/]*\.wasm(?:\.|$)")
 # Payload files that aren't needed ON THE CARD: the stale sd-safe README (would also collide with other
 # firmwares' README on a shared M5Launcher card) and the dev sd-sim's user-area scratch file.
 # data/tts/**: the voice index only matches the clip bank it was built with; clips.pcm is never released
@@ -704,7 +707,7 @@ def build_release(out, tag, log, manifest_path=None, tracked=False):
         n = "/" + rel
         if rel in RELEASE_DROP or rel.endswith(MANIFEST_NAME) or rel.startswith("data/tts/"):
             dropped["other"] += 1; continue
-        if any(h in n for h in RELEASE_HEAVY) or rel.lower().endswith(RELEASE_HEAVY_EXT):
+        if any(h in n for h in RELEASE_HEAVY) or RELEASE_HEAVY_WASM.search(n) or rel.lower().endswith(RELEASE_HEAVY_EXT):
             dropped["heavy"] += 1; continue
         if is_state(rel):
             dropped["state"] += 1; continue

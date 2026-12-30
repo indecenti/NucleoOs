@@ -4,12 +4,15 @@
 // to the device in resumable parts (fs.write, where the device appends by offset), so a Wi-Fi drop costs one
 // part, not the film.
 //
-// Single-thread @ffmpeg/core (vendored under vendor/ffmpeg/) → no SharedArrayBuffer, so it runs
-// without cross-origin-isolation headers. For a whole film the PC encoder is faster: tools/nfv/nfv4.py
+// Single-thread @ffmpeg/core → no SharedArrayBuffer, so it runs without cross-origin-isolation headers. Its scripts
+// ship under vendor/ffmpeg/; the 32 MB .wasm may not be on the device (engine.js finds it). For a whole film the PC encoder is faster: tools/nfv/nfv4.py
 // (same format, byte-identical container — tools/nfv/nfv.test.mjs checks it).
 import { buildNfv4, splitMjpeg, wavAdpcmBlocks, stripMask, REFRESH_S } from './nfv.js';
 import I18N from '/nucleo-i18n.js';
 import fs from '/nucleo-fs.js';
+import { withDownloadLock } from '/dlgate.js';
+import { sha256Hex } from '/sha256.js';
+import { coreBytes, browserCache } from './engine.js';
 const t = await I18N.init('video-studio');
 
 // q = ffmpeg's MJPEG quantiser (2 = best). The device shows ~15 fps at most (SD + SPI bus), so more fps only
@@ -38,37 +41,46 @@ export const sdSafe = (n) => String(n).replace(/[\u0000-\u001f<>:"/\\|?*]/g, '_'
 function loadScript(src) {
   return new Promise((res, rej) => {
     const s = document.createElement('script');
-    s.src = src; s.onload = res; s.onerror = () => rej(new Error('failed to load ' + src));
+    s.src = src; s.onload = res; s.onerror = () => { s.remove(); rej(new Error('failed to load ' + src)); };
     document.head.appendChild(s);
   });
 }
 
 let _ff = null, _loading = null;
-// Lazily load the ~30 MB wasm engine on first use. onStage reports human progress.
-export function loadEngine(onStage) {
+// Lazily load the ~30 MB wasm engine on first use. onStage reports human progress. A failure is not kept: the next
+// video tries again.
+export function loadEngine(onStage = () => {}) {
   if (_ff) return Promise.resolve(_ff);
-  if (_loading) return _loading;
-  _loading = (async () => {
-    onStage && onStage(t('stage_loading_engine'));
-    await loadScript('vendor/ffmpeg/ffmpeg.js');
-    const { FFmpeg } = window.FFmpegWASM;
-    const ff = new FFmpeg();
-    // Surface core errors (helps when a codec/filter is missing).
-    ff.on('log', ({ message }) => { if (/error|invalid|unable|not found/i.test(message)) console.warn('[ffmpeg]', message); });
-    // Files are vendored SAME-ORIGIN, so pass direct URLs (no toBlobURL): a blob: coreURL breaks
-    // the worker's importScripts of the UMD core ("failed to import ffmpeg-core.js").
-    // Do NOT pass classWorkerURL: that makes @ffmpeg/ffmpeg spawn a *module* worker (no
-    // importScripts), which can't load the UMD core. Omitting it spawns the CLASSIC worker
-    // (814.ffmpeg.js, auto-found next to ffmpeg.js) that importScripts the UMD core.
-    const b = (p) => new URL('vendor/ffmpeg/' + p, location.href).href;
-    await ff.load({
-      coreURL: b('ffmpeg-core.js'),
-      wasmURL: b('ffmpeg-core.wasm'),
-    });
-    _ff = ff;
-    return ff;
-  })();
+  if (!_loading) _loading = startEngine(onStage).then((ff) => (_ff = ff)).finally(() => { _loading = null; });
   return _loading;
+}
+
+async function startEngine(onStage) {
+  onStage(t('stage_loading_engine'));
+  const b = (p) => new URL('vendor/ffmpeg/' + p, location.href).href;
+  if (!window.FFmpegWASM) await loadScript('vendor/ffmpeg/ffmpeg.js');
+  let wasm;
+  try {
+    wasm = await coreBytes({
+      localUrl: b('ffmpeg-core.wasm'), fetch: (...a) => fetch(...a), sha256Hex, cache: browserCache(),
+      lock: (fn) => withDownloadLock('Video Studio engine', fn),
+      onProgress: (from, p) => onStage(t(from === 'internet' ? 'stage_downloading_engine' : 'stage_loading_engine'), Math.floor(p * 100)),
+    });
+  } catch (e) { throw e && e.code === 'engine_unavailable' ? new Error(t('err_engine')) : e; }
+  onStage(t('stage_loading_engine'));
+
+  const ff = new window.FFmpegWASM.FFmpeg();
+  // Surface core errors (helps when a codec/filter is missing).
+  ff.on('log', ({ message }) => { if (/error|invalid|unable|not found/i.test(message)) console.warn('[ffmpeg]', message); });
+  // coreURL stays a direct same-origin URL: a blob: one breaks the worker's importScripts of the UMD core ("failed
+  // to import ffmpeg-core.js"). The .wasm is only fetched, so a blob: is fine there.
+  // Do NOT pass classWorkerURL: that makes @ffmpeg/ffmpeg spawn a *module* worker (no importScripts), which can't
+  // load the UMD core. Omitting it spawns the CLASSIC worker (814.ffmpeg.js, auto-found next to ffmpeg.js).
+  const wasmURL = URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' }));
+  try { await ff.load({ coreURL: b('ffmpeg-core.js'), wasmURL }); }
+  catch (e) { try { ff.terminate(); } catch { /* never started */ } throw e; }
+  finally { URL.revokeObjectURL(wasmURL); }
+  return ff;
 }
 
 function vf(fit, fps, tg) {

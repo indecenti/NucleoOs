@@ -228,8 +228,8 @@
   },
   {
    "id": "video-studio",
-   "version": "0.2.2",
-   "version_code": 4
+   "version": "0.2.3",
+   "version_code": 5
   },
   {
    "id": "voice-manager",
@@ -252,13 +252,13 @@
  "budget": {
   "bytes": 75497472,
   "ok": true,
-  "used": 39214987
+  "used": 39531776
  },
- "bytes": 60102104,
+ "bytes": 60418893,
  "caps_row": {
   "since": "0.8.11"
  },
- "commit": "ba5480d06701ed21ddc1ed25f24381de2033865d",
+ "commit": "0e2e9946fe71efe50a3727d714eb3e9022f75811",
  "edition": "cardputer",
  "externals": [
   {
@@ -501,37 +501,37 @@
    "path": "apps/paint/www/vendor/onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm",
    "size": 23678474,
    "status": "excluded",
-   "why": "cardputer profile: heavy optional asset, installable in-app (RELEASE_HEAVY)"
+   "why": "cardputer profile: 23 MB: Paint takes it from its CDN when it is not on the card (RELEASE_HEAVY_WASM). Its scripts ship: nothing else provides them"
   },
   {
    "path": "apps/paint/www/vendor/onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm.000",
    "size": 7340032,
    "status": "excluded",
-   "why": "cardputer profile: heavy optional asset, installable in-app (RELEASE_HEAVY)"
+   "why": "cardputer profile: 23 MB: Paint takes it from its CDN when it is not on the card (RELEASE_HEAVY_WASM). Its scripts ship: nothing else provides them"
   },
   {
    "path": "apps/paint/www/vendor/onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm.001",
    "size": 7340032,
    "status": "excluded",
-   "why": "cardputer profile: heavy optional asset, installable in-app (RELEASE_HEAVY)"
+   "why": "cardputer profile: 23 MB: Paint takes it from its CDN when it is not on the card (RELEASE_HEAVY_WASM). Its scripts ship: nothing else provides them"
   },
   {
    "path": "apps/paint/www/vendor/onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm.002",
    "size": 7340032,
    "status": "excluded",
-   "why": "cardputer profile: heavy optional asset, installable in-app (RELEASE_HEAVY)"
+   "why": "cardputer profile: 23 MB: Paint takes it from its CDN when it is not on the card (RELEASE_HEAVY_WASM). Its scripts ship: nothing else provides them"
   },
   {
    "path": "apps/paint/www/vendor/onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm.003",
    "size": 1658378,
    "status": "excluded",
-   "why": "cardputer profile: heavy optional asset, installable in-app (RELEASE_HEAVY)"
+   "why": "cardputer profile: 23 MB: Paint takes it from its CDN when it is not on the card (RELEASE_HEAVY_WASM). Its scripts ship: nothing else provides them"
   },
   {
    "path": "apps/video-studio/www/vendor/ffmpeg/ffmpeg-core.wasm",
    "size": 32129114,
    "status": "excluded",
-   "why": "cardputer profile: heavy optional asset, installable in-app (RELEASE_HEAVY)"
+   "why": "cardputer profile: 32 MB: Video Studio takes it from its CDN when it is not on the card (RELEASE_HEAVY_WASM). Its scripts ship: nothing else provides them"
   },
   {
    "path": "apps/arcade/www/emulatorjs/compression/libunrar.js",
@@ -546,11 +546,11 @@
    "why": "unRAR license is not free software: out until verified (external-resources.json)"
   }
  ],
- "files": 1674,
+ "files": 1689,
  "format": 1,
  "generator": "nucleo-webos tools/build.py",
- "gz_twins": 760,
- "hash": "a236d68214f63edba5ad89eb7abb65d1a41d8de49b3652d27c2aacc90e42f1db",
+ "gz_twins": 767,
+ "hash": "a586fe917f1dfb36043a251843d9bed0637063fb45506e1c456e4d7008185658",
  "left_out": [
   {
    "id": "cast",
@@ -589,16 +589,16 @@
   "cardputer profile: a Store app (web channel): installed from the Store, never built in": 9,
   "cardputer profile: a Store app (web channel, about 1 MB with the word list): installed from the Store, never built in": 19,
   "cardputer profile: a Store app (web channel, about 2 MB with pdf.js): installed from the Store, never built in": 18,
-  "cardputer profile: heavy optional asset, installable in-app (RELEASE_HEAVY)": 10,
+  "cardputer profile: heavy optional asset, installable in-app (RELEASE_HEAVY)": 3,
   "channel metadata: read by nucleoos-webapps-store's publishing tool": 3,
   "decoder sources and their build scripts (the built .wasm sits in www/)": 4,
   "git/npm metadata (.gitattributes, .npmignore...)": 2,
   "tests": 6
  },
- "profile_sha256": "dbc2ce32734e7ae35b21f5ec27328bf5837ed4dca15853bcaedc906e2769ce3d",
+ "profile_sha256": "cebff345ce7932f8047fbcb0a21d434c8a2949ebca2d7da9d3376e32006c7d7d",
  "shell": {
-  "cache": "nucleo-shell-v166-ceee804cc67b",
-  "hash": "ceee804cc67b"
+  "cache": "nucleo-shell-v166-dd1f392df13d",
+  "hash": "dd1f392df13d"
  },
  "shell_dir": "www/shell",
  "uncommitted_files": 0,

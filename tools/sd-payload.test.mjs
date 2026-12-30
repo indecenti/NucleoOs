@@ -119,9 +119,17 @@ test('every shipped path is allowed; no device state, heavy model or runtime cac
     const [why, state] = verdict[e.path];
     assert.equal(why, '', `outside the allow-list (${why}): ${e.path}`);
     assert.equal(state, false, `device state shipped: ${e.path}`);
-    assert.ok(!/\/models\/|\/vendor\/(onnxruntime-web|ffmpeg|wllama)\/|\/forge\/vendor\//.test('/' + e.path), `heavy: ${e.path}`);
+    assert.ok(!/\/models\/|\/vendor\/wllama\/|\/vendor\/(onnxruntime-web|ffmpeg)\/.*\.wasm(\.|$)|\/forge\/vendor\//.test('/' + e.path), `heavy: ${e.path}`);
     assert.ok(!/\.(pcm|gguf|npy|onnx)$/i.test(e.path), `heavy ext: ${e.path}`);
   }
+});
+
+test('an engine left out as heavy still ships its scripts: only the .wasm has another way in (issue 21)', () => {
+  const set = new Set(parse().entries.map((e) => e.path));
+  for (const [dir, files] of [
+    ['apps/video-studio/www/vendor/ffmpeg/', ['ffmpeg.js', '814.ffmpeg.js', 'ffmpeg-core.js']],
+    ['apps/paint/www/vendor/onnxruntime-web/', ['ort.webgpu.min.mjs', 'ort-wasm-simd-threaded.asyncify.mjs']],
+  ]) for (const f of files) assert.ok(set.has(dir + f), `${dir}${f} is not on the card: the app gets a 404`);
 });
 
 test('AKB5: exactly the shards the shipped manifest routes to', () => {
