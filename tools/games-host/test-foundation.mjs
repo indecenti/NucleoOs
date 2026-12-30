@@ -3,6 +3,9 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { register } from 'node:module';
+
+register('../lib/web-paths-loader.mjs', import.meta.url);   // the shell's own modules (/nucleo-fs.js, /nucleo-caps.js) as the device serves them
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');

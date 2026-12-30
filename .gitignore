@@ -21,6 +21,8 @@ tools/*.local.json
 # Host-gate executables, fixtures and screenshots (tools/*-host, ui-host, web-e2e, ...)
 /build/
 tools/*-host/build/
+# The web games' modules as games:gate rewrites them for Node: generated at every run
+/tools/games-host/_t/
 # Release build output
 /dist/
 windows-app/dist/

@@ -17,6 +17,10 @@ import { tmpdir } from 'node:os';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { register } from 'node:module';
+import { fakeDevice } from './fake-device.mjs';
+
+register('../lib/web-paths-loader.mjs', import.meta.url);   // the shell's own modules (/nucleo-fs.js, /nucleo-caps.js) as the device serves them
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '..', '..');
 const GW = join(root, 'apps/games/www/games');
@@ -351,19 +355,12 @@ const flightAt = (t, o = {}) => { const { bp, i } = byType[t]; const F = S.creat
   src = src.split("'/apps/games/nucleo-game.js'").join("'./shim.mjs'").split("'/apps/games/games/constellations-3d.js'").join("'./cz-3d-stub.mjs'")
     .replace(/'\/apps\/games\/games\/([^']+)'/g, (_, p) => `'${rel(p)}'`);
   writeFileSync(join(T, 'constellations.mjs'), src);
-  let disk = null, webDisk = null; const posts = [];
+  let disk = null; const posts = [];
   globalThis.window = { __czAutopilot: true, __czAutoLand: true, __czGod: true, __czNoBrief: true, __czEncounter: false, __czClock: 1000 };
-  globalThis.fetch = async (u, o) => {
-    const s = String(u);
-    if (s.startsWith('/api/fs/')) {
-      if (s.startsWith('/api/fs/mkdir')) return { ok: true, status: 200, json: async () => ({ ok: true }) };
-      if (s.startsWith('/api/fs/write')) { webDisk = JSON.parse(o.body); return { ok: true, status: 200, json: async () => ({ ok: true }) }; }
-      if (s.startsWith('/api/fs/read')) return webDisk ? { ok: true, status: 200, text: async () => JSON.stringify(webDisk) } : { ok: false, status: 404, text: async () => '' };
-    }
-    if (o && o.method === 'POST') { disk = JSON.parse(o.body); posts.push(disk); return { ok: true, status: 200, json: async () => ({ ok: true }) }; }
-    if (!disk) return { ok: false, status: 404, json: async () => ({}) };
-    return { ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(disk)) };
-  };
+  const dev = fakeDevice({ caps: ['games.native-save'], other: (path, o) => {
+    if (o.method === 'POST') { disk = JSON.parse(o.body); posts.push(disk); return { ok: true }; }
+    return disk;
+  } });
   const realRandom = Math.random; let rs = 0x2545F491; Math.random = () => { rs ^= rs << 13; rs ^= rs >>> 17; rs ^= rs << 5; return (rs >>> 0) / 4294967296; };
   const mod = await import(pathToFileURL(join(T, 'constellations.mjs')).href);
   const g = mod.default, cz = mod.__cz;
@@ -388,6 +385,7 @@ const flightAt = (t, o = {}) => { const { bp, i } = byType[t]; const F = S.creat
   for (let i = 0; i < 8; i++) st = g.tick(st, 50);
   await new Promise((r) => setTimeout(r, 900));   // the web save is debounced
   const key = cz.run.sector + ':' + cz.run.sys + ':' + wi;
+  const webDisk = dev.json('/data/costellazioni/web.json');
   ok(webDisk && webDisk.found && ((webDisk.found[key] >>> 0) & (1 << found.i)), 'the discovery is in the WEB save (/data/costellazioni/web.json)');
   ok(cz.run.credits >= before.cr + found.loot.cr, `it pays its reward once (+${cz.run.credits - before.cr} cr)`);
   if (found.loot.rep >= 0 && found.loot.rep < 4) ok(cz.run.rep[found.loot.rep] >= Math.min(100, before.rep[found.loot.rep] + found.loot.repN), 'and the reputation it is worth');

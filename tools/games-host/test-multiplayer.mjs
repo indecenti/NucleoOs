@@ -6,6 +6,10 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { register } from 'node:module';
+import { fakeDevice } from './fake-device.mjs';
+
+register('../lib/web-paths-loader.mjs', import.meta.url);   // the shell's own modules (/nucleo-fs.js, /nucleo-caps.js) as the device serves them
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -14,26 +18,6 @@ mkdirSync(join(here, '_t'), { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  FAIL:', m); } };
 const tick = () => new Promise(r => setTimeout(r, 25));   // let fire-and-forget fs chains settle
-
-// ---- in-memory device fs behind /api/fs/* (delete = remove file OR empty dir, never recursive) ----
-function installFs() {
-  const files = new Map(), dirs = new Set(['/data', '/data/play', '/data/play/rooms']);
-  const log = [];
-  const norm = p => p.replace(/\/+$/, '');
-  const ensure = p => { const a = norm(p).split('/'); let c = ''; for (let i = 1; i < a.length - 1; i++) { c += '/' + a[i]; dirs.add(c); } };
-  const kids = dir => { dir = norm(dir); const pre = dir + '/', o = new Set(); for (const f of files.keys()) if (f.startsWith(pre)) o.add(f.slice(pre.length).split('/')[0]); for (const d of dirs) if (d.startsWith(pre)) { const r = d.slice(pre.length); if (r) o.add(r.split('/')[0]); } return [...o]; };
-  globalThis.fetch = async (url, opts = {}) => {
-    const u = new URL(url, 'http://d'), path = norm(decodeURIComponent(u.searchParams.get('path') || '')), route = u.pathname;
-    log.push({ route, path });
-    if (route === '/api/fs/write') { ensure(path); files.set(path, String(opts.body)); return { ok: true, async text() { return 'ok'; } }; }
-    if (route === '/api/fs/read') return files.has(path) ? { ok: true, async text() { return files.get(path); } } : { ok: false, async text() { return ''; } };
-    if (route === '/api/fs/list') { const n = kids(path); return { ok: true, async json() { return n.map(x => ({ name: x })); } }; }
-    if (route === '/api/fs/mkdir') { dirs.add(path); return { ok: true, async text() { return 'ok'; } }; }
-    if (route === '/api/fs/delete') { if (files.has(path)) files.delete(path); else if (dirs.has(path) && kids(path).length === 0) dirs.delete(path); return { ok: true, async text() { return 'ok'; } }; }
-    return { ok: false, async text() { return ''; }, async json() { return null; } };
-  };
-  return { files, dirs, log };
-}
 
 // ---- WebRTC stub: enough for join()/_mkPeer to create + publish an offer without a browser ----
 function installRTC() {
@@ -52,7 +36,7 @@ function installRTC() {
 // a fake, already-open DataChannel that records the (parsed) frames it was asked to send
 const mkCh = () => ({ readyState: 'open', sent: [], send(s) { this.sent.push(JSON.parse(s)); }, close() { this.readyState = 'closed'; } });
 
-const fsState = installFs(); installRTC();
+const fsState = fakeDevice({ dirs: ['/data/play', '/data/play/rooms'] }); installRTC();
 const src = readFileSync(join(root, 'apps/games/www/nucleo-play.js'), 'utf8');
 writeFileSync(join(here, '_t', 'play.mjs'), src);
 const { NucleoPlay, _fs: FS } = await import(pathToFileURL(join(here, '_t', 'play.mjs')).href);
@@ -252,7 +236,7 @@ const { NucleoPlay, _fs: FS } = await import(pathToFileURL(join(here, '_t', 'pla
   ok(j._peers.has('p_host'), 'join() opens a peer channel toward the host');
   await tick();
   const outbox = await FS.readJSON(j._sigPath(j.peerId, 'p_host'));
-  ok(Array.isArray(outbox) && outbox.some(m => m.k === 'sdp' && m.d.type === 'offer'), 'join() writes its SDP offer to the host inbox over the fs signaling channel');
+  ok(outbox && outbox.base === 0 && outbox.items.some(m => m.k === 'sdp' && m.d.type === 'offer'), 'join() writes its SDP offer to the host inbox over the fs signaling channel');
   j._timers.forEach(t => clearInterval(t)); j._closed = true;
 }
 

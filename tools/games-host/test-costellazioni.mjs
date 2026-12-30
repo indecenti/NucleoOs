@@ -16,6 +16,10 @@ import { tmpdir } from 'node:os';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { register } from 'node:module';
+import { fakeDevice } from './fake-device.mjs';
+
+register('../lib/web-paths-loader.mjs', import.meta.url);   // the shell's own modules (/nucleo-fs.js, /nucleo-caps.js) as the device serves them
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '..', '..');
 const GW = join(root, 'apps/games/www/games');
@@ -196,19 +200,10 @@ console.log(`  sim: ${steps} steps, ${(per * 1000).toFixed(1)} µs/step`);
   writeFileSync(join(T, 'constellations.mjs'), src);
   let disk = null; const posts = [];
   globalThis.window = { __czAutopilot: true, __czGod: true, __czNoBrief: true };
-  let webDisk = null; const webPaths = new Set();
-  globalThis.fetch = async (u, o) => {
-    const url = String(u);
-    if (url.startsWith('/api/fs/')) {   // the web-only save lives next to the shared one, through the fs API
-      const path = decodeURIComponent((url.split('path=')[1] || '').split('&')[0]);
-      if (url.startsWith('/api/fs/mkdir')) return { ok: true, status: 200, json: async () => ({ ok: true }) };
-      if (url.startsWith('/api/fs/write')) { webPaths.add(path); webDisk = JSON.parse(o.body); return { ok: true, status: 200, json: async () => ({ ok: true }) }; }
-      if (url.startsWith('/api/fs/read')) return webDisk ? { ok: true, status: 200, text: async () => JSON.stringify(webDisk) } : { ok: false, status: 404, text: async () => '' };
-    }
-    if (o && o.method === 'POST') { disk = JSON.parse(o.body); posts.push(disk); return { ok: true, status: 200, json: async () => ({ ok: true }) }; }
-    if (!disk) return { ok: false, status: 404, json: async () => ({}) };
-    return { ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(disk)) };
-  };
+  const dev = fakeDevice({ caps: ['games.native-save'], other: (path, o) => {   // the shared run; the web-only save goes through /api/fs
+    if (o.method === 'POST') { disk = JSON.parse(o.body); posts.push(disk); return { ok: true }; }
+    return disk;
+  } });
   const realRandom = Math.random; let rs = Number(process.env.CZ_SEED) || 0x2545F491;   // a fixed new-run seed: the same universe every time
   Math.random = () => { rs ^= rs << 13; rs ^= rs >>> 17; rs ^= rs << 5; return (rs >>> 0) / 4294967296; };
   const mod = await import(pathToFileURL(join(T, 'constellations.mjs')).href);
@@ -284,8 +279,8 @@ console.log(`  sim: ${steps} steps, ${(per * 1000).toFixed(1)} µs/step`);
     ok(cz.run.credits === pre.cr - 300 + F.kills * st.cc.killCr, 'the relight costs 300 cr (salvage added)');
     ok(Object.keys(cz.run).sort().join() === shape && Object.keys(posts[posts.length - 1]).sort().join() === shape, 'the shared save keeps its contract after a relight');
     await new Promise((r) => setTimeout(r, 900));   // the web save is debounced
-    const web = webDisk;
-    ok(webPaths.has('/data/costellazioni/web.json') && web && web.seed === cz.run.seed >>> 0, 'the web save is written next to the shared one (/data/costellazioni/web.json)');
+    const web = dev.json('/data/costellazioni/web.json');
+    ok(web && web.seed === cz.run.seed >>> 0, 'the web save is written next to the shared one (/data/costellazioni/web.json)');
     ok(web && web.relights >= 1 && Object.values(web.relit).some((m) => m), 'it remembers the relit beacon');
     ok(web && ((web.visited[pre.sector] >>> 0) & (1 << bsys)), 'and the systems visited');
     ok(web && web.codex.relight != null && web.codex.costellatori != null, 'and the codex entries unlocked');
