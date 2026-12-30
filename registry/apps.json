@@ -95,7 +95,7 @@
     },
     {
       "id": "settings",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "path": "/apps/settings",
       "enabled": true,
       "autostart": false,
