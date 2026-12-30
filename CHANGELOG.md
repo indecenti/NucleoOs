@@ -6,6 +6,13 @@ All notable user-facing changes to NucleoOS. Format loosely follows
 
 ## [Unreleased]
 
+### Fixed
+- **Video Studio converts again on a card filled by a release** ([#21](https://github.com/indecenti/NucleoOs/issues/21),
+  reported by akenolt): the SD content left its engine out and nothing else provided it. Its scripts are now on the card;
+  the 32 MB core is downloaded by the browser the first time (the computer needs internet once), checked and kept.
+  After a failure the next video tries again.
+- **Paint's image generation finds its runtime** again on a release card: same cause.
+
 ## [0.8.13] — 2026-12-22
 
 ### Fixed

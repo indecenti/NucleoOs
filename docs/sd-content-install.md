@@ -44,7 +44,7 @@ unchanged; this adds one more consumer of the same payload definition.
 ## 2. What gets built and published (pipeline, no device change)
 
 1. **Assemble from sources in CI**: `sd_deploy.py assemble` (the SOURCE_MAP) → staging tree, then filter:
-   the existing `HEAVY` rules, every `DEVICE_STATE` path (so `session.txt`/`telemetry.ndjson` can never
+   the `HEAVY` rules (models, and the `.wasm` of the big engines: never the scripts beside them), every `DEVICE_STATE` path (so `session.txt`/`telemetry.ndjson` can never
    ship again), and `COMPLETENESS` must pass. `deploy/sd-safe` stops being a release input (it stays a
    dev asset source for what sd_deploy.py already pulls from it).
 2. **Packs**: each file is tagged with a pack. `core` (required: shell, web apps without heavy vendors,

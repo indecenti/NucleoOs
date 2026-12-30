@@ -9,7 +9,9 @@
 //   - the video name is text, and the SD file name is one the card can store (FAT has no : < > ? * …);
 //   - bad input (not a video, an empty file) is refused up front, without loading the 30 MB engine;
 //   - a failed conversion never leaks its audio into the next video;
-//   - a failed SD write is reported, and the queue carries on.
+//   - a failed SD write is reported, and the queue carries on;
+//   - a release card has no ffmpeg-core.wasm (issue 21): it comes from the CDN, is kept by the browser, and a load
+//     that failed (no internet) is tried again for the next video.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
@@ -32,7 +34,7 @@ const FAKE_FFMPEG = `(() => {
     constructor() { this.fs = new Map(); this.h = {}; }
     on(ev, fn) { (this.h[ev] ||= []).push(fn); }
     off(ev, fn) { this.h[ev] = (this.h[ev] || []).filter((f) => f !== fn); }
-    async load() { FF.loads++; return true; }
+    async load({ wasmURL }) { FF.loads++; FF.wasm = (await (await fetch(wasmURL)).arrayBuffer()).byteLength; return true; }
     async writeFile(n, d) { this.fs.set(n, new Uint8Array(d)); }
     async readFile(n) { if (!this.fs.has(n)) throw new Error('ErrnoError: FS error'); return this.fs.get(n); }
     async deleteFile(n) { if (!this.fs.has(n)) throw new Error('ErrnoError: FS error'); this.fs.delete(n); }
@@ -238,4 +240,48 @@ test('video-studio: a failed SD write is reported with the path, and the queue c
   assert.equal(jobs[0].err, '⚠ ' + EN.err_write_failed.replace('{status}', 507).replace('{path}', '/data/Videos/first.nfv'));
   assert.equal(jobs[1].badge, 'done', 'the next video still converts');
   assert.deepEqual(sdFiles(sim), ['second.nfv']);
+});
+
+test('video-studio: on a release card the engine is downloaded, kept, and a failed load is retried', { skip }, async (t) => {
+  const sim = await startCard();
+  const browser = await launchBrowser({ args: [HOST_RULES] });
+  t.after(async () => { await browser.close(); await sim.stop(); });
+  const page = await browser.newPage();
+  await page.initScript(FAKE_FFMPEG);
+  // The card has no .wasm (404); the CDN is played by the repository's own copy, the same bytes. __net = is there internet.
+  await page.initScript(`(() => {
+    const real = window.fetch.bind(window); window.__net = false; window.__asked = [];
+    window.fetch = (u, o) => {
+      const s = String(u && u.url || u);
+      if (!s.endsWith('/ffmpeg-core.wasm')) return real(u, o);
+      const cdn = s.startsWith('https://cdn.jsdelivr.net/'); window.__asked.push(cdn ? 'cdn' : 'card');
+      if (!cdn) return Promise.resolve(new Response('', { status: 404 }));
+      return window.__net ? real('/apps/video-studio/vendor/ffmpeg/ffmpeg-core.wasm') : Promise.reject(new TypeError('Failed to fetch'));
+    };
+  })();`);
+  const start = async () => {
+    await page.goto(`${sim.origin}/apps/video-studio/`);
+    await page.waitFor(`document.getElementById('drop') && window.__ff`, { timeout: 45000 });
+    await page.networkIdle({ quiet: 400, timeout: 15000 });
+  };
+  await bootShell(page, sim, { lang: 'en', wait: false });
+  await start();
+
+  await page.eval(drop([vid('one.mp4', { frames: 2, audio: false })]));
+  const off = await page.waitFor(settled(1), { timeout: 20000 });
+  assert.deepEqual([off[0].badge, off[0].err], ['err', '⚠ ' + EN.err_engine], 'no internet: said in words');
+
+  await page.eval(`window.__net = true`);
+  await page.eval(drop([vid('two.mp4', { frames: 2, audio: false })]));
+  const on = await page.waitFor(settled(2), { timeout: 40000 });
+  assert.equal(on[1].badge, 'done', 'same window, next video: ' + JSON.stringify(on[1]));
+  assert.deepEqual(await page.eval(`window.__asked`), ['card', 'cdn', 'card', 'cdn']);
+  assert.equal(await page.eval(`window.__ff.wasm`), 32129114, 'ffmpeg got the whole core');
+
+  await start();                                       // the app reopened, no internet: the browser kept the engine
+  await page.eval(drop([vid('three.mp4', { frames: 2, audio: false })]));
+  const again = await page.waitFor(settled(1), { timeout: 40000 });
+  assert.equal(again[0].badge, 'done', JSON.stringify(again[0]));
+  assert.deepEqual(await page.eval(`window.__asked`), [], 'nothing downloaded again');
+  assert.deepEqual(sdFiles(sim), ['three.nfv', 'two.nfv']);
 });
