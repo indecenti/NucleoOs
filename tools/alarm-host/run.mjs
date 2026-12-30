@@ -38,7 +38,8 @@ copyFileSync(join(FW, 'nucleo_app', 'app_large.h'), join(build, 'app_large.h'));
 
 // The stubs come first; the key codes and the touch API are the firmware's own headers (plain C, no hardware).
 const common = ['-std=gnu++17', '-O0', '-I', 'stubs', '-I', '.', '-I', 'build',
-  '-I', join(FW, 'nucleo_kbd', 'include'), '-I', join(FW, 'nucleo_ui', 'include')];
+  '-I', join(FW, 'nucleo_kbd', 'include'), '-I', join(FW, 'nucleo_ui', 'include'),
+  '-I', join(FW, 'nucleo_board', 'include')];
 const run = (args) =>
   execFileSync(GPP, args, {
     cwd: here,
