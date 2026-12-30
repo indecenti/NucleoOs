@@ -20,6 +20,8 @@ All notable user-facing changes to NucleoOS. Format loosely follows
   longer cut or overlap text.
 - **SSH remembers the last server** (host, user and key, never the password), accepts `host:port`, and says why a
   connection failed.
+- **Touch on the second screen is easier to hit**: a tap a few pixels off a button still means it, and a swipe in from
+  the left edge goes back, as on a phone. Lists that turn like a wheel follow the finger.
 
 ### Fixed
 - **Searching in Files on a full card no longer restarts the device.**
@@ -34,6 +36,11 @@ All notable user-facing changes to NucleoOS. Format loosely follows
   only the bar and the file name, on both screens. A full-screen app no longer leaves a black bar on the second screen.
 - **No more repeated failed allocations while memory is short**: the shared canvas asks the heap first, and the log
   gets one line per shortage.
+- **The second screen composes without asking for memory**: every strip of every frame asked for a copy it threw away
+  (up to 75 KB), which slowed the heap and logged `oom` when the Calculator opened.
+- **Settings ▸ Updates tells the truth when the upload stops halfway**: it said the device had not come back online; now
+  it asks the device, and says it was not changed and still runs its previous firmware. The same when the device refuses
+  the file.
 - **Emulators: a save is replaced only by a whole one**, even with a full card or a power cut. Game Gear reads the card
   less, NES MMC1 and MMC3 cartridges show the right graphics, damaged NES and PC Engine files no longer crash, and Fn+S
   no longer presses Down in the game.
