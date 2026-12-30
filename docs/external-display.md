@@ -245,6 +245,11 @@ Control Center and the games take touch with no change of their own.
   sliding off cancels. The key under the finger lights up.
 - **Gestures on the frame**: tap = Enter; drag = arrows with natural scrolling (drag up = Down, drag left =
   Right), one step per 28 px, at most 4 per sample; hold 600 ms without moving = Back.
+- **Swipe in from the left edge** = Back, on either surface: a contact that starts within 18 px of the edge and travels
+  56 px right, mostly level. Until it is decided nothing scrolls; a vertical drag from there scrolls as usual. A touch
+  that starts on a control, a slider or a drag pad is never the swipe.
+- **Target slop**: a tap that falls outside every target means the nearest one within 10 px (6 px of the 240x135 frame),
+  and is reported on that target's nearest pixel. Inside a target nothing changes.
 - **Screen off**: polling drops to 4 Hz; a tap only wakes the screen (an injected Back, which the idle-wake
   path consumes) and that finger is ignored until it lifts.
 - **Calibration**: an affine raw→pixel map (absorbs axis swap, mirroring, a slightly rotated film), solved

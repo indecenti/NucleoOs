@@ -43,7 +43,8 @@ int extdisp_sk_hit(const extdisp_rect_t r[SK_COUNT], int x, int y);
 // ---- gestures -> nav events -----------------------------------------------------------------------------
 // Soft keys: arrows fire on press and auto-repeat while held; OK / ESC / MENU fire on release, only if the
 // finger is still on the key (slide off = cancel). On the frame: tap = Enter, drag = arrows (natural
-// scrolling: drag up = Down, drag left = Right, one step per EXT_DRAG_STEP px), long press = Back. Holding
+// scrolling: drag up = Down, drag left = Right, one step per EXT_DRAG_STEP px), long press = Back, a swipe in from
+// the left edge (starting within EXT_EDGE_PX, EXT_EDGE_SWIPE px rightwards, mostly level) = Back, as on a phone. Holding
 // the status area for EXT_CAL_HOLD_MS asks for a recalibration.
 enum { EXT_EV_NONE = 0, EXT_EV_UP, EXT_EV_DOWN, EXT_EV_LEFT, EXT_EV_RIGHT, EXT_EV_ENTER, EXT_EV_BACK, EXT_EV_MENU,
        EXT_EV_CALIBRATE };
@@ -55,6 +56,8 @@ enum { EXT_EV_NONE = 0, EXT_EV_UP, EXT_EV_DOWN, EXT_EV_LEFT, EXT_EV_RIGHT, EXT_E
 #define EXT_REPEAT_EVERY  120    // ...then every
 #define EXT_RELEASE_N     2      // consecutive no-contact samples that end a touch (resistive panels flicker)
 #define EXT_MAX_EVENTS    4
+#define EXT_EDGE_PX       18     // a contact this close to the left edge may be the Back swipe...
+#define EXT_EDGE_SWIPE    56     // ...once it has travelled this far right (less than half as far vertically)
 
 typedef struct {
     extdisp_rect_t r[SK_COUNT];
@@ -65,12 +68,19 @@ typedef struct {
     int x0, y0, ax, ay;         // first contact, drag anchor
     uint32_t t0, t_rep;         // contact start, next auto-repeat
     bool moved, long_fired;
+    int edge;                   // the Back swipe from the left edge: 0 no, 1 maybe (arrows held back), 2 done
 } extdisp_gesture_t;
 
 void extdisp_gesture_init(extdisp_gesture_t *g, const extdisp_rect_t r[SK_COUNT]);
 // One sample (`touch` = contact, x/y in panel pixels, ignored without contact). Writes up to
 // EXT_MAX_EVENTS EXT_EV_* codes to ev[] and returns how many.
 int extdisp_gesture_feed(extdisp_gesture_t *g, uint32_t now_ms, bool touch, int x, int y, int ev[EXT_MAX_EVENTS]);
+
+// ---- touch targets: which one a tap means ---------------------------------------------------------------
+// The one containing (x, y) (the first, in drawing order); else the nearest within `slop` px (the farther of the
+// horizontal and vertical gaps): a resistive film lands a few pixels off, and a tap just outside a small button
+// still means it. -1 = none.
+int extdisp_target_at(const extdisp_rect_t *r, int n, int x, int y, int slop);
 
 // ---- the calibration flow: four targets near the corners, all inside the letterbox --------------------
 #define EXT_CAL_INSET     20     // target distance from the panel edges

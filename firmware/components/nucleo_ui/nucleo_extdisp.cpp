@@ -639,6 +639,24 @@ void pad_emit(ScrollTrack &st, int dx, int dy)
     while (st.acc  <= -st.a.step) { st.acc  += st.a.step; if (s_touch_input) nucleo_kbd_inject(nucleo_key_t{ NK_UP, ';' }); }
 }
 
+// The published target a tap at (x, y) means (screen pixels; slop: see extdisp_target_at), -1 = none. The caller holds
+// the lock.
+int target_at(int x, int y, int slop)
+{
+    extdisp_rect_t r[NUCLEO_TOUCH_MAX];
+    for (int t = 0; t < s_tc->ntgt; t++) r[t] = { s_tc->tgt[t].x, s_tc->tgt[t].y, s_tc->tgt[t].w, s_tc->tgt[t].h };
+    return extdisp_target_at(r, s_tc->ntgt, x, y, slop);
+}
+// A tap that means a target from just outside it (the slop) is reported on its nearest pixel: a screen that reads
+// where inside a field the tap fell (nucleo_touch_last) never gets a point out of it.
+void into(const TouchCtx::Target &r, int *x, int *y)
+{
+    *x = *x < r.x ? r.x : *x >= r.x + r.w ? r.x + r.w - 1 : *x;
+    *y = *y < r.y ? r.y : *y >= r.y + r.h ? r.y + r.h - 1 : *y;
+}
+#define SLOP_LARGE 10                              // px on the panel's own 320x240
+#define SLOP_COMPACT 6                             // px of the 240x135 frame (shown about 4/3 larger)
+
 void touch_task(void *)
 {
     const int W = s_tc->dev->width(), H = s_tc->dev->height();
@@ -795,6 +813,7 @@ void touch_task(void *)
                 ext_unlock();
             }
             if (slide_on) sc.on = false;              // a slider inside a scroll area is still the slider's touch
+            if (on_ctl || (sc.on && sc.a.pad)) g.edge = 0;   // a control's or a drag pad's touch: never the Back swipe
             if (s_cfg.diag) ESP_LOGW(TAG, "touch DOWN #%d raw x=%d y=%d -> %d,%d", s_presses, rx, ry, sx, sy);
         } else if (!g.down && was_down && s_cfg.diag) {
             ESP_LOGW(TAG, "touch UP after %d ms (moved %d,%d)", (int)((esp_timer_get_time() - t_down) / 1000),
@@ -814,7 +833,8 @@ void touch_task(void *)
                 if (s_touch_input) nucleo_kbd_inject(nucleo_key_t{ NK_CHAR, (char)NUCLEO_TOUCH_FIELD });
             }
         }
-        if (sc.on && g.down && on) {                 // the finger moves the content, 1:1 (past the tap slop)
+        if (g.edge == 2) { sc.on = false; sc.hn = 0; }   // the swipe in from the left edge was Back: nothing scrolls
+        if (sc.on && g.down && on && g.edge != 1) {  // the finger moves the content, 1:1 (past the tap slop)
             const int ay = solo_seen ? sy - s_hud_h : (s_tc->frame.fh > 0 ? (sy - s_tc->frame.oy) * 135 / s_tc->frame.fh : sy);
             const int ax = solo_seen ? sx : (s_tc->frame.fw > 0 ? (sx - s_tc->frame.ox) * 240 / s_tc->frame.fw : sx);
             if (sc.a.pad) { if (g.moved) pad_emit(sc, ax - sc.lastx, ay - sc.last); }
@@ -848,12 +868,10 @@ void touch_task(void *)
                 const int ty = s_last_y - s_hud_h;
                 bool row = false;
                 ext_lock();
-                for (int t = 0; t < s_tc->ntgt; t++) {
+                const int t = target_at(s_last_x, ty, SLOP_LARGE);
+                if (t >= 0) {
                     const TouchCtx::Target &r = s_tc->tgt[t];
-                    if (s_last_x >= r.x && s_last_x < r.x + r.w && ty >= r.y && ty < r.y + r.h) {
-                        row = r.key == NK_CHAR && (uint8_t)r.ch >= NUCLEO_TOUCH_ROW && (uint8_t)r.ch < NUCLEO_TOUCH_ROW + 16;
-                        break;
-                    }
+                    row = r.key == NK_CHAR && (uint8_t)r.ch >= NUCLEO_TOUCH_ROW && (uint8_t)r.ch < NUCLEO_TOUCH_ROW + 16;
                 }
                 ext_unlock();
                 if (row) {
@@ -900,14 +918,13 @@ void touch_task(void *)
                 }
                 nucleo_key_t hit = { NK_NONE, 0 };            // a large screen's own targets, in its pixels
                 ext_lock();
-                for (int t = 0; t < s_tc->ntgt; t++) {
-                    const TouchCtx::Target &r = s_tc->tgt[t];
-                    if (s_last_x >= r.x && s_last_x < r.x + r.w && ty >= r.y && ty < r.y + r.h) { hit = { (int)r.key, r.ch }; break; }
-                }
+                const int t = target_at(s_last_x, ty, SLOP_LARGE);
+                int tx = s_last_x, tty = ty;
+                if (t >= 0) { hit = { (int)s_tc->tgt[t].key, s_tc->tgt[t].ch }; into(s_tc->tgt[t], &tx, &tty); }
                 ext_unlock();
                 if (hit.key != NK_NONE) {
                     if (s_cfg.diag) ESP_LOGW(TAG, "touch -> target key %d at %d,%d", hit.key, s_last_x, ty);
-                    s_tap_x = s_last_x; s_tap_y = ty;
+                    s_tap_x = tx; s_tap_y = tty;
                     if (s_touch_input) nucleo_kbd_inject(hit);
                     continue;
                 }
@@ -920,13 +937,11 @@ void touch_task(void *)
             if (!solo_seen && ev[i] == EXT_EV_ENTER && !g.moved && s_tc->frame.fw > 0 && s_tc->frame.fh > 0) {
                 const int fx = s_last_x - s_tc->frame.ox, fy = s_last_y - s_tc->frame.oy;
                 if (fx >= 0 && fy >= 0 && fx < s_tc->frame.fw && fy < s_tc->frame.fh) {
-                    const int cx = fx * 240 / s_tc->frame.fw, cy = fy * 135 / s_tc->frame.fh;
+                    int cx = fx * 240 / s_tc->frame.fw, cy = fy * 135 / s_tc->frame.fh;
                     nucleo_key_t hit = { NK_NONE, 0 };
                     ext_lock();
-                    for (int t = 0; t < s_tc->ntgt; t++) {
-                        const TouchCtx::Target &r = s_tc->tgt[t];
-                        if (cx >= r.x && cx < r.x + r.w && cy >= r.y && cy < r.y + r.h) { hit = { (int)r.key, r.ch }; break; }
-                    }
+                    const int t = target_at(cx, cy, SLOP_COMPACT);
+                    if (t >= 0) { hit = { (int)s_tc->tgt[t].key, s_tc->tgt[t].ch }; into(s_tc->tgt[t], &cx, &cy); }
                     ext_unlock();
                     if (hit.key != NK_NONE) {
                         if (s_cfg.diag) ESP_LOGW(TAG, "touch -> target key %d '%c' at %d,%d", hit.key, hit.ch ? hit.ch : ' ', cx, cy);

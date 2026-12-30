@@ -237,6 +237,31 @@ static void test_touch_logic(void)
     feed(&g, 4000, false, 0, 0, ev); n = feed(&g, 4020, false, 0, 0, ev);
     CHECK(n == 0, "status release adds nothing");
 
+    // The Back swipe from the left edge.
+    extdisp_gesture_init(&g, r);
+    feed(&g, 0, true, 8, 120, ev);
+    n = feed(&g, 20, true, 36, 122, ev);   CHECK(n == 0, "edge swipe: no arrow on its way");
+    n = feed(&g, 40, true, 70, 126, ev);   CHECK(n == 1 && ev[0] == EXT_EV_BACK, "edge swipe right = Back");
+    n = feed(&g, 60, true, 140, 126, ev);  CHECK(n == 0, "...once, nothing else");
+    feed(&g, 80, false, 0, 0, ev); n = feed(&g, 100, false, 0, 0, ev);
+    CHECK(n == 0, "no Enter after the edge swipe");
+    extdisp_gesture_init(&g, r);
+    feed(&g, 0, true, 8, 160, ev);
+    n = feed(&g, 20, true, 10, 120, ev);   CHECK(n == 1 && ev[0] == EXT_EV_DOWN, "from the edge but vertical: it scrolls");
+    extdisp_gesture_init(&g, r);
+    feed(&g, 0, true, 100, 120, ev);
+    n = feed(&g, 20, true, 170, 120, ev);  CHECK(n >= 1 && ev[0] == EXT_EV_LEFT, "away from the edge a drag right stays arrows");
+
+    // Which target a tap means: inside first, else the nearest within the slop.
+    {
+        const extdisp_rect_t t[3] = { { 10, 10, 40, 20 }, { 60, 10, 40, 20 }, { 10, 40, 90, 20 } };
+        CHECK(extdisp_target_at(t, 3, 20, 15, 8) == 0 && extdisp_target_at(t, 3, 70, 15, 8) == 1, "inside a target");
+        CHECK(extdisp_target_at(t, 3, 54, 15, 8) == 0, "between two: the nearer (4 px off the first)");
+        CHECK(extdisp_target_at(t, 3, 57, 15, 8) == 1, "...or the second (3 px)");
+        CHECK(extdisp_target_at(t, 3, 30, 66, 8) == 2, "just below a row");
+        CHECK(extdisp_target_at(t, 3, 150, 15, 8) == -1 && extdisp_target_at(t, 3, 30, 75, 8) == -1, "too far: none");
+    }
+
     // The calibration flow, on a panel whose raw axes are swapped and mirrored.
     auto raw_of = [](int sx, int sy, int *rx, int *ry) { *rx = 3900 - sy * 15; *ry = 250 + sx * 11; };
     int tg[4][2]; extdisp_cal_targets(320, 240, tg);

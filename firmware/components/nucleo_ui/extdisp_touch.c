@@ -155,6 +155,7 @@ int extdisp_gesture_feed(extdisp_gesture_t *g, uint32_t now, bool touch, int x, 
         g->x0 = g->ax = x; g->y0 = g->ay = y;
         g->t0 = now;
         g->moved = g->long_fired = false;
+        g->edge = g->key == SK_FRAME && x < EXT_EDGE_PX ? 1 : 0;
         g->pressed = g->key == SK_FRAME ? SK_NONE : g->key;
         if (is_arrow(g->key)) { EMIT(key_event(g->key)); g->t_rep = now + EXT_REPEAT_DELAY; }
         return n;
@@ -162,6 +163,13 @@ int extdisp_gesture_feed(extdisp_gesture_t *g, uint32_t now, bool touch, int x, 
     // contact held
     if (g->key == SK_FRAME) {
         if (!g->moved && (iabs(x - g->x0) > EXT_TAP_SLOP || iabs(y - g->y0) > EXT_TAP_SLOP)) g->moved = true;
+        if (g->edge == 2) return n;                                 // swiped Back: the rest of this touch is nothing
+        if (g->edge == 1) {                                         // from the left edge: Back, or an ordinary drag
+            const int dx = x - g->x0, dy = iabs(y - g->y0);
+            if (dx >= EXT_EDGE_SWIPE && dy * 2 < dx) { g->edge = 2; g->long_fired = true; EMIT(EXT_EV_BACK); return n; }
+            if (dy >= EXT_DRAG_STEP && dy > dx) { g->edge = 0; g->ax = g->x0; }   // vertical: it scrolls after all
+            else if (g->moved) return n;                            // still on its way: no arrows meanwhile
+        }
         if (g->moved) {
             for (;;) {
                 int dx = x - g->ax, dy = y - g->ay;
@@ -191,6 +199,21 @@ int extdisp_gesture_feed(extdisp_gesture_t *g, uint32_t now, bool touch, int x, 
     }
     return n;
 #undef EMIT
+}
+
+// ---- touch targets -----------------------------------------------------------------------------------------
+
+int extdisp_target_at(const extdisp_rect_t *r, int n, int x, int y, int slop)
+{
+    int best = -1, bd = slop + 1;
+    for (int i = 0; i < n; i++) {
+        const int gx = x < r[i].x ? r[i].x - x : x >= r[i].x + r[i].w ? x - (r[i].x + r[i].w - 1) : 0;
+        const int gy = y < r[i].y ? r[i].y - y : y >= r[i].y + r[i].h ? y - (r[i].y + r[i].h - 1) : 0;
+        const int dist = gx > gy ? gx : gy;
+        if (dist == 0) return i;
+        if (dist < bd) { bd = dist; best = i; }
+    }
+    return best;
 }
 
 // ---- calibration flow --------------------------------------------------------------------------------------
