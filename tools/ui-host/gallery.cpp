@@ -31,6 +31,25 @@ extern "C" void GALLERY_REG(void);
 static nucleo_app_def_t s_apps[8];
 static int s_app_n;
 static const nucleo_app_def_t *s_app;
+
+M5Canvas *nucleo_screen_wide(int w);                    // nucleo_ui.cpp
+// The biggest block asked of the allocator while s_big_on (linked with --wrap=malloc).
+static bool s_big_on; static size_t s_big;
+extern "C" void *__real_malloc(size_t n);
+extern "C" void *__wrap_malloc(size_t n) { if (s_big_on && n > s_big) s_big = n; return __real_malloc(n); }
+// The kit composes a frame in the shared canvas it already has: it needs no memory of its own. A sprite's
+// setColorDepth() used to ask for a throwaway copy of every strip, up to 75 KB, and fire the device's OOM hook.
+static void frame_check(const char *shot)
+{
+    nucleo_screen(); nucleo_screen_wide(d.width());      // the canvas itself may be made now
+    for (int exact = 0; exact < 2; exact++) {
+        auto none = [](void *) {};
+        s_big = 0; s_big_on = true;
+        const bool a = lg::frame(none, nullptr, 0, 0, exact), b = lg::frame_rect(none, nullptr, 40, 60, 200, 150, exact);
+        s_big_on = false;
+        if (a && b && s_big > 1024) printf("gallery-check: %s: composing a frame%s asks the heap for %u B\n", shot, exact ? " (exact)" : "", (unsigned)s_big);
+    }
+}
 static void (*s_tab)(void);
 static bool (*s_back)(int);
 static bool (*s_poll)(void);
@@ -324,5 +343,6 @@ int main(int argc, char **argv)
         printf("gallery-touch: %s %d targets\n", shot, s_tcn);
     }
     if (g_host.two_screens && !strcmp(shot, "store.installing")) progress_check(shot, !g_host.large);
+    if (g_host.large && s_app->on_draw_large) frame_check(shot);
     return 0;
 }

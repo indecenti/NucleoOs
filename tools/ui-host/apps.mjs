@@ -180,7 +180,7 @@ async function buildApp(spec) {
     writeFileSync(stubS, stubAsm(syms));
     await run(AS, [stubS, '-o', stubO]);
     try {
-      await run(GPP, [gal, ...objs, ...commonObjs, ...lgfxObjs, stubO, ...spec.libs.map((l) => `-l${l}`), '-Wl,--allow-multiple-definition', '-Wl,--no-demangle', '-o', exe]);
+      await run(GPP, [gal, ...objs, ...commonObjs, ...lgfxObjs, stubO, ...spec.libs.map((l) => `-l${l}`), '-Wl,--allow-multiple-definition', '-Wl,--no-demangle', '-Wl,--wrap=malloc', '-o', exe]);
       return { exe, stubbed: syms.size };
     } catch (e) {
       const found = [...e.message.matchAll(/undefined reference to `([^']+)'/g)].map((m) => m[1]);

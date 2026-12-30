@@ -64,7 +64,7 @@ M5Canvas *nucleo_screen_wide(int w)
     int rows = (int)((size_t)c->width() * (size_t)c->height() / (size_t)w);
     if (rows < 1) return nullptr;
     if (s_wide.getBuffer() != c->getBuffer() || s_wide.width() != w || s_wide.height() != rows) {
-        s_wide.setColorDepth(8);                 // set the PANEL's depth (setBuffer's bpp only sets the converter)
+        if (s_wide.getColorDepth() != lgfx::rgb332_1Byte) s_wide.setColorDepth(8);   // the PANEL's depth (setBuffer's bpp only sets the converter)
         s_wide.setBuffer(c->getBuffer(), w, rows);
     }
     return &s_wide;

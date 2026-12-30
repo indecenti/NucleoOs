@@ -390,7 +390,7 @@ void wheel(int x, int y, int w, int h, const Wheel &wl)
         }
     }
     if (sh0 > 0) d.setClipRect(cx, cy, cw, ch);    // the strip's clip back
-    nucleo_touch_add_scroll(x, y, w, h, 22, NK_UP, 0, NK_DOWN, 0);      // a drag turns it, one title per 22 px
+    nucleo_touch_add_scroll(x, y, w, h, sum / wl.slots, NK_UP, 0, NK_DOWN, 0);   // a drag turns it, a title per slot height: 1:1
     if (wl.n > 1 && wl.n > wl.slots) {                               // where am I in a long list: a thin rail
         int kh = h * wl.slots / wl.n; if (kh < 10) kh = 10; if (kh > h) kh = h;
         const int ky = y + (h - kh) * wl.sel / (wl.n - 1);
@@ -591,6 +591,15 @@ static bool cap_rows(const uint8_t *buf, int w, int rows, bool exact)
 static M5Canvas s_win;                                       // a window onto the canvas: panel rows [oy, oy+rows)
 static M5Canvas s_out;                                       // the canvas bytes seen at the window's depth (push)
 
+// Points a view at rows that already exist. LGFX_Sprite::setColorDepth() on a sprite that holds a buffer, its own or
+// not, allocates a new one of the same size, even when the depth does not change: up to 75 KB for the window's last
+// strip, thrown away by the setBuffer() right after. So the view lets go of its buffer first, and only when it must.
+static void view_on(M5Canvas &v, void *buf, int w, int h, lgfx::color_depth_t depth)
+{
+    if (v.getColorDepth() != depth) { v.deleteSprite(); v.setColorDepth(depth); }
+    v.setBuffer(buf, w, h);
+}
+
 // The shared canvas needs ~28 KB in one block. When the heap has no such block (Wi-Fi up, fragmented: 23.5 KB was the
 // largest on an ADV) a frame is still composed off-screen, in small strips of a canvas that lives for this frame only:
 // painting straight to the panel clears it before redrawing, which is the flicker. w bytes by 24, 16 or 8 rows, null when
@@ -621,7 +630,7 @@ bool frame(void (*paint)(void *ud), void *ud, int y0, int h, bool exact)
     // 8-bit: the canvas as it is (~100 rows of 320). exact: the same bytes as RGB565 (~50 rows), so theme
     // colours land exactly as when drawn straight to the panel — twice the strips, no extra RAM.
     const int bpp = exact ? 2 : 1, rows = c->height() / bpp;
-    if (exact) { if (s_out.getColorDepth() != lgfx::rgb565_2Byte) s_out.setColorDepth(16); s_out.setBuffer(buf, W, rows); }
+    if (exact) view_on(s_out, buf, W, rows, lgfx::rgb565_2Byte);
     M5Canvas *out = exact ? &s_out : c;
     // A pending screenshot rides along on a whole frame (never on a partial repaint of a band).
     bool cap = s_cap == 1 && y0 == 0 && h == d.height() && W <= 320;
@@ -630,8 +639,7 @@ bool frame(void (*paint)(void *ud), void *ud, int y0, int h, bool exact)
         const int sh = y0 + h - oy < rows ? y0 + h - oy : rows;
         // The window's row oy is the canvas's row 0: a sprite (oy + sh) rows tall whose buffer starts oy rows
         // before the canvas, clipped to its last sh rows, so nothing above the canvas is ever written.
-        s_win.setColorDepth(exact ? 16 : c->getColorDepth());
-        s_win.setBuffer(buf - (ptrdiff_t)oy * W * bpp, W, oy + sh);
+        view_on(s_win, buf - (ptrdiff_t)oy * W * bpp, W, oy + sh, exact ? lgfx::rgb565_2Byte : c->getColorDepth());
         s_win.setClipRect(0, oy, W, sh);
         panel->waitDMA();                                     // the last strip's push is off the bus: paint() may read the SD
         nucleo_touch_clear();
@@ -661,12 +669,11 @@ bool frame_rect(void (*paint)(void *ud), void *ud, int x0, int y0, int w, int h,
     LovyanGFX *panel = &d;
     uint8_t *buf = (uint8_t *)c->getBuffer();
     const int bpp = exact ? 2 : 1, rows = c->height() / bpp;
-    if (exact) { if (s_out.getColorDepth() != lgfx::rgb565_2Byte) s_out.setColorDepth(16); s_out.setBuffer(buf, w, rows); }
+    if (exact) view_on(s_out, buf, w, rows, lgfx::rgb565_2Byte);
     M5Canvas *out = exact ? &s_out : c;
     for (int oy = y0; oy < y0 + h; oy += rows) {
         const int sh = y0 + h - oy < rows ? y0 + h - oy : rows;
-        s_win.setColorDepth(exact ? 16 : c->getColorDepth());
-        s_win.setBuffer(buf - (ptrdiff_t)oy * w * bpp, w, oy + sh);
+        view_on(s_win, buf - (ptrdiff_t)oy * w * bpp, w, oy + sh, exact ? lgfx::rgb565_2Byte : c->getColorDepth());
         s_win.setClipRect(0, oy, w, sh);
         panel->waitDMA();
         nucleo_app_set_gfx(&s_win);
