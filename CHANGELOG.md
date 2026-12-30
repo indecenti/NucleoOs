@@ -6,6 +6,8 @@ All notable user-facing changes to NucleoOS. Format loosely follows
 
 ## [Unreleased]
 
+## [0.8.14] — 2026-12-30
+
 ### Changed
 - **Stopwatch, Pomodoro, Level, Protractor, Pedometer, PixelFix and SSH now ship from the Store** (Native C), like the games:
   the firmware gets room for what everybody uses. After the update they are missing until you install them from the
