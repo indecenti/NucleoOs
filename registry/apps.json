@@ -222,7 +222,7 @@
     },
     {
       "id": "updates",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "path": "/apps/updates",
       "enabled": true,
       "autostart": false,

@@ -302,6 +302,12 @@
   import I18N from '/nucleo-i18n.js';
   import Caps from '/nucleo-caps.js';   // what this device can do ('ota')
   import os from '/nucleo-shell.js';    // the OS dialogs (keys, joypad, touch)
+  const $ = (id) => document.getElementById(id);
+  // Before any await: the button is on screen as soon as /api/status answers, and a click on a slow device was lost.
+  $('sd-open').addEventListener('click', () => {
+    try { localStorage.setItem('nucleo.settings.tab', 'updates'); } catch {}   // the tab Settings opens on (or moves to)
+    os.openApp('settings');
+  });
   const t = await I18N.init('updates');
   window.__nucleoT = t;                          // hand the live translator to the inline script
   // The inline script may have already painted imperative bits with the passthrough fallback; repaint now.
@@ -312,7 +318,6 @@
   // ---- the device's package installer (/api/update) ---------------------------------------------
   // Asked only where the device has 'ota'; there, off unless GET /api/update answers JSON (state: the firmware
   // OTA shares the capability and has no installer): a 404 (or any failure) leaves this page exactly as above.
-  const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const size = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB');
   const when = (ts) => (ts ? new Date(ts * 1000).toLocaleString() : '—');
@@ -431,10 +436,6 @@
   if (window.__updatesRepaint) window.__updatesRepaint();
   $('no-ota').hidden = fwCap || pkgCap;
   $('refresh').addEventListener('click', () => { if (installer) loadUpd(); });
-  $('sd-open').addEventListener('click', () => {
-    try { localStorage.setItem('nucleo.settings.tab', 'updates'); } catch {}   // the tab Settings opens on (or moves to)
-    os.openApp('settings');
-  });
   if (pkgCap) loadUpd();
 </script>
 </body>

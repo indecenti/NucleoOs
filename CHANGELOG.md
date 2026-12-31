@@ -43,6 +43,10 @@ All notable user-facing changes to NucleoOS. Format loosely follows
 - **Settings ▸ Updates tells the truth when the upload stops halfway**: it said the device had not come back online; now
   it asks the device, and says it was not changed and still runs its previous firmware. The same when the device refuses
   the file.
+- **Updates: "Open Settings" works from the moment it is on screen**: on a slow device a click in the first moments did
+  nothing.
+- **The browser desktop keeps its app list on a slow or busy device**: each new try waits longer instead of piling up
+  requests, which could end in a stand-in list of apps. The first-run wizard is no longer downloaded at every start.
 - **Emulators: a save is replaced only by a whole one**, even with a full card or a power cut. Game Gear reads the card
   less, NES MMC1 and MMC3 cartridges show the right graphics, damaged NES and PC Engine files no longer crash, and Fn+S
   no longer presses Down in the game.

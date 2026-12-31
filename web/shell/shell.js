@@ -7,7 +7,6 @@ import { resolveShortcut, resolveEscape } from './shortcuts.js';
 import { createBusyController } from './busy.js';
 // Every OS language: the language gate before the i18n engine is up (nucleo-langs.js is the one table).
 import { CODES as SHELL_LANGS } from './nucleo-langs.js';
-import { ensureOnboarding } from './onboarding.js';   // first-boot AI setup + install tutorial
 import I18N from './nucleo-i18n.js';                  // centralized OS-wide internationalization
 import { makeFetchJSON, makeLoadState } from './boot-fetch.js';   // resilient boot fetch + typed user-state load (shell-boot-fetch.test)
 import { rankApps, rankActions, looksLikeNL, clipAnswer } from './search-rank.js';   // pure search ranking (host-tested)
@@ -1257,8 +1256,7 @@ async function startDesktopServices() {
     // first boot: the welcome; the wizard may end by opening an app (the Store) once it is done
     // The language picked in the first step went out before any account existed (refused where the device has
     // accounts): saved again at the end, for the person now signed in, or Settings would show their OS in English.
-    ensureOnboarding({ openApp: (id) => { const a = byId(id); if (a) WM.open(a); },
-      onDone: () => postLangToDevice(I18N.lang) }).catch(() => {});
+    firstRun().catch((e) => console.warn('[onboarding] not run:', (e && e.message) || e));
     await restoreSession();                // bring back the windows that were open last time
   }
   bootLog('desktop up (apps=' + state.apps.length + ') — attaching live socket /ws…');
@@ -1288,6 +1286,17 @@ async function startDesktopServices() {
   FsIndex.onUpdate(() => { if (searchActive()) refreshSearchView(); });
   FsIndex.init({ live: () => searchActive() });   // no crawl at boot: the first search warms it (fsindex.js)
   doRefreshStatus(); scheduleStatus();   // adaptive: pause-when-hidden + 15s→60s error backoff (see runStatus)
+}
+// The first-boot wizard (AI setup, install tutorial) is fetched only by a browser that may still have something to set
+// up: one that went through it, on a device without accounts, has nothing, and on every later boot the device would
+// serve ~22 KB (gzipped) for no one. Who never went through it gets it without asking the device anything first.
+async function firstRun() {
+  let done = false;
+  try { done = localStorage.getItem('nucleo.onboarded') === '1'; } catch {}
+  if (done && !(await Caps.has('users.multi').catch(() => false))) return;
+  const { ensureOnboarding } = await import('./onboarding.js');
+  await ensureOnboarding({ openApp: (id) => { const a = byId(id); if (a) WM.open(a); },
+    onDone: () => postLangToDevice(I18N.lang) });
 }
 // Stored-state migrations (migrations.js, docs/migrations.md): once per page load, only after pairing really
 // succeeded, never on the boot's critical path. The module is imported lazily (no request in the boot burst);

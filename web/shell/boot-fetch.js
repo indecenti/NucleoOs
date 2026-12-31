@@ -15,16 +15,20 @@ export function makeFetchJSON({ fetch, sleep, log = () => {}, AbortSignal: AS } 
   const Abort = AS || (typeof AbortSignal !== 'undefined' ? AbortSignal : null);
 
   return async function fetchJSON(path, { tries = 5, timeout = 6000 } = {}) {
-    let lastErr;
+    let lastErr, late = 0;                              // attempts this call gave up on by timeout
     for (let i = 0; i < tries; i++) {
       const last = i === tries - 1;
       let r;
       try {
         const opts = { cache: 'no-store' };
-        if (Abort && Abort.timeout) opts.signal = Abort.timeout(timeout);   // fail fast, never hang the splash
+        // Fail fast, never hang the splash. After a timeout the next attempt waits longer (2x, then 3x): giving up
+        // does not stop a single-task device, which still works through the abandoned request before the new one, so a
+        // fixed limit just below its answer time never succeeds and only piles up copies.
+        if (Abort && Abort.timeout) opts.signal = Abort.timeout(timeout * Math.min(1 + late, 3));
         r = await fetch(path, opts);
       } catch (e) {                                       // network error / timeout / abort → retryable
         lastErr = e;
+        if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) late++;   // only the timeout aborts here
         log('fail', path, '(' + ((e && (e.name || e.message)) || e) + ')', 'retry', (i + 1) + '/' + tries);
         if (!last) await sleep(300 * (i + 1));
         continue;
