@@ -58,10 +58,12 @@ test('SD content: an outdated card is shown in the OS language and updated after
   assert.ok(await page.waitFor(`document.getElementById('sdc-state').textContent === ${JSON.stringify(done)}`, { timeout: 40000 }),
     `success verdict, got: ${await state(page)}`);
   assert.equal(await page.eval(`document.getElementById('sdc-prog').hidden`), true, 'progress hidden after the verdict');
-  // The verdict outlives the next status samples (the poller keeps rendering the routine line underneath).
+  // The verdict outlives the next status samples (the poller keeps rendering the routine line underneath). The card
+  // line changes with such a sample, and Settings asks for one every third turn of a 3-10 s poll: up to 30 s.
+  assert.ok(await page.waitFor(`document.getElementById('sdc-card').textContent === ${JSON.stringify(`v${fw}`)}`, { timeout: 40000 }),
+    `the card line follows the device, got: ${await page.eval(`document.getElementById('sdc-card').textContent`)}`);
   await new Promise((r) => setTimeout(r, 7000));
   assert.equal(await state(page), done, 'the verdict stays readable');
-  assert.equal(await page.eval(`document.getElementById('sdc-card').textContent`), `v${fw}`);
 });
 
 test('SD content: a failed install reports the reason the device persisted, and the card is left as it was', { skip }, async (t) => {
