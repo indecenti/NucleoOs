@@ -32,6 +32,7 @@ __pycache__/
 # Build / flash / serial / sync logs
 *.log
 /_flash_log.txt
+/tools/.flashlog.txt
 # Personal scratch space — keep it local
 /_scratch/
 # Host-harness scratch root: a throwaway SD mirror the ANIMA gate builds while running

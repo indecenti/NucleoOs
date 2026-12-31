@@ -32,7 +32,7 @@ const COL = { bg: '#0b1020', panel: '#0000', fg: '#ffffff', muted: '#8aa0c8', li
 const pad2 = (n) => String(n).padStart(2, '0');
 const IT_WD = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
 const IT_MO = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
-const NET = 'nonnoBob', RSSI_LVL = 3;   // mock signal for layout sign-off
+const NET = 'HomeNet', RSSI_LVL = 3;   // mock signal for layout sign-off
 
 const cv = document.getElementById('screen');
 const ctx = cv.getContext('2d');

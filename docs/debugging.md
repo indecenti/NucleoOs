@@ -115,7 +115,7 @@ with Windows‑style paths (as `build.ps1` does).
 ## 3. The wider menu (for what the harness can't reach)
 
 The other approaches need no new installs — `idf.py`, QEMU, OpenOCD and the Xtensa GDB are
-already under `C:\Users\indecenti\.espressif\tools`.
+already under `%USERPROFILE%\.espressif\tools`.
 
 | You want to test… | Use | Hardware? | Wi‑Fi? |
 |---|---|---|---|

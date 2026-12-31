@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Generate the Costellazioni art with Qwen-Image 2.1 (turbo, int8) through a local ComfyUI API
-// (http://127.0.0.1:8188, started from C:\Users\niki0\Documents\ComfyUI). Reads prompts.json; every image
+// (http://127.0.0.1:8188, started from your own ComfyUI folder). Reads prompts.json; every image
 // is reproducible from its prompt + seed. Images whose entry has "refs" (cast ids) are made with the edit
 // path: the cast portraits are passed as reference images so the faces stay the same across scenes.
 // Raw PNGs land in tools/costellazioni-assets/raw/ (git-ignored); build-assets.mjs turns them into the
