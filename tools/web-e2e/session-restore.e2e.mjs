@@ -42,12 +42,13 @@ test('session restore is staggered, complete and ordered', { skip: !findChrome()
   assert.ok(await bootShell(page, sim, { lang: 'en', wait: false }) !== false);
 
   // Sample the page every 50 ms from the moment the desktop is up: how many app documents are
-  // loading AT THE SAME TIME, and how many exist at all.
+  // loading AT THE SAME TIME, and how many exist at all. It stops when every window has loaded: seven apps in a row
+  // take 5 s here and over 20 s on a busy CI runner, so the limit only catches a restore that never ends.
   await page.waitFor(`document.querySelectorAll('#desktop .icon').length > 0`, { timeout: 30000 });
   const trace = await page.eval(`(async () => {
     const out = { maxLoading: 0, firstFrames: -1, samples: 0 };
     const t0 = performance.now();
-    while (performance.now() - t0 < 20000) {
+    while (performance.now() - t0 < 60000) {
       const frames = [...document.querySelectorAll('.win iframe')];
       const loading = frames.filter((f) => { try { const d = f.contentDocument; return !d || d.readyState !== 'complete' || d.location.href === 'about:blank'; } catch { return false; } }).length;
       if (out.firstFrames < 0 && document.querySelectorAll('.win').length >= ${VISIBLE.length + MINIMISED.length}) out.firstFrames = frames.length;
@@ -57,7 +58,7 @@ test('session restore is staggered, complete and ordered', { skip: !findChrome()
       await new Promise((r) => setTimeout(r, 50));
     }
     return out;
-  })()`, 30000);
+  })()`, 75000);
 
   const state = await page.eval(`(() => {
     const wins = [...document.querySelectorAll('.win')].map((w) => ({
